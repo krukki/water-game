@@ -8,6 +8,8 @@ Items marked **(proposal)** were suggested by Claude and have not been individua
 
 A first-person 3D submarine game set in underwater cyberpunk cities. The mood takes after BioShock's drowned city, moved into the future: neon, implants and megacorporations.
 
+**The tone is really murky and dark.** This was asked for directly and applies to the whole game.
+
 Humans cannot breathe water **(proposal)**, so cities are sealed and full of air. Cities act like countries, and they are at war. You work for a company, live in one of the cities, and run your own submarine with a hired crew.
 
 **What should make it special (proposal):** you own one submarine and know every room of it. You walk around inside it, it breaks around you, and you make it better.
@@ -111,9 +113,17 @@ In either case you and the engineer return to the dock, by rescue pod if the sub
 
 The game saves automatically at the dock, on accepting a mission and on being paid.
 
-## 6. Look and sound (proposal)
+## 6. Look and sound
 
-- Wet metal, thick glass, dense signs, and warm interiors against a black-green ocean
+The murky, dark tone is the owner's choice. How to reach it, below, is a proposal.
+
+- The water is thick with silt. Headlights reach only a short way, and shapes appear late
+- Darkness is the normal state. Neon is scarce and dirty, and it marks places that matter
+- The city is damp, cramped and badly lit, with failing signs and leaking pipes
+- The story stays bleak: people are tired, in debt and lying to each other
+- Dark must not mean unreadable. Controls, exits, leaks and threats always have a light, a silhouette or a sound, and there is a brightness setting
+
+- Wet metal, thick scratched glass, and small pools of warm light against a black-green ocean
 - Fog and drifting particles hide distance, which also helps performance
 - Hull groans, sonar and muffled sound tell the player what is wrong before the screen does
 - Dialogue is text in the first version, in English, stored so that Portuguese can be added
