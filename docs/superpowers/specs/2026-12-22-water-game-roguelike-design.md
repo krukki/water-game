@@ -304,6 +304,23 @@ Every mission has a 12 minute countdown. Danger rises as it runs down.
 | 3:00 to 0:00 | Large attacks, highest danger |
 | 0:00 | The dome breaks. Water reaches its highest level and attacks do not stop. You can still escape |
 
+### Breaches and Hot Breaches
+
+A mission is called a **Breach**. One that other divers have already started is a **Hot Breach**, and you can join it from home.
+
+You grow stronger inside a Breach. Kills, objectives and chests raise your **Surge**, and each level adds damage and health. Enemies grow with the clock. Both start low, so being there from the beginning matters.
+
+| Joining rule | Why it is fair |
+|---|---|
+| You always start at Surge 0 with no chips | Nobody skips the build-up |
+| Enemies and the boss are as strong as the clock says | Arriving late and going straight for the boss usually kills you |
+| Your share is weighted by how much of the Breach you were there for | A last-minute arrival gets a small part |
+| Chests opened before you came are gone | Early divers keep what they found |
+| Surge grows faster for a late arrival, but never fully catches up | Joining halfway is hard, not hopeless |
+| Nobody can join in the last 3 minutes | No stealing the finish |
+
+The same rules hold for rivals who join your Breach. The board at home shows the time left, the danger and your largest possible share before you decide.
+
 ### A boss in every mission
 
 The main objective wakes the district's boss, who must be beaten before you can leave. Each boss drops its power, which can be installed at home and used in later missions.
@@ -312,7 +329,7 @@ The main objective wakes the district's boss, who must be beaten before you can 
 
 Other divers, controlled by the game, act like players. One to three of them invade during a mission, fight the city's enemies and go for the same objective. They have names, characters and tempers.
 
-- **Make a deal:** walk up and talk. If they accept, you finish the mission together and split the salvage evenly between every diver
+- **Make a deal:** walk up and talk. If they accept, you finish the mission together and split the salvage between every diver. The split is even if everyone was there from the start
 - **Fight:** kill them, keep everything and take a chip from each
 - **Ignore them:** they may finish the work for you, or steal it
 - Whether they accept depends on their temper, your reputation, and whether you have shot at them. A treacherous one may turn on you during the escape
