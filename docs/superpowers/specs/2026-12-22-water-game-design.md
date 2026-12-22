@@ -1,6 +1,6 @@
 # Water Game: design
 
-Status: draft, waiting for approval.
+Status: approved by the owner on 2026-12-22.
 
 Items marked **(proposal)** were suggested by Claude and have not been individually chosen. Everything else was asked for or picked by the game's owner.
 
