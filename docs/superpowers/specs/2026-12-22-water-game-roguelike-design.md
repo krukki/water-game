@@ -1,6 +1,6 @@
 # Water Game: roguelike design
 
-Status: draft, waiting for approval.
+Status: approved. Section 14 holds the additions the owner made afterwards, and wins where it differs from an earlier section.
 
 This replaces the story game in `2026-12-22-water-game-design.md`, which stays on the `design/first-playable` branch. Its unfinished Unreal code is on `feature/grey-box-submarine`.
 
@@ -29,7 +29,7 @@ You live in an ocean house. You take your submarine to a randomly generated map,
 - A submarine you arrive in, with skins and no upgrades
 - Fights that mix aiming yourself with things that attack on their own
 
-**Not planned (proposal):** a written story, hired crew, driving the submarine, multiplayer, phones, consoles, and anything bought with real money.
+**Not planned (proposal):** a written story, driving the submarine, online play in the first version, phones, consoles, and anything bought with real money.
 
 **It has failed if (proposal):**
 
@@ -284,7 +284,70 @@ The owner plays the game at the end of every step.
 ## 13. Choices still open
 
 - **Name:** "Water Game" is the working title
-- **Look of the first district:** neon market, corporate laboratories or flooded housing
 - **First three submarine skins**
 
 None of these hold up steps 1 and 2.
+
+## 14. Additions
+
+The owner asked for or picked everything here. The details, names and numbers are proposals.
+
+### The mission timer
+
+Every mission has a 12 minute countdown. Danger rises as it runs down.
+
+| Time left | What changes |
+|---|---|
+| 12:00 to 9:00 | Small groups |
+| 9:00 to 6:00 | Larger groups, first elites, water rises |
+| 6:00 to 3:00 | Hunters look for you, water rises again |
+| 3:00 to 0:00 | Large attacks, highest danger |
+| 0:00 | The dome breaks. Water reaches its highest level and attacks do not stop. You can still escape |
+
+### A boss in every mission
+
+The main objective wakes the district's boss, who must be beaten before you can leave. Each boss drops its power, which can be installed at home and used in later missions.
+
+### Rival divers
+
+Other divers, controlled by the game, act like players. One to three of them invade during a mission, fight the city's enemies and go for the same objective. They have names, characters and tempers.
+
+- **Make a deal:** walk up and talk. If they accept, you finish the mission together and split the salvage evenly between every diver
+- **Fight:** kill them, keep everything and take a chip from each
+- **Ignore them:** they may finish the work for you, or steal it
+- Whether they accept depends on their temper, your reputation, and whether you have shot at them. A treacherous one may turn on you during the escape
+- Some missions at home are calls for help. The rival is already there when you arrive
+
+### Your crew
+
+You hire crew at the ocean house. One comes with you, or two after an upgrade. They follow and fight, and each has one ability that you order them to use. A crew member who falls can be picked up. Left behind, they miss the next mission, but never die for good.
+
+| Class | On their own | On your order |
+|---|---|---|
+| **Ghostwire** | Hacks nearby enemies | Turns a group against itself |
+| **Breacher** | Draws attention with a shield | Throws a charge |
+| **Stitcher** | Heals you slowly | Heals everyone and lifts the fallen |
+| **Tinker** | Repairs your turret | Places a second turret |
+| **Siren** | Slows enemies nearby | Sound lure that pulls enemies away |
+| **Magpie** | Finds more salvage | Marks chips and secrets |
+
+### People
+
+Characters, bosses, the people at the house and the rival divers come from one data file. Stand-ins are used now, and the owner's friends replace them later. Only nicknames of people who agree to it go in.
+
+### During a mission
+
+- **Deals with the deep:** an idol offers a curse with a reward
+- **City events:** power cut, acid rain, gang war, or a leviathan that smashes the city
+- **Weapon fusion:** a bench joins your two guns into a new one
+- **Possession:** control an enemy, a security camera or a boss's cannon for a few seconds
+
+### Around missions
+
+- **Your ghost:** after a death, a cyborg copy of you carries the chips you lost
+- **Daily dive:** one map each day, the same for everyone. Scores are kept on each computer, and a short code can be sent to friends
+- **Aquarium:** creatures caught in the city give small bonuses, and one opens a secret district
+
+### Co-op later
+
+The first version is for one player. Only the player's own controls read the keyboard and mouse, the run keeps a list of divers instead of a single player, and a map depends only on its number.
