@@ -6,7 +6,7 @@
 
 **Architecture:** Submarine motion is a plain C++ simulation with no engine objects, so it can be tested exactly. An actor runs it and carries the rooms; the player walks on that actor as a moving floor. Crew move along fixed points in the submarine's own space. Everything, including the test level and controls, is created in code, so this plan adds no binary files.
 
-**Tech Stack:** Unreal Engine 5.8, C++, Enhanced Input, Unreal Automation Tests, Git LFS (set up here, used later).
+**Tech Stack:** Unreal Engine 5.9, C++, Enhanced Input, Unreal Automation Tests, Git LFS (set up here, used later).
 
 **Spec:** `docs/superpowers/specs/2026-12-22-water-game-design.md`
 
@@ -25,7 +25,7 @@ The spec is too large for one plan. Each plan below ends with something playable
 
 ## Global Constraints
 
-- Unreal Engine 5.8, kept fixed. Installed at `C:\Program Files\Epic Games\UE_5.8` (called `$UE` below)
+- Unreal Engine 5.9, kept fixed. Installed at `C:\Users\Administrador\Epic Games\UE_5.9` (called `$UE` below)
 - Repository root: `C:\Users\Administrador\water-game` (called `$ROOT` below). Work on branch `feature/grey-box-submarine`, created from `design/first-playable`
 - C++ for systems. Units are centimetres, seconds and degrees
 - Tilt never exceeds 15 degrees in pitch or roll
@@ -85,7 +85,7 @@ Passes when `Saved\TestReport\index.json` shows `"failed": 0` and `"succeeded"` 
 
 - [ ] **Step 1: Confirm the engine and compiler**
 
-Read `$UE\Engine\Build\Build.version` and `$UE\Engine\Config\Windows\Windows_SDK.json`. Expected: version 5.8. Installed on this PC: MSVC `14.44.35207` and `14.51.36231`, Windows SDK `10.0.22621.0` and `10.0.26100.0`. Use whichever installed pair the JSON file accepts. Reports of Visual Studio 2026 problems exist, so if the default choice fails to compile engine headers, pin MSVC `14.44.35207` through `WindowsPlatform.CompilerVersion` in both target files.
+Read `$UE\Engine\Build\Build.version` and `$UE\Engine\Config\Windows\Windows_SDK.json`. Expected: version 5.9. Installed on this PC: MSVC `14.44` (compiler 19.44.35229, accepted) and `14.51` (refused by 5.9), Windows SDK `10.0.22621.0` and `10.0.26100.0`. Use whichever installed pair the JSON file accepts. Reports of Visual Studio 2026 problems exist, so if the default choice fails to compile engine headers, pin MSVC `14.44.35207` through `WindowsPlatform.CompilerVersion` in both target files.
 
 - [ ] **Step 2: Create the project files**
 
