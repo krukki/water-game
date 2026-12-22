@@ -1,6 +1,6 @@
 # Water Game: design
 
-Status: approved by the owner on 2026-12-22. The hacker was asked for afterwards, and its details are waiting for approval.
+Status: approved by the owner on 2026-12-22, including the hacker.
 
 Items marked **(proposal)** were suggested by Claude and have not been individually chosen. Everything else was asked for or picked by the game's owner.
 
