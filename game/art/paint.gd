@@ -55,11 +55,23 @@ static func solid(name: String) -> StandardMaterial3D:
 		kept[key] = paint
 	return kept[key]
 
+## Laid over a figure for a moment when it is hit.
+static func flash() -> StandardMaterial3D:
+	if not kept.has("flash"):
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.albedo_color = Color(1, 0.85, 0.75, 0.45)
+		kept.flash = paint
+	return kept.flash
+
 static func glow(colour: Color, strength := 2.4) -> StandardMaterial3D:
 	var key := "glow_%s_%s" % [colour.to_html(), strength]
 	if not kept.has(key):
 		var paint := StandardMaterial3D.new()
 		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		paint.albedo_color = Color(colour.r * strength, colour.g * strength, colour.b * strength)
+		# Deepen the colour first, or bright parts burn out to white.
+		var bright := 0.75 + strength * 0.35
+		paint.albedo_color = Color(pow(colour.r, 1.7) * bright, pow(colour.g, 1.7) * bright, pow(colour.b, 1.7) * bright) if strength >= 1 else colour * strength
 		kept[key] = paint
 	return kept[key]

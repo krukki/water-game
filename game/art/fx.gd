@@ -15,7 +15,7 @@ func _init() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
-	paint.albedo_color = Color(2.2, 2.2, 2.2)
+	paint.albedo_color = Color(1.5, 1.5, 1.5)
 	cube.material = paint
 	multimesh.mesh = cube
 	multimesh.instance_count = MOST

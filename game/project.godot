@@ -8,8 +8,8 @@ boot_splash/show_image=false
 boot_splash/bg_color=Color(0.01, 0.03, 0.04, 1)
 
 [autoload]
-Game="*res://core/game.gd"
 Sfx="*res://core/sfx.gd"
+Game="*res://core/game.gd"
 
 [display]
 window/size/viewport_width=1280

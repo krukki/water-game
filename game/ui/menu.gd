@@ -1,0 +1,158 @@
+class_name Menu
+extends Control
+## One panel with a title and rows. Every menu in the game is this.
+## A row: {text, note, price, off, picked, do} or {text, slider: [low, high, value], do}.
+
+signal closed
+
+const BACK := Color(0.02, 0.05, 0.07, 0.93)
+const EDGE := Color(0.25, 0.95, 0.9)
+
+static var font: Font
+var column: VBoxContainer
+var can_close := true
+
+static func open(parent: Node, title: String, about: String, rows: Array, close_text := "Close") -> Menu:
+	var menu := Menu.new()
+	menu.can_close = close_text != ""
+	parent.add_child(menu)
+	menu._fill(title, about, rows, close_text)
+	return menu
+
+static func the_font() -> Font:
+	if font == null:
+		font = load("res://art/pixel.ttf") if ResourceLoader.exists("res://art/pixel.ttf") else ThemeDB.fallback_font
+	return font
+
+func _fill(title: String, about: String, rows: Array, close_text: String) -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0.02, 0.03, 0.55)
+	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(shade)
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(middle)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(680, 0)
+	panel.add_theme_stylebox_override("panel", _box(BACK, EDGE, 22))
+	middle.add_child(panel)
+	var whole := VBoxContainer.new()
+	whole.add_theme_constant_override("separation", 10)
+	panel.add_child(whole)
+	whole.add_child(_label(title, 32, EDGE))
+	if about:
+		whole.add_child(_label(about, 16, Color(0.72, 0.82, 0.85)))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	whole.add_child(scroll)
+	column = VBoxContainer.new()
+	column.size_flags_horizontal = SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 6)
+	scroll.add_child(column)
+	var first: Control = null
+	for row in rows:
+		var made := _row(row)
+		column.add_child(made)
+		if first == null and made is Button and not made.disabled:
+			first = made
+	if close_text:
+		var button := _button({text = close_text})
+		button.pressed.connect(close)
+		whole.add_child(button)
+		if first == null:
+			first = button
+	# Long rows wrap, so their height is only known once they have their width.
+	var fit := func(): scroll.custom_minimum_size.y = minf(column.get_combined_minimum_size().y, 470)
+	column.minimum_size_changed.connect(fit)
+	column.resized.connect(fit)
+	fit.call()
+	if first:
+		first.grab_focus.call_deferred()
+
+func _row(row: Dictionary) -> Control:
+	if row.has("slider"):
+		var line := HBoxContainer.new()
+		var name_label := _label(row.text, 18, Color.WHITE)
+		name_label.custom_minimum_size.x = 260
+		name_label.size_flags_horizontal = SIZE_FILL
+		line.add_child(name_label)
+		var slider := HSlider.new()
+		slider.min_value = row.slider[0]
+		slider.max_value = row.slider[1]
+		slider.step = (row.slider[1] - row.slider[0]) / 20.0
+		slider.value = row.slider[2]
+		slider.size_flags_horizontal = SIZE_EXPAND_FILL
+		slider.custom_minimum_size.y = 30
+		slider.value_changed.connect(row.do)
+		line.add_child(slider)
+		return line
+	if not row.has("do"):
+		return _label(row.text, 18, row.get("colour", Color(0.85, 0.9, 0.92)))
+	return _button(row)
+
+func _button(row: Dictionary) -> Button:
+	var button := Button.new()
+	var text: String = row.text
+	if row.get("picked", false):
+		text = "> " + text
+	if row.has("price"):
+		text += "   [%d]" % row.price
+	if row.get("note", ""):
+		text += "\n" + row.note
+	button.text = text
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.custom_minimum_size = Vector2(620, 40)
+	button.disabled = row.get("off", false)
+	button.add_theme_font_override("font", the_font())
+	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_color_override("font_color", EDGE if row.get("picked", false) else Color(0.92, 0.96, 0.97))
+	button.add_theme_color_override("font_disabled_color", Color(0.45, 0.52, 0.55))
+	button.add_theme_stylebox_override("normal", _box(Color(0.06, 0.12, 0.15), Color(0.12, 0.25, 0.28), 9))
+	button.add_theme_stylebox_override("hover", _box(Color(0.1, 0.24, 0.27), EDGE, 9))
+	button.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), Color(1, 0.8, 0.3), 9))
+	button.add_theme_stylebox_override("pressed", _box(Color(0.15, 0.4, 0.42), EDGE, 9))
+	button.add_theme_stylebox_override("disabled", _box(Color(0.04, 0.07, 0.09), Color(0.08, 0.12, 0.14), 9))
+	if row.has("do"):
+		button.pressed.connect(func():
+			Sfx.play("ui")
+			row.do.call())
+	return button
+
+static func _box(fill: Color, edge: Color, space: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = edge
+	style.set_border_width_all(2)
+	style.set_content_margin_all(space)
+	return style
+
+static func _label(text: String, size: int, colour: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = SIZE_EXPAND_FILL
+	label.add_theme_font_override("font", the_font())
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", colour)
+	return label
+
+## Makes room for what is behind the menu.
+func to_the_left() -> void:
+	get_child(0).color.a = 0
+	get_child(1).anchor_right = 0.5
+	get_child(1).get_child(0).custom_minimum_size.x = 440
+	for button in column.get_children():
+		button.custom_minimum_size.x = 380
+
+func close() -> void:
+	Sfx.play("ui")
+	queue_free()
+	closed.emit()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if can_close and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()

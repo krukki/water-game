@@ -31,6 +31,60 @@ func _init() -> void:
 	team = "diver"
 	radius = 0.38
 
+## Whether a person is playing, instead of a test.
+var human := false
+
+func _input(event: InputEvent) -> void:
+	if not human or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if event is InputEventMouseMotion:
+		var calm: float = 0.0022 * run.save.data.settings.mouse
+		turn_view(event.screen_relative * calm)
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		hold(posmod(held + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), guns.size()))
+	elif event is InputEventKey and event.pressed and not event.echo:
+		_key(event.physical_keycode)
+
+func _key(key: Key) -> void:
+	if key >= KEY_1 and key <= KEY_7:
+		if run.offered_chip:
+			run.swap_offered(key - KEY_1)
+		else:
+			hold(key - KEY_1)
+		return
+	match key:
+		KEY_SPACE: controls.jump = true
+		KEY_SHIFT: controls.dash = true
+		KEY_R: gun().reload()
+		KEY_F: run.place_turret(place + facing() * 1.6)
+		KEY_G: run.use_power()
+		KEY_C: run.order_crew()
+		KEY_X:
+			for friend in run.crew:
+				friend.follow = not friend.follow
+			if run.crew:
+				run.say("Crew: following" if run.crew[0].follow else "Crew: holding here")
+		KEY_Q:
+			if puppet or camera_spot:
+				run.release()
+			else:
+				var enemy := run.aimed_enemy()
+				if enemy:
+					run.possess(enemy)
+
+func _read_held_keys() -> void:
+	var on := func(key: Key) -> float: return 1.0 if Input.is_physical_key_pressed(key) else 0.0
+	var ready := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	controls.move = Vector2(on.call(KEY_D) - on.call(KEY_A), on.call(KEY_W) - on.call(KEY_S)) if ready else Vector2.ZERO
+	controls.fire = ready and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	controls.use = ready and Input.is_physical_key_pressed(KEY_E)
+
+func hold(slot: int) -> void:
+	if slot < guns.size() and slot != held:
+		gun().reloading = 0
+		held = slot
+		Sfx.play("tick")
+
 func gun() -> Gun:
 	return guns[held]
 
@@ -56,7 +110,12 @@ func tick(delta: float) -> void:
 	super(delta)
 	if bot:
 		bot.play(delta)
+	elif human:
+		_read_held_keys()
 	since_hurt += delta
+	# Catching your breath, so that one early mistake does not end a Breach.
+	if since_hurt > 6 and health < max_health / 2:
+		health = minf(max_health / 2, health + 5 * delta)
 	rush = maxf(0, rush - delta)
 	dash_wait -= delta
 	if kick != Vector2.ZERO:

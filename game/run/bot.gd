@@ -5,6 +5,8 @@ var run: Run
 var doing := ""
 ## A tough bot cannot be killed. Used to check that every map can be finished.
 var tough := false
+## An idle bot leaves the controls to the test.
+var idle := false
 var stuck := 0.0
 var last := Vector3.ZERO
 var wander := 0.0
@@ -13,6 +15,8 @@ func _init(where: Run) -> void:
 	run = where
 
 func play(delta: float) -> void:
+	if idle:
+		return
 	var me := run.player
 	me.controls.move = Vector2.ZERO
 	me.controls.fire = false
@@ -30,6 +34,15 @@ func play(delta: float) -> void:
 			run.use_power()
 	if run.turrets.is_empty() and foe and foe.place.distance_to(me.place) < 16:
 		run.place_turret(me.place + me.facing())
+	if not tough:
+		# Give ground to whoever is close, and rest when hurt, like a careful person.
+		if foe and foe.place.distance_to(me.place) < 9:
+			doing = "backing off"
+			me.controls.move = Vector2(1 if fmod(run.clock.elapsed(), 3) < 1.5 else -1, -1)
+			return
+		if foe == null and me.health < me.max_health * 0.48 and not run.clock.broken():
+			doing = "resting"
+			return
 	var goal := run.errand_for(me)
 	if goal == null:
 		doing = "waiting"

@@ -124,6 +124,17 @@ func test_seventh_chip_replaces_one() -> void:
 	check(extra in run.chips, "new chip is in")
 	run.free()
 
+func test_a_chip_by_the_dock_does_not_stop_you_leaving() -> void:
+	var run := _run()
+	for id in Data.CHIPS.keys().slice(0, 6):
+		run.take_chip(id)
+	run.drop("chip", "contagion", run.player.place)
+	run.complete()
+	run.player.controls.use = true
+	_step(run, 3)
+	check(run.over and run.won, "left with a chip underfoot")
+	run.free()
+
 func test_salvage_counts_once_when_dying() -> void:
 	var run := _run()
 	run.pot = 100

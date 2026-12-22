@@ -24,7 +24,7 @@ func become(what: String, danger: float) -> void:
 	title = from.name
 	max_health = from.health * (0.7 + 0.3 * danger)
 	health = max_health
-	damage = from.damage * (0.75 + 0.25 * danger)
+	damage = from.damage * (0.35 + 0.35 * danger)
 	speed = from.speed * run.rng.randf_range(0.92, 1.08)
 	reach = from.reach
 	every = from.every

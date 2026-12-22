@@ -368,3 +368,12 @@ Characters, bosses, the people at the house and the rival divers come from one d
 ### Co-op later
 
 The first version is for one player. Only the player's own controls read the keyboard and mouse, the run keeps a list of divers instead of a single player, and a map depends only on its number.
+
+## 15. Settled while building
+
+| Topic | What was built | Why |
+|---|---|---|
+| Blow the reactor | Two valves must be shut before the charge can be planted | One stop was much quicker than the other objectives |
+| Enemy damage | About 30% softer at the start, unchanged at the end | An automatic player with no upgrades died within a minute |
+| Catching your breath | Six seconds without a hit slowly heals you to half | One early mistake should not decide a Breach |
+| Models, textures, letters and sounds | All made by code | Nothing to license, and the look stays consistent |

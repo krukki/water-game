@@ -22,13 +22,13 @@
 
 ## Steps
 
-- [ ] 1. City, water, clock, builds, bargaining and saving, without a picture. 500 maps pass every map rule
-- [ ] 2. Player, guns, enemies and groups
-- [ ] 3. Objectives, bosses, escape, chips, turret, drone, hacks, possession, fusion, deals and events
-- [ ] 4. Rival divers, Hot Breaches and crew
-- [ ] 5. Ocean house, augmentations, skins, aquarium, ghost and daily dive
-- [ ] 6. Look, sound and balance, checked with pictures and measured frame rate
-- [ ] 7. An automatic player finishes whole missions, then the Windows build is made and started
+- [x] 1. City, water, clock, builds, bargaining and saving, without a picture. 500 maps pass every map rule
+- [x] 2. Player, guns, enemies and groups
+- [x] 3. Objectives, bosses, escape, chips, turret, drone, hacks, possession, fusion, deals and events
+- [x] 4. Rival divers, Hot Breaches and crew
+- [x] 5. Ocean house, augmentations, skins, aquarium, ghost and daily dive
+- [x] 6. Look, sound and balance, checked with pictures and measured frame rate
+- [x] 7. An automatic player finishes whole missions, then the Windows build is made and started
 
 ## Look at these closely
 

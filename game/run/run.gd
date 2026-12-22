@@ -275,7 +275,8 @@ func _place_people() -> void:
 			friend.title = Data.CREW[id].name
 			friend.glow = Data.CREW[id].glow
 			_dress(friend, 0, "smg" if id in ["breacher", "tinker"] else "pistol")
-			_admit(friend, _near(city.dock, 1.5))
+			# Beside and behind you, never in front of your eyes.
+			_admit(friend, city.walk(city.walk(player.place, Vector3(-0.6, 0, 0)), Vector3(0, 0, -1.4 if crew.is_empty() else 1.4)))
 			crew.append(friend)
 	for person in breach.get("rivals", []):
 		add_rival(person, 0.0)
@@ -947,6 +948,11 @@ func _tick_items(delta: float) -> void:
 				remove_item(item)
 				blast(at, 13, 85, null)
 				continue
+		# Leaving comes first, and a chip there is no room for comes last.
+		if item.kind == "dock":
+			gap -= 1.6
+		elif item.kind == "chip" and chips.size() >= int(build.of("chip_slots")):
+			gap += 0.8
 		if item.kind != "health" and gap < nearest and usable(item):
 			nearest = gap
 			focus = item

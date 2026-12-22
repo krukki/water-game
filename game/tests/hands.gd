@@ -1,0 +1,194 @@
+extends Node
+## Plays through the real screens with real key presses and mouse moves, and says what did not work.
+## godot --path game --audio-driver Dummy -- --hands
+
+var main: Node
+var wrong := 0
+var seen := 0
+
+func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	_go.call_deferred()
+
+func _check(fine: bool, what: String) -> void:
+	seen += 1
+	if not fine:
+		wrong += 1
+		print("HANDS wrong: ", what)
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds, true).timeout
+
+func _key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+
+func _press(code: Key, seconds := 0.08) -> void:
+	_key(code, true)
+	await _wait(seconds)
+	_key(code, false)
+	await _wait(0.08)
+
+func _mouse(by: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.relative = by
+	event.screen_relative = by
+	Input.parse_input_event(event)
+	await _wait(0.08)
+
+func _button(which: MouseButton, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = which
+	event.pressed = down
+	event.position = get_viewport().get_visible_rect().size / 2
+	Input.parse_input_event(event)
+
+func _go() -> void:
+	Game.save = Save.new("user://hands.json")
+	Game.save.data = Save.DEFAULTS.duplicate(true)
+	Game.save.data.merge({salvage = 1000, rooms = ["trophies"], powers = ["quake"], power = "quake", crew = ["breacher"], team = ["breacher"]}, true)
+	main.title()
+	await _wait(0.4)
+	await _press(KEY_ENTER)
+	await _wait(0.3)
+	_check(main.stage == "house", "Enter on the title goes home")
+	var house: House = main.world
+	_check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "the mouse steers at home")
+	var before := house.place
+	await _press(KEY_D, 0.5)
+	_check(house.place.distance_to(before) > 1, "walking at home")
+	var turned := house.yaw
+	await _mouse(Vector2(200, 0))
+	_check(house.yaw < turned, "looking around at home")
+	# Every station opens, and Escape closes it again.
+	for id in House.STATIONS:
+		var at: Vector3 = House.STATIONS[id].at
+		if house.props.has(id + "_shutter") and house.props[id + "_shutter"].visible:
+			at = house.props[id + "_shutter"].position
+		for i in 40:
+			var spot := at + Vector3(1.5, 0, 0).rotated(Vector3.UP, i * TAU / 20) * (1.0 if i < 20 else 1.6)
+			spot.y = 0
+			if house._stands(spot):
+				house.place = spot
+				break
+		await _wait(0.1)
+		_check(house.near == id, "standing by the %s, got '%s'" % [id, house.near])
+		await _press(KEY_E)
+		_check(house.menu != null, "E opens the %s" % id)
+		await _press(KEY_ESCAPE)
+		_check(house.menu == null and not get_tree().paused, "Escape closes the %s" % id)
+	# Buy a room and an augmentation with the keyboard.
+	house.use("crew")
+	await _wait(0.1)
+	await _press(KEY_ENTER)
+	_check("crew" in Game.save.data.rooms, "Enter repairs a room")
+	await _press(KEY_ESCAPE)
+	house.use("chair")
+	await _wait(0.1)
+	await _press(KEY_ENTER)
+	_check(Game.save.data.augmentations.size() == 1, "Enter buys an augmentation")
+	await _press(KEY_ESCAPE)
+	await _press(KEY_ESCAPE)
+	_check(get_tree().paused and main.menu != null, "Escape pauses at home")
+	await _press(KEY_ESCAPE)
+	_check(not get_tree().paused, "Escape resumes at home")
+	house.use("board")
+	await _wait(0.1)
+	await _press(KEY_ENTER)
+	_check(main.stage == "ride", "picking a Breach starts the ride")
+	await _wait(1.0)
+	_button(MOUSE_BUTTON_LEFT, true)
+	await _wait(0.1)
+	_button(MOUSE_BUTTON_LEFT, false)
+	await _wait(0.5)
+	_check(main.stage == "breach", "a click skips the ride")
+	var run: Run = main.run
+	run.quiet = true
+	for body in run.bodies.duplicate():
+		if body is Enemy:
+			run.remove(body)
+	var me := run.player
+	before = me.place
+	await _press(KEY_W, 0.4)
+	_check(me.place.distance_to(before) > 1, "W walks")
+	turned = me.yaw
+	await _mouse(Vector2(300, -40))
+	_check(me.yaw < turned and me.pitch > 0, "the mouse looks right and up")
+	_button(MOUSE_BUTTON_LEFT, true)
+	await _wait(0.15)
+	_button(MOUSE_BUTTON_LEFT, false)
+	_check(me.gun().ammo < me.gun().data.magazine, "a click shoots")
+	await _press(KEY_R)
+	_check(me.gun().reloading > 0, "R reloads")
+	before = me.place
+	await _press(KEY_SPACE, 0.12)
+	_check(me.place.y > before.y + 0.2 or me.position.y > before.y + 0.2, "Space jumps")
+	me.guns.append(Gun.new(Data.GUNS.shotgun))
+	await _press(KEY_2)
+	_check(me.held == 1, "2 picks the second gun")
+	_button(MOUSE_BUTTON_WHEEL_UP, true)
+	await _wait(0.1)
+	_check(me.held == 0, "the wheel changes gun")
+	run.power_wait = 0
+	await _press(KEY_G)
+	_check(run.power_wait > 0, "G uses the boss power")
+	await _press(KEY_F)
+	_check(run.turrets.size() == 1, "F places the turret")
+	run.crew[0].order_wait = 0
+	await _press(KEY_C)
+	_check(run.crew[0].order_wait > 0, "C orders the crew")
+	await _press(KEY_X)
+	_check(not run.crew[0].follow, "X makes the crew hold")
+	await _press(KEY_X)
+	_key(KEY_TAB, true)
+	await _wait(0.1)
+	_check(main.hud.show_build, "Tab shows the chips")
+	_key(KEY_TAB, false)
+	# Possess an enemy straight ahead.
+	me.pitch = 0
+	var enemy: Enemy = null
+	for i in 16:
+		me.yaw = i * TAU / 16
+		if run.city.sees(me.eyes(), me.eyes() + me.facing() * 7 - Vector3.UP * 0.6):
+			enemy = run.spawn("scrapper", run.city.walk(me.place, me.facing() * 5))
+			enemy.stun = 5
+			break
+	me.look_at_point(enemy.chest())
+	await _press(KEY_Q)
+	_check(me.puppet == enemy, "Q possesses")
+	await _press(KEY_Q)
+	_check(me.puppet == null, "Q lets go")
+	run.remove(enemy)
+	# Swap a chip with the number keys.
+	for id in Data.CHIPS.keys().slice(0, 6):
+		run.take_chip(id)
+	var chip: String = Data.CHIPS.keys()[8]
+	run.drop("chip", chip, me.place)
+	await _wait(0.15)
+	await _press(KEY_3)
+	_check(run.chips[2] == chip, "3 swaps the third chip")
+	await _press(KEY_ESCAPE)
+	_check(get_tree().paused, "Escape pauses")
+	var left := run.clock.left
+	await _wait(0.4)
+	_check(run.clock.left == left, "the clock stops while paused")
+	await _press(KEY_ESCAPE)
+	_check(not get_tree().paused and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Escape resumes")
+	me.guns = [me.guns[0]] as Array[Gun]
+	me.held = 0
+	# Finish, leave with E, and go home.
+	run.complete()
+	me.place = run.city.dock
+	await _wait(0.2)
+	await _press(KEY_E, 2.0)
+	_check(run.over and run.won, "holding E at the dock leaves")
+	await _wait(2.0)
+	_check(main.menu != null, "the result shows")
+	await _press(KEY_ENTER)
+	await _wait(0.4)
+	_check(main.stage == "house" and Game.save.data.escapes == 1, "Enter goes home, and it is saved")
+	print("HANDS done: %d checks, %d wrong" % [seen, wrong])
+	get_tree().quit(1 if wrong else 0)

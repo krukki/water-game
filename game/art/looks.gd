@@ -94,6 +94,8 @@ static func _shape(kind: String, paint: Color) -> Dictionary:
 	return {body = boss, leg = leg}
 
 static func figure(kind: String, paint: Color, glow: Color, size: float) -> Node3D:
+	# A little of the glow colour in the armour tells the kinds apart in the dark.
+	paint = paint.lerp(glow, 0.14).lightened(0.16)
 	var shape := _shape(kind, paint)
 	var root := Node3D.new()
 	var key := "%s_%s_%s" % [kind, paint.to_html(), glow.to_html()]
@@ -128,8 +130,8 @@ static func animate(look: Node3D, stride: float, limp: bool) -> void:
 			look.set_meta("flash", left)
 
 static func flash(look: Node3D) -> void:
-	look.set_meta("flash", 5)
-	look.get_child(0).material_overlay = Paint.glow(Color(1, 0.9, 0.85), 1.4)
+	look.set_meta("flash", 4)
+	look.get_child(0).material_overlay = Paint.flash()
 
 static func item(kind: String, id: String) -> Node3D:
 	var steel := Color(0.24, 0.27, 0.3)
