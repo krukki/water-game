@@ -1,0 +1,12 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.slnx
+
+# Store-bought art and sound that a public repository may not share
+LocalAssets/
+
+.superpowers/
