@@ -91,4 +91,6 @@ private:
 	TObjectPtr<UInputAction> UseAction;
 	UPROPERTY()
 	TObjectPtr<UInputAction> StopAction;
+	UPROPERTY()
+	TObjectPtr<UInputAction> QuitAction;
 };

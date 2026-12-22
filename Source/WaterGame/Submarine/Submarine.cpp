@@ -1,8 +1,11 @@
 #include "Submarine/Submarine.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -49,11 +52,45 @@ ASubmarine::ASubmarine()
 		AddPart(Box, FString::Printf(TEXT("Part%d"), Index++));
 	}
 	AddPart(SubLayout::WindowPane(), TEXT("WindowPane"))->SetVisibility(false);
+
+	for (ESubRoom Room : { ESubRoom::Cockpit, ESubRoom::Corridor, ESubRoom::EngineRoom, ESubRoom::Airlock })
+	{
+		const FVector Centre = SubLayout::RoomBounds(Room).GetCenter();
+		UPointLightComponent* Lamp = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("Lamp%d"), int32(Room)));
+		Lamp->SetupAttachment(RootComponent);
+		Lamp->SetRelativeLocation(FVector(Centre.X, Centre.Y, 225));
+		Lamp->SetIntensityUnits(ELightUnits::Candelas);
+		Lamp->SetIntensity(Room == ESubRoom::Cockpit ? 1.f : 4.f);
+		Lamp->SetLightColor(FLinearColor(1.f, 0.62f, 0.32f));
+		Lamp->SetAttenuationRadius(700);
+		Lamp->SetVolumetricScatteringIntensity(0.f);
+	}
+	for (int32 Side : { -1, 1 })
+	{
+		USpotLightComponent* Headlight = CreateDefaultSubobject<USpotLightComponent>(Side < 0 ? TEXT("HeadlightLeft") : TEXT("HeadlightRight"));
+		Headlight->SetupAttachment(RootComponent);
+		Headlight->SetRelativeLocation(FVector(950, Side * 180, 30));
+		Headlight->SetRelativeRotation(FRotator(-6, Side * 4, 0));
+		Headlight->SetIntensityUnits(ELightUnits::Candelas);
+		Headlight->SetIntensity(400);
+		Headlight->SetLightColor(FLinearColor(0.75f, 1.f, 0.92f));
+		Headlight->SetInnerConeAngle(10);
+		Headlight->SetOuterConeAngle(28);
+		Headlight->SetAttenuationRadius(4000);
+		Headlight->SetVolumetricScatteringIntensity(0.4f);
+	}
 }
 
 void ASubmarine::BeginPlay()
 {
 	Super::BeginPlay();
+	for (UStaticMeshComponent* Part : Parts)
+	{
+		if (UMaterialInstanceDynamic* Paint = Part->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.18f, 0.19f, 0.2f));
+		}
+	}
 	if (!bMotionPlaced)
 	{
 		ResetMotion(GetActorLocation(), GetActorRotation().Yaw);

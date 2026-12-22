@@ -10,6 +10,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Player/CrewMovementComponent.h"
 #include "Submarine/Submarine.h"
 
@@ -214,6 +215,7 @@ void APlayerCrewCharacter::CreateInput()
 	JumpAction = NewAction(TEXT("Jump"), EInputActionValueType::Boolean);
 	UseAction = NewAction(TEXT("Use"), EInputActionValueType::Boolean);
 	StopAction = NewAction(TEXT("Stop"), EInputActionValueType::Boolean);
+	QuitAction = NewAction(TEXT("Quit"), EInputActionValueType::Boolean);
 
 	OnFootKeys = NewObject<UInputMappingContext>(this, TEXT("OnFootKeys"));
 	SeatedKeys = NewObject<UInputMappingContext>(this, TEXT("SeatedKeys"));
@@ -228,6 +230,7 @@ void APlayerCrewCharacter::CreateInput()
 		MapPair(Keys, RightAction, EKeys::D, EKeys::A);
 		Keys->MapKey(LookAction, EKeys::Mouse2D);
 		Keys->MapKey(UseAction, EKeys::E);
+		Keys->MapKey(QuitAction, EKeys::Escape);
 	}
 	OnFootKeys->MapKey(JumpAction, EKeys::SpaceBar);
 	MapPair(SeatedKeys, UpAction, EKeys::SpaceBar, EKeys::LeftControl);
@@ -242,6 +245,10 @@ void APlayerCrewCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 	{
 		Input->BindActionValueLambda(UseAction, ETriggerEvent::Started, [this](const FInputActionValue&) { TryUse(); });
 		Input->BindActionValueLambda(StopAction, ETriggerEvent::Started, [this](const FInputActionValue&) { StopThrottle(); });
+		Input->BindActionValueLambda(QuitAction, ETriggerEvent::Started, [this](const FInputActionValue&)
+		{
+			UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false);
+		});
 		Input->BindActionValueLambda(JumpAction, ETriggerEvent::Started, [this](const FInputActionValue&) { Jump(); });
 		Input->BindActionValueLambda(JumpAction, ETriggerEvent::Completed, [this](const FInputActionValue&) { StopJumping(); });
 	}
@@ -250,6 +257,11 @@ void APlayerCrewCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInpu
 void APlayerCrewCharacter::PawnClientRestart()
 {
 	Super::PawnClientRestart();
+	if (APlayerController* Player = Cast<APlayerController>(GetController()))
+	{
+		Player->SetInputMode(FInputModeGameOnly());
+		Player->SetShowMouseCursor(false);
+	}
 	ShowInputForPosture();
 }
 
