@@ -1,4 +1,5 @@
 #include "Submarine/SubLayout.h"
+#include "Crew/CrewPath.h"
 
 namespace
 {
@@ -125,4 +126,33 @@ TArray<FBox> SubLayout::HullParts()
 		FBox(FVector(-900 - HullGap, -200 - HullGap, -HullGap), FVector(900 + HullGap, 200 + HullGap, Ceiling + HullGap)),
 		FBox(FVector(-100 - HullGap, 200 + HullGap, -HullGap), FVector(200 + HullGap, 400 + HullGap, Ceiling + HullGap))
 	};
+}
+
+const FCrewPath& SubLayout::CrewPoints()
+{
+	static const FCrewPath Path = []
+	{
+		FCrewPath New;
+		New.Points = {
+			FVector(-600, 0, 0),   // Engine room
+			FVector(50, 0, 0),     // Corridor
+			FVector(50, 250, 0),   // Airlock
+			FVector(460, 0, 0),    // Just inside the cockpit door
+			FVector(520, -120, 0)  // Cockpit, out of the pilot's way
+		};
+		New.Links = { { 0, 1 }, { 1, 2 }, { 1, 3 }, { 3, 4 } };
+		return New;
+	}();
+	return Path;
+}
+
+int32 SubLayout::CrewPointIn(ESubRoom Room)
+{
+	switch (Room)
+	{
+	case ESubRoom::EngineRoom: return 0;
+	case ESubRoom::Airlock: return 2;
+	case ESubRoom::Cockpit: return 4;
+	default: return 1;
+	}
 }
