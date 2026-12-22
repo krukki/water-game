@@ -60,7 +60,7 @@ It is made from a grid of blocks with streets between them. Each block gets a st
 Rules that every map must meet:
 
 - The submarine dock, the main objective and every extra objective can be reached on foot
-- The main objective is at least half the map away from the dock
+- The main objective is at least half the map away from the dock. When it has several parts, this applies to the furthest one
 - There is always a way back to the dock at the highest water level
 - The same map number always makes the same map, so that problems can be repeated and fixed
 
@@ -115,7 +115,7 @@ You aim and fire yourself. Turrets, drones and hacks work on their own.
 |---|---|
 | **Scrapper** | Runs at you with blades, in groups |
 | **Gunner** | Keeps its distance and takes cover |
-| **Drone** | Flies, ignores water, weak to hacks |
+| **Skimmer** | Flying machine that ignores water and is weak to hacks |
 | **Enforcer** | Slow elite with a front shield. Always drops a chip |
 | **Warden** | Boss that uses the water and electricity against you |
 
@@ -141,7 +141,7 @@ Chips are designed to combine. A first set **(proposal)**:
 | Hair Trigger | Fire faster, with more recoil |
 | Ricochet | Missed bullets bounce once |
 | Swarm Link | One more drone |
-| Overwatch | Turrets fire faster while you stand near them |
+| Overwatch | Turrets fire faster at whatever you just shot |
 | Scrap Feed | Kills repair your turret |
 | Backdoor | Hacked enemies take more damage |
 | Contagion | A hack spreads when its target dies |
@@ -253,7 +253,7 @@ A complete small loop, from home to a run and back **(proposal)**.
 | Map | One district style, about 4 by 4 blocks, five structures, rising water |
 | Main objectives | Blow the reactor, steal the data |
 | Extra objectives | Crack a vault, defuse a bomb |
-| Enemies | Scrapper, Gunner, Drone, Enforcer |
+| Enemies | Scrapper, Gunner, Skimmer, Enforcer |
 | Guns | Pistol, submachine gun, shotgun |
 | Helpers | Turret and Shock |
 | Chips | All 12, with Swarm Link giving a first drone |
