@@ -24,6 +24,7 @@ Humans cannot breathe water **(proposal)**, so cities are sealed and full of air
 - A submarine you upgrade in your city
 - Hired crew with different jobs. The player never picks a class
 - Water that feels convincing
+- Gunfights on foot with Counter-Strike's mechanics: precise, tense and quick to kill
 
 **Not planned (proposal):** multiplayer, consoles, phones, VR, swimming outside the submarine, and a fully open ocean.
 
@@ -31,6 +32,7 @@ Humans cannot breathe water **(proposal)**, so cities are sealed and full of air
 
 - the submarine feels like a plane or a car instead of something heavy in water
 - the crew feels like a menu bonus instead of people on board
+- the gunfights feel loose, or like a different game bolted on
 - the city is pretty but there is nothing to do in it
 
 ## 3. Story: company debt and the signal
@@ -51,26 +53,26 @@ Humans cannot breathe water **(proposal)**, so cities are sealed and full of air
 
 ## 4. First playable version
 
-This is what gets built first. It should take a player about 20 to 30 minutes **(proposal)**.
+This is what gets built first. It should take a player about 25 to 35 minutes **(proposal)**.
 
 1. **Wake up** in your small apartment. The ocean presses against the window. A company message explains the debt.
 2. **Walk through one city district:** apartment, neon street, bar, company office and dock.
-3. **Receive the submarine** at the dock.
+3. **Receive the submarine** at the dock, with a company pistol. A few targets on the dock let you learn how it shoots.
 4. **Hire an engineer** at the bar, choosing one of two candidates. One is cheaper and slower; the other costs more and works faster. Starting money always covers the cheaper one.
 5. **Launch and learn to pilot** on the way to the city's outer defence line.
-6. **Defend the city** from three small enemy raiders.
+6. **Defend the city** from three small enemy raiders. The last one latches onto your submarine, and two soldiers cut their way in through the airlock. You leave the cockpit and fight them on foot while water comes in.
 7. **Hear the signal** for a few seconds after the fight. Nobody at the company will discuss it.
 8. **Dock, get paid and buy one upgrade:** hull, engine or torpedoes.
 9. **Repeat** a harder version of the raid to feel the upgrade working.
 
-**Not in the first version:** the war map, attack missions, other cities, other crew jobs, path selection and the story's turn. The systems should leave room for them.
+**Not in the first version:** more guns, buying weapons, boarding enemy submarines, planting or defusing charges, the war map, attack missions, other cities, other crew jobs, path selection and the story's turn. The systems should leave room for them.
 
 ### Done when
 
 - The whole sequence can be played from start to finish without developer commands.
 - Winning, losing and continuing from a save all work.
 - It holds 60 frames per second at 1080p on a Radeon RX 7600 with a Ryzen 5 5500, using upscaling if needed.
-- The owner has played it and says piloting feels good.
+- The owner has played it and says that both piloting and shooting feel good.
 
 ## 5. How it plays (proposal)
 
@@ -103,11 +105,28 @@ Hits and pressure create leaks. The player or the engineer can seal them. A pump
 
 The engineer works without being told: the worst leak first, then broken equipment, then the pump. The player can give one order, "fix this first". The engineer walks to the job, so distance and water matter. The engineer follows fixed walking points inside the submarine, because Unreal's normal pathfinding is built for ground that stays still.
 
+### Gunfights
+
+The owner asked for Counter-Strike-style gunfights. Fighting them during boardings, and the details below, are proposals.
+
+- **Accuracy:** shots are accurate when standing still or crouching, and poor when moving
+- **Recoil:** each gun has its own pattern that can be learned
+- **Damage:** a few body shots or one or two head shots kill, for you and for enemies
+- **Reloading** takes time and leaves you open. Ammunition is limited
+- **Movement** is heavier than Counter-Strike's: no fast strafing or jumping tricks, and water slows everyone down
+- **Darkness** matters. You have a torch, and it gives you away
+
+While a raider is attached, your engine cannot push free, so the submarine drifts slowly. This keeps the fight steady enough to aim in. Killing both soldiers makes the raider break off and wins the fight. The last raider always boards, too close and too sudden to torpedo, so nobody misses the gunfight.
+
+Enemy soldiers enter, take cover at doors, push forward and call out. The engineer does not fight: they hide, keep fixing leaks if it is safe, and can be knocked down but not killed. Shots do not break the hull or equipment in the first version.
+
+**Later ideas (proposal):** more guns, spending mission money on weapons before launch, and boarding enemy submarines to plant a charge.
+
 ### Losing
 
-You fail the mission if the submarine is lost or if two of the three raiders get past the defence line.
+You fail the mission if you are killed, if the submarine is lost, or if two of the three raiders get past the defence line.
 
-In either case you and the engineer return to the dock, by rescue pod if the submarine is gone, and the cost is added to your debt. You then retry the mission. Debt never ends the game, and the company always restores the submarine to working order, so the player cannot get stuck. The city is never permanently lost in the first version.
+In every case you and the engineer return to the dock, by rescue pod if you were killed or the submarine is gone (you are revived at the dock), and the cost is added to your debt. You then retry the mission. Debt never ends the game, and the company always restores the submarine to working order, so the player cannot get stuck. The city is never permanently lost in the first version.
 
 ### Saving
 
@@ -122,7 +141,6 @@ The murky, dark tone is the owner's choice. How to reach it, below, is a proposa
 - The city is damp, cramped and badly lit, with failing signs and leaking pipes
 - The story stays bleak: people are tired, in debt and lying to each other
 - Dark must not mean unreadable. Controls, exits, leaks and threats always have a light, a silhouette or a sound, and there is a brightness setting
-
 - Wet metal, thick scratched glass, and small pools of warm light against a black-green ocean
 - Fog and drifting particles hide distance, which also helps performance
 - Hull groans, sonar and muffled sound tell the player what is wrong before the screen does
@@ -165,13 +183,17 @@ A is the plan. Tilt is limited to about 15 degrees. It gets tested first with pl
 | Flooding | Water level per room, flow through doors, pumps, added weight |
 | Stations | Cockpit, sonar, lights, torpedoes, pump |
 | Crew | Choosing jobs, moving, repairing, taking the priority order |
-| Enemies | Patrol, detect, attack, retreat |
+| Enemy submarines | Patrol, detect, attack, latch on, retreat |
+| Weapons | Firing, accuracy, recoil, damage, reloading |
+| Soldiers | Boarding, cover, pushing forward, shooting |
 | Missions | Objectives, winning, losing, payment |
 | Economy | Money, debt, hiring, upgrades |
 | Dialogue | Conversations and choices |
 | Save | Everything that must survive closing the game |
 
-Buoyancy, flooding, debt and crew job choice get automated tests. Piloting feel is tested by playing.
+Buoyancy, flooding, weapon damage, debt and crew job choice get automated tests. Piloting and shooting feel are tested by playing.
+
+Soldiers use the same fixed walking points as the engineer. Aiming and hits are worked out relative to the submarine, so its movement does not spoil a good shot.
 
 ### The repository is public
 
@@ -187,11 +209,12 @@ Buoyancy, flooding, debt and crew job choice get automated tests. Piloting feel 
 3. Water: buoyancy, currents, pressure, flooding
 4. Leaks, pump and engineer
 5. Sonar, torpedoes and raiders
-6. Grey-box city, dialogue, hiring, money and upgrades
-7. Full sequence joined together, with saving
-8. Art, light, sound and performance
+6. Pistol, soldiers and the boarding fight
+7. Grey-box city, dialogue, hiring, money and upgrades
+8. Full sequence joined together, with saving
+9. Art, light, sound and performance
 
-The owner plays the game at the end of steps 2, 3, 5 and 7.
+The owner plays the game at the end of steps 2, 3, 5, 6 and 8.
 
 ## 10. Choices still open
 
@@ -201,7 +224,7 @@ Working names are used until the owner picks.
 
 - Nova Abissal: Brazilian-influenced
 - Meridian Deep: cold and corporate
-- Lanternfall: worn, warm and full of neon
+- Lanternfall: worn, crowded, lit by old lanterns and dying neon
 
 **Company**
 
