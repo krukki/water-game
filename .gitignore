@@ -1,0 +1,13 @@
+# Godot
+.godot/
+*.translation
+/builds/
+
+# Left over from the earlier Unreal version, kept on other branches
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+/Content/
+
+.superpowers/

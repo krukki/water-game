@@ -1,0 +1,290 @@
+# Water Game: roguelike design
+
+Status: draft, waiting for approval.
+
+This replaces the story game in `2026-12-22-water-game-design.md`, which stays on the `design/first-playable` branch. Its unfinished Unreal code is on `feature/grey-box-submarine`.
+
+Items marked **(proposal)** were suggested by Claude and have not been individually chosen. Everything else was asked for or picked by the game's owner.
+
+## 1. What it is
+
+A first-person roguelike shooter in sunken cyberpunk cities, with a 3D pixel art look.
+
+You live in an ocean house. You take your submarine to a randomly generated map, do an objective, and get out. Chips you find there make you stronger until the mission ends. Augmentations you install at home are yours forever.
+
+**What should make it special (proposal):** the city is flooding while you are in it. Rising water changes the map, the fights and how long you dare to stay.
+
+## 2. Goals and limits
+
+**Asked for**
+
+- A roguelike, not a story game
+- First person, with guns
+- Underwater cyberpunk world and enemies, in a 3D pixel art style. Megabonk is a reference, not a template
+- A random map with structures, every time
+- One main objective and extra objectives
+- Upgrades found during a mission, which are not cards
+- Permanent augmentations at home, with hacker, engineer and gun abilities
+- An ocean house as the base
+- A submarine you arrive in, with skins and no upgrades
+- Fights that mix aiming yourself with things that attack on their own
+
+**Not planned (proposal):** a written story, hired crew, driving the submarine, multiplayer, phones, consoles, and anything bought with real money.
+
+**It has failed if (proposal):**
+
+- two runs in a row feel the same
+- standing still behind a turret is the best way to play
+- you cannot tell what killed you through the pixels, darkness and effects
+- going home feels like a menu instead of a place
+
+## 3. A run
+
+1. **Ocean house.** Install augmentations, pick a gun, choose a mission.
+2. **Submarine.** Climb in at the pool. A short ride hides the loading, and the submarine docks at the dome.
+3. **Explore.** Fight, find chips, and decide which extra objectives are worth it.
+4. **Main objective.** It can be done at any time. The longer you wait, the stronger you and the enemies both get.
+5. **Escape.** Finishing it triggers a full alarm and speeds up the water. Get back to the submarine.
+6. **Home.** Bring back salvage and spend it.
+
+A run takes about 12 to 18 minutes **(proposal)**.
+
+**Dying** ends the run. You lose your chips and half of the salvage you were carrying. Everything at home is safe **(proposal)**.
+
+## 4. The map (proposal)
+
+A map is a city district under a cracked glass dome. The ocean and its neon glow are visible above.
+
+It is made from a grid of blocks with streets between them. Each block gets a structure: tower, laboratory, market, pump station, apartments or a collapsed ruin. Structures are put together from hand-made pieces, and about half of them can be entered. Bridges, pipes and stairs join the upper levels.
+
+Rules that every map must meet:
+
+- The submarine dock, the main objective and every extra objective can be reached on foot
+- The main objective is at least half the map away from the dock
+- There is always a way back to the dock at the highest water level
+- The same map number always makes the same map, so that problems can be repeated and fixed
+
+### Rising water
+
+The dome is failing. Water starts at ankle height in the lowest streets and rises in steps, with a warning before each one.
+
+- Deep water slows people down
+- Low areas and their loot are lost over time, and fights move upwards
+- Electricity spreads through water and hits everyone standing in it, including you
+- Water never covers the way out, but it leaves fewer routes to it
+
+## 5. Objectives (proposal)
+
+**Main objective, one per run**
+
+| Objective | What you do |
+|---|---|
+| **Blow the reactor** | Plant a charge, hold the room while it arms, then run |
+| **Steal the data** | Hack three terminals in different structures while enemies try to stop you |
+| **Kill the Warden** | Find and defeat a boss |
+
+**Extra objectives, two or three per run**
+
+| Objective | Reward | Risk |
+|---|---|---|
+| **Crack a vault** | Choice of strong chips | The noise calls a large group |
+| **Free a prisoner** | They fight beside you | They must survive to the dock for the full reward |
+| **Defuse a bomb** | Lots of salvage | It destroys the block if you fail |
+| **Cut the alarm relay** | Fewer enemies for a while | Guarded by an elite |
+
+## 6. Fighting
+
+You aim and fire yourself. Turrets, drones and hacks work on their own.
+
+**Guns (details are proposals)**
+
+- Headshots matter, and each gun has a recoil pattern that you can learn
+- Standing still is more accurate, but moving is still good enough to fight with. This is looser than Counter-Strike, because a crowd punishes standing still
+- You carry two guns. You choose one at home, and find others in the city
+- Pistol, submachine gun and shotgun to begin with
+
+**Automatic help (proposal)**
+
+- **Turret:** place it, and it shoots by itself until it is destroyed or runs out
+- **Drone:** follows you and attacks what you attack
+- **Hack:** jumps to the best target whenever it is ready. *Shock* damages and stuns. *Blind* makes an enemy miss. *Turncoat* makes one fight for you for a while
+
+**Enemies (proposal)**
+
+| Enemy | Behaviour |
+|---|---|
+| **Scrapper** | Runs at you with blades, in groups |
+| **Gunner** | Keeps its distance and takes cover |
+| **Drone** | Flies, ignores water, weak to hacks |
+| **Enforcer** | Slow elite with a front shield. Always drops a chip |
+| **Warden** | Boss that uses the water and electricity against you |
+
+Usual groups are 5 to 15 enemies. Large fights have 20 to 50 at once.
+
+## 7. Chips: upgrades during a mission
+
+Black-market chips were suggested as the alternative to cards. The owner was told they would be used unless another option was preferred.
+
+- Pulled from elites, terminals and vaults, and slotted into your arm
+- You have six slots. With all six full, a new chip must replace an old one
+- They are overclocked, so they burn out when the mission ends
+- Picking one up shows it on your arm in the world, without stopping the game **(proposal)**
+
+Chips are designed to combine. A first set **(proposal)**:
+
+| Chip | Effect |
+|---|---|
+| Chain Shock | Shock jumps to two more enemies |
+| Leaky Pipes | Enemies you kill leave a puddle |
+| Live Wire | Your bullets shock enemies standing in water |
+| Hollow Point | Headshots do much more damage |
+| Hair Trigger | Fire faster, with more recoil |
+| Ricochet | Missed bullets bounce once |
+| Swarm Link | One more drone |
+| Overwatch | Turrets fire faster while you stand near them |
+| Scrap Feed | Kills repair your turret |
+| Backdoor | Hacked enemies take more damage |
+| Contagion | A hack spreads when its target dies |
+| Adrenal Pump | Move faster for a few seconds after a kill |
+
+For example, *Chain Shock*, *Leaky Pipes* and *Live Wire* together turn a crowd into a power line.
+
+## 8. The ocean house
+
+A small house on the edge of a deep trench: large windows, warm light inside, dark water outside. The submarine floats in a pool in the middle of the floor. The rest is a proposal.
+
+It begins half-flooded and broken. Spending salvage pumps out and repairs rooms.
+
+| Room | What it is for |
+|---|---|
+| **Submarine pool** | Choose a mission, change the skin, launch |
+| **Augmentation chair** | Install permanent augmentations |
+| **Gun range** | Choose your starting gun and try guns out |
+| **Hacker den** | Choose your starting hack |
+| **Workshop** | Choose between turret and drone |
+| **Trophy wall** | Things taken from bosses |
+
+### Augmentations
+
+Your body is the skill tree. Augmentations cost salvage and are permanent. Details are proposals.
+
+| Part | Abilities | Examples |
+|---|---|---|
+| **Eyes** | Hacker | See enemies through walls, faster hacks, a second hack |
+| **Arms** | Gun | Faster reload, less recoil, a third gun |
+| **Spine** | Engineer | Stronger turret, a second turret, a seventh chip slot |
+| **Legs** | Movement | Dash, double jump, less slowed by water |
+
+Each part has a short path of upgrades that ends in one strong ability. Everything can be earned in time, so no choice is ever a mistake.
+
+Augmentations give new options more than bigger numbers. Skill should still decide a run.
+
+### Submarine skins
+
+Skins only change how it looks. They are earned by doing things, such as beating the Warden, and are never sold.
+
+## 9. Look and sound (proposal)
+
+- Chunky low-poly models, small pixelated textures and a low-resolution picture enlarged sharply. The picture is drawn at 640 by 360 and shown at 1920 by 1080
+- Menus and text stay at full resolution, so that they are easy to read
+- Dark blue-green water with bright neon. Pink, cyan and yellow mark things that matter
+- Enemies always have a glowing part, so that they stand out from the dark
+- Colour is never the only sign of something important
+- Settings for brightness, field of view, screen shake and mouse speed
+- Muffled deep-sea ambience that becomes heavier as the water rises
+- Text in English, stored so that Portuguese can be added
+
+## 10. Approaches
+
+### Engine
+
+| Option | For | Against |
+|---|---|---|
+| **Godot (picked)** | Suits a pixel look, quick to change and test, small, no royalties | Walking and test tools must be rewritten |
+| Unreal | Project and tools already exist | Slow to compile, large, and built for realism |
+
+### Making random maps
+
+| Option | For | Against |
+|---|---|---|
+| **A. City grid filled with hand-made pieces (proposal)** | Open streets for crowds, believable city, easy to guarantee a way through | Needs enough pieces to avoid repeating |
+| B. Rooms joined by corridors | Simplest to build | Too cramped for 50 enemies, and does not feel like a city |
+| C. Generated landscape | Very varied | Structures and city streets are hard to make convincing |
+
+## 11. Technical plan (proposal)
+
+- Godot 4.8, kept fixed, with GDScript
+- The game lives in the `game/` folder of the repository
+- Chips, augmentations, guns, enemies and objectives are stored as data files, so that new ones need little or no code
+- 60 frames per second on a Radeon RX 7600 and Ryzen 5 5500 with 50 enemies fighting
+- A map is ready in under 5 seconds
+- Automated tests cover map rules, damage, chip combinations, salvage and saving. Feel is judged by playing
+- 500 generated maps are checked against the rules in section 4 whenever map code changes
+
+| Part | Responsible for |
+|---|---|
+| Player | Moving, looking, health |
+| Guns | Firing, accuracy, recoil, reloading |
+| Helpers | Turret, drone, hacks |
+| Effects | Shock, water, stun, and how they combine |
+| Enemies | Behaviour, groups, how many appear |
+| Map | Layout, structures, reachability |
+| Water | Level, warnings, slowing, conducting |
+| Objectives | Main, extra, rewards, escape |
+| Chips | Slots, effects, burning out |
+| House | Rooms, repairs, augmentations, skins |
+| Save | Salvage, augmentations, rooms, skins, settings |
+
+**Saving:** the game saves at home and when a run ends. Closing the game during a run counts as dying, and the game says so first. A damaged save file is set aside, and the last good one is loaded.
+
+**Public repository:** only original work, or work whose licence allows sharing, goes in. No passwords, keys or personal details.
+
+### Carried over from the first version
+
+Ideas: hacker abilities, learnable recoil, planting and defusing, sabotage, electricity and flooding. The layout of the walkable submarine can guide the size of rooms. The Unreal code itself cannot be used in Godot.
+
+## 12. First playable version
+
+A complete small loop, from home to a run and back **(proposal)**.
+
+| Part | Included |
+|---|---|
+| Ocean house | Submarine pool and augmentation chair |
+| Map | One district style, about 4 by 4 blocks, five structures, rising water |
+| Main objectives | Blow the reactor, steal the data |
+| Extra objectives | Crack a vault, defuse a bomb |
+| Enemies | Scrapper, Gunner, Drone, Enforcer |
+| Guns | Pistol, submachine gun, shotgun |
+| Helpers | Turret and Shock |
+| Chips | All 12, with Swarm Link giving a first drone |
+| Augmentations | Two for each body part |
+| Submarine skins | Three |
+
+**Later:** the Warden, freeing prisoners, the alarm relay, Blind and Turncoat, the other house rooms, more structures, more chips and new districts.
+
+**Done when**
+
+- A new player can go from home to a finished run and back without help
+- Winning, dying, quitting and loading a save all work
+- The speed and map targets in section 11 are met
+- The owner has played five runs and wants to play a sixth
+
+### Build order
+
+1. Godot project, walking and shooting in a grey room
+2. Enemies and groups
+3. Random district and rising water
+4. Objectives, submarine arrival and escape
+5. Turret, Shock and chips
+6. Ocean house, augmentations, skins and saving
+7. Look, sound and balance
+
+The owner plays the game at the end of every step.
+
+## 13. Choices still open
+
+- **Name:** "Water Game" is the working title
+- **Look of the first district:** neon market, corporate laboratories or flooded housing
+- **First three submarine skins**
+
+None of these hold up steps 1 and 2.
