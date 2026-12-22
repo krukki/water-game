@@ -1,6 +1,6 @@
 # Water Game: design
 
-Status: approved by the owner on 2026-12-22.
+Status: approved by the owner on 2026-12-22. The hacker was asked for afterwards, and its details are waiting for approval.
 
 Items marked **(proposal)** were suggested by Claude and have not been individually chosen. Everything else was asked for or picked by the game's owner.
 
@@ -22,7 +22,7 @@ Humans cannot breathe water **(proposal)**, so cities are sealed and full of air
 - Missions to defend your own city or attack others
 - A war map showing allied and enemy cities
 - A submarine you upgrade in your city
-- Hired crew with different jobs. The player never picks a class
+- Hired crew with different jobs, including a hacker. The player never picks a class
 - Water that feels convincing
 - Counter-Strike's mechanics on foot: precise gunfights, buying gear, and objectives such as planting or defusing a bomb
 - Missions that last far longer than a Counter-Strike round
@@ -73,13 +73,13 @@ This is what gets built first: two long missions that play nothing alike, with t
 8. **Fight them on foot** while water comes in. One heads for your reactor and plants a charge. **Defuse it** before it blows.
 9. **Hear the signal** for a few seconds. Nobody at the company will discuss it.
 
-**Back in the city:** get paid, choose how much goes to the debt, buy gear, and buy one submarine upgrade: hull, engine or torpedoes.
+**Back in the city:** get paid, choose how much goes to the debt, buy gear, and buy one submarine upgrade: hull, engine or torpedoes. **Hire a hacker** for the next job. The company pays the first fee, so you can always afford it.
 
 **Mission 2: Dead Reactor (sabotage, about 25 to 30 minutes)**
 
 10. **Sneak through a dark trench** with engine low and lights off, avoiding patrols instead of fighting them.
 11. **Dock with an enemy submarine** and board it.
-12. **Fight or slip through to its reactor and plant a charge.**
+12. **Fight or slip through to its reactor and plant a charge.** Your hacker works its cameras, doors and lights for you.
 13. **Get out while it floods**, undock and escape before it blows.
 14. **Find the signal in its logs.** The enemy has been listening to it too. The first version ends here.
 
@@ -122,6 +122,30 @@ Flooding uses a water level per room with visual effects on top. It does not sim
 Hits and pressure create leaks. The player or the engineer can seal them. A pump removes water while the submarine has power.
 
 The engineer works without being told: the worst leak first, then broken equipment, then the pump. The player can give one order, "fix this first". The engineer walks to the job, so distance and water matter. The engineer follows fixed walking points inside the submarine, because Unreal's normal pathfinding is built for ground that stays still.
+
+### The hacker
+
+The owner asked for a crew member who hacks people, cameras and more for you. The details are proposals.
+
+The hacker stays at a console on your submarine and talks to you by radio. You look at a target and give the order; they do the work.
+
+| Hack | What it does |
+|---|---|
+| **Eyes** | Takes over a camera. You see its picture, and soldiers it sees are marked for you |
+| **Doors and lights** | Opens, locks or blacks out a room |
+| **Overload** | Hits a soldier's implants: blinds them, jams their gun or cuts their radio |
+| **Puppet** | Makes a soldier's implants see friends as enemies for a few seconds |
+| **Drown** | Opens a flood valve in a room, with anyone inside it |
+| **Ghost** | Puts a fake submarine on enemy sonar |
+
+**What keeps it fair**
+
+- The hacker does one hack at a time, and stronger hacks take longer
+- Every hack raises a **trace**. When it fills, the enemy knows where you are and their own hacker strikes back at your lights, doors or pump
+- They need a link: your submarine docked or close by, or a small relay that you plant deeper inside
+- If the console loses power or floods, the hacking stops
+
+The first version has Eyes, Doors and lights, and Overload. Puppet, Drown, Ghost and the enemy hacker come later. Until then, a full trace raises the alarm.
 
 ### Missions
 
@@ -242,6 +266,7 @@ A is the plan. Tilt is limited to about 15 degrees. It gets tested first with pl
 | Flooding | Water level per room, flow through doors, pumps, added weight |
 | Stations | Cockpit, sonar, lights, torpedoes, pump |
 | Crew | Choosing jobs, moving, repairing, taking the priority order |
+| Hacking | Targets, orders, hack time, trace, link range |
 | Enemy submarines | Patrol, detect, attack, latch on, retreat |
 | Weapons | Firing, accuracy, recoil, damage, reloading, knife |
 | Gear shop | Buying, owned gear, single-use items |
@@ -251,7 +276,7 @@ A is the plan. Tilt is limited to about 15 degrees. It gets tested first with pl
 | Dialogue | Conversations and choices |
 | Save | Everything that must survive closing the game |
 
-Buoyancy, flooding, weapon damage, buying, plant and defuse timing, checkpoints, debt and crew job choice get automated tests. Piloting and shooting feel are tested by playing.
+Buoyancy, flooding, weapon damage, buying, plant and defuse timing, checkpoints, hack timing and trace, debt and crew job choice get automated tests. Piloting and shooting feel are tested by playing.
 
 Soldiers use the same fixed walking points as the engineer. Aiming and hits are worked out relative to the submarine, so its movement does not spoil a good shot.
 
@@ -272,7 +297,7 @@ Soldiers use the same fixed walking points as the engineer. Aiming and hits are 
 6. Guns, knife, movement, soldiers and the boarding fight
 7. Plant and defuse. Mission 1 complete, with checkpoints
 8. Grey-box city, dialogue, hiring, gear shop, money and upgrades
-9. Enemy submarine interior, sneaking and Mission 2
+9. Enemy submarine interior, sneaking, the hacker and Mission 2
 10. Full sequence joined together
 11. Art, light, sound and performance
 
