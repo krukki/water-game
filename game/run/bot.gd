@@ -1,0 +1,84 @@
+class_name Bot
+## Plays the player's part, for tests and pictures.
+
+var run: Run
+var doing := ""
+## A tough bot cannot be killed. Used to check that every map can be finished.
+var tough := false
+var stuck := 0.0
+var last := Vector3.ZERO
+var wander := 0.0
+
+func _init(where: Run) -> void:
+	run = where
+
+func play(delta: float) -> void:
+	var me := run.player
+	me.controls.move = Vector2.ZERO
+	me.controls.fire = false
+	me.controls.use = false
+	if me.puppet or me.camera_spot:
+		me.controls.move = Vector2(0, 1)
+		return
+	var foe := _nearest_foe()
+	if foe:
+		var aim := foe.position + Vector3.UP * foe.tall * 0.65 + run.scatter(0.25)
+		me.look_at_point(aim)
+		me.controls.fire = Engine.get_process_frames() % 2 == 0 or me.gun().data.automatic or run.rng.randf() < 0.7
+		if me.health < me.max_health * 0.6 or run.enemies_near(me.place, 15).size() > 3:
+			run.order_crew()
+			run.use_power()
+	if run.turrets.is_empty() and foe and foe.place.distance_to(me.place) < 16:
+		run.place_turret(me.place + me.facing())
+	var goal := run.errand_for(me)
+	if goal == null:
+		doing = "waiting"
+		if run.boss and run.boss.alive:
+			doing = "fighting the boss"
+			_go(run.boss.place, delta, 13)
+		elif run.guard_spot != Vector3.ZERO:
+			_go(run.guard_spot, delta, 4)
+		return
+	doing = goal.label
+	if _go(goal.position, delta, 1.7):
+		me.controls.use = true
+
+func _nearest_foe() -> Body:
+	var best: Body = null
+	var near := 32.0
+	for other in run.bodies:
+		if other.alive and not other.down and run.hostile(run.player, other):
+			var gap := other.position.distance_to(run.player.position)
+			if gap < near and run.city.sees(run.player.eyes(), other.chest()):
+				near = gap
+				best = other
+	return best
+
+func _go(goal: Vector3, delta: float, near: float) -> bool:
+	var me := run.player
+	var flat := Vector2(goal.x - me.place.x, goal.z - me.place.z)
+	if flat.length() < near and absf(goal.y - me.place.y) < 2.5:
+		return true
+	var here := run.city.node_at(me.place)
+	var end := run.city.node_at(goal)
+	var target := goal
+	if here != end:
+		var steps := run.steps_to(end, me)
+		if steps.is_empty():
+			return false
+		target = run.city.node_position(run.city.next_step(steps, here))
+	var way := target - me.place
+	way.y = 0
+	way = way.normalized()
+	stuck = stuck + delta if me.place.distance_to(last) < 0.5 * delta else 0.0
+	last = me.place
+	if stuck > 0.7:
+		wander = 0.5
+		stuck = 0
+		me.controls.jump = true
+	if wander > 0:
+		wander -= delta
+		way = way.rotated(Vector3.UP, 1.3)
+	var ahead := me.facing()
+	me.controls.move = Vector2(way.dot(ahead.cross(Vector3.UP)), way.dot(ahead))
+	return false

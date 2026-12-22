@@ -139,7 +139,7 @@ const ROOMS := {
 }
 
 const OBJECTIVES := {
-	"reactor": {name = "Blow the reactor", about = "Plant the charge, hold the roof while it arms, then beat the boss"},
+	"reactor": {name = "Blow the reactor", about = "Shut two valves, plant the charge, hold the place while it arms, then beat the boss"},
 	"data": {name = "Steal the data", about = "Hack three terminals, then beat the boss"},
 	"hunt": {name = "Hunt the boss", about = "Break three seals to draw it out"},
 }

@@ -1,0 +1,135 @@
+class_name Enemy
+extends Body
+## The city's people and machines.
+
+var kind := ""
+var damage := 8.0
+var reach := 2.0
+var every := 1.0
+var wait := 0.5
+var awake := false
+var hunting := false
+var flies := false
+var shield := false
+var target: Body
+var think := 0.0
+var sees_target := false
+var strafe := 1.0
+var worth := 5
+var salvage := 1
+
+func become(what: String, danger: float) -> void:
+	var from: Dictionary = Data.ENEMIES[what]
+	kind = what
+	title = from.name
+	max_health = from.health * (0.7 + 0.3 * danger)
+	health = max_health
+	damage = from.damage * (0.75 + 0.25 * danger)
+	speed = from.speed * run.rng.randf_range(0.92, 1.08)
+	reach = from.reach
+	every = from.every
+	flies = from.get("flies", false)
+	shield = from.get("shield", false)
+	radius = 0.45 * from.size
+	tall = 1.8 * from.size if not flies else 0.9
+	glow = from.glow
+	worth = from.surge
+	salvage = from.salvage
+	think = run.rng.randf() * 0.4
+	strafe = -1.0 if run.rng.randf() < 0.5 else 1.0
+
+func tick(delta: float) -> void:
+	super(delta)
+	wait -= delta
+	think -= delta
+	if think <= 0:
+		think = 0.35
+		_notice()
+	if stun <= 0 and awake:
+		if puppet_of:
+			pass
+		elif target and target.alive and not target.down:
+			_fight(delta)
+		elif hunting:
+			go_to(run.player.place, delta, 2)
+	settle(delta)
+
+func _notice() -> void:
+	var best := INF
+	target = null
+	for other in run.bodies:
+		if not other.alive or other.down or not run.hostile(self, other):
+			continue
+		var gap := other.position.distance_to(position) / other.pull()
+		if gap < best:
+			best = gap
+			target = other
+	sees_target = target != null and best < 70 and run.city.sees(chest(), target.chest())
+	if not awake and (hunting or (best < 23 and sees_target) or best < 5):
+		wake()
+
+func wake() -> void:
+	if awake:
+		return
+	awake = true
+	for other in run.bodies:
+		if other is Enemy and not other.awake and other.team == team and other.place.distance_to(place) < 12:
+			other.awake = true
+
+func _fight(delta: float) -> void:
+	var gap := target.position.distance_to(position)
+	if not hunting and gap > 60:
+		return
+	if gap < reach and (sees_target or reach < 3):
+		turn_to(target.position)
+		if wait <= 0:
+			wait = every * run.rng.randf_range(0.85, 1.25)
+			_strike()
+		elif reach > 3:
+			var way := (target.place - place).cross(Vector3.UP).normalized() * strafe
+			var before := place
+			step_along(way * 0.45, delta)
+			turn_to(target.position)
+			if before.distance_to(place) < 0.001:
+				strafe = -strafe
+	else:
+		go_to(target.place, delta, reach * 0.8)
+	_spread_out(delta)
+
+func _spread_out(delta: float) -> void:
+	for other in run.bodies:
+		if other != self and other is Enemy and absf(other.place.x - place.x) < 0.9 and absf(other.place.z - place.z) < 0.9:
+			var away := place - other.place
+			away.y = 0
+			if away.length_squared() < 0.0001:
+				away = Vector3(strafe, 0, 0.3)
+			place = run.city.walk(place, away.normalized() * delta * 1.6)
+			return
+
+func _strike() -> void:
+	if reach < 3:
+		if blind <= 0 or run.rng.randf() < 0.3:
+			target.hurt(damage, self)
+			Sfx.play("slash", position, 0.6)
+		return
+	var shots := 3 if kind == "enforcer" else 1
+	for i in shots:
+		run.bolt(self, chest(), target.chest() + run.scatter(0.35 + (3.0 if blind > 0 else 0.0) + i * 0.5), damage / shots, 24.0 if kind != "skimmer" else 19.0)
+	Sfx.play("bolt", position, 0.5)
+
+func settle(delta: float) -> void:
+	super(delta)
+	if flies:
+		position.y = maxf(place.y, run.water) + 2.4 + sin(stride + place.x) * 0.25
+		if run.city.covered(place):
+			position.y = minf(position.y, place.y + 2.8)
+
+func wet() -> bool:
+	return not flies and super()
+
+func soften(amount: float, from: Body, _head: bool) -> float:
+	wake()
+	if shield and from and stun <= 0 and facing().dot((from.position - position).normalized()) > 0.45:
+		run.fx.burst(chest() + facing(), glow, 3)
+		return amount * 0.3
+	return amount

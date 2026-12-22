@@ -324,3 +324,88 @@ func _choose_spots() -> bool:
 	spots.rival = streets.filter(func(spot: Vector3): return spot.distance_to(dock) > 50)
 	return spots.main.size() == 3 and spots.extra.size() >= 3 and spots.chest.size() >= 6 and spots.bench.size() == 1 \
 		and spots.idol.size() == 2 and spots.creature.size() == 1 and spots.ghost.size() == 1 and spots.rival.size() >= 3
+
+# --- Solid things, for bullets, sight and the player.
+
+const SLAB := 0.4
+
+func _low_at(tile: int, x: float, z: float) -> float:
+	return low[tile] + rise_x[tile] * (x / TILE - tile % WIDE - 0.5) + rise_z[tile] * (z / TILE - tile / WIDE - 0.5)
+
+func _tile(x: float, z: float) -> int:
+	return clampi(int(z / TILE), 0, WIDE - 1) * WIDE + clampi(int(x / TILE), 0, WIDE - 1)
+
+## The highest solid top that something at this height could rest on.
+func top_under(place: Vector3) -> float:
+	var tile := _tile(place.x, place.z)
+	if deck[tile] >= 0 and place.y >= deck[tile] - SLAB:
+		return deck[tile]
+	return _low_at(tile, place.x, place.z)
+
+func covered(place: Vector3) -> bool:
+	return deck[_tile(place.x, place.z)] > place.y + 1
+
+## Whether a body of this height would be inside something solid.
+func blocks(x: float, z: float, feet: float, tall: float) -> bool:
+	if x < 0.1 or z < 0.1 or x > SPAN - 0.1 or z > SPAN - 0.1:
+		return true
+	var tile := _tile(x, z)
+	if _low_at(tile, x, z) > feet + STEP:
+		return true
+	return deck[tile] > feet + STEP and deck[tile] - SLAB < feet + tall
+
+## How far a straight line gets, and which way the thing it hit is facing.
+func ray(from: Vector3, way: Vector3, most: float) -> Dictionary:
+	var tx := clampi(int(from.x / TILE), 0, WIDE - 1)
+	var tz := clampi(int(from.z / TILE), 0, WIDE - 1)
+	var sx := 1 if way.x > 0 else -1
+	var sz := 1 if way.z > 0 else -1
+	var step_x := absf(TILE / way.x) if way.x != 0 else INF
+	var step_z := absf(TILE / way.z) if way.z != 0 else INF
+	var next_x := ((tx + (1 if sx > 0 else 0)) * TILE - from.x) / way.x if way.x != 0 else INF
+	var next_z := ((tz + (1 if sz > 0 else 0)) * TILE - from.z) / way.z if way.z != 0 else INF
+	var near := 0.0
+	var side := -way
+	while near < most:
+		var far := minf(minf(next_x, next_z), most)
+		var tile := tz * WIDE + tx
+		var y0 := from.y + way.y * near
+		var y1 := from.y + way.y * far
+		var ground0 := low[tile]
+		var ground1 := ground0
+		if rise_x[tile] != 0 or rise_z[tile] != 0:
+			ground0 = _low_at(tile, from.x + way.x * near, from.z + way.z * near)
+			ground1 = _low_at(tile, from.x + way.x * far, from.z + way.z * far)
+		var floor_above := deck[tile]
+		if floor_above >= 0:
+			var under := floor_above - SLAB
+			if y0 < floor_above and y0 > under:
+				return {distance = near, normal = side}
+			if y0 >= floor_above and y1 < floor_above:
+				return {distance = near + (floor_above - y0) / way.y, normal = Vector3.UP}
+			if y0 <= under and y1 > under:
+				return {distance = near + (under - y0) / way.y, normal = Vector3.DOWN}
+		if y0 < ground0 - 0.001:
+			return {distance = near, normal = side}
+		if y1 < ground1:
+			var part := (y0 - ground0) / maxf((y0 - ground0) + (ground1 - y1), 0.0001)
+			return {distance = near + (far - near) * part, normal = Vector3.UP}
+		if far >= most:
+			break
+		near = far
+		if next_x < next_z:
+			tx += sx
+			next_x += step_x
+			side = Vector3(-sx, 0, 0)
+		else:
+			tz += sz
+			next_z += step_z
+			side = Vector3(0, 0, -sz)
+		if tx < 0 or tz < 0 or tx >= WIDE or tz >= WIDE:
+			return {distance = near, normal = side}
+	return {distance = most, normal = Vector3.ZERO}
+
+func sees(from: Vector3, to: Vector3) -> bool:
+	var gap := to - from
+	var length := gap.length()
+	return length < 0.1 or ray(from, gap / length, length).distance >= length - 0.05
