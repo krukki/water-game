@@ -24,7 +24,9 @@ Humans cannot breathe water **(proposal)**, so cities are sealed and full of air
 - A submarine you upgrade in your city
 - Hired crew with different jobs. The player never picks a class
 - Water that feels convincing
-- Gunfights on foot with Counter-Strike's mechanics: precise, tense and quick to kill
+- Counter-Strike's mechanics on foot: precise gunfights, buying gear, and objectives such as planting or defusing a bomb
+- Missions that last far longer than a Counter-Strike round
+- Every mission is something new, so the game never becomes repetitive
 
 **Not planned (proposal):** multiplayer, consoles, phones, VR, swimming outside the submarine, and a fully open ocean.
 
@@ -33,6 +35,7 @@ Humans cannot breathe water **(proposal)**, so cities are sealed and full of air
 - the submarine feels like a plane or a car instead of something heavy in water
 - the crew feels like a menu bonus instead of people on board
 - the gunfights feel loose, or like a different game bolted on
+- two missions feel like the same mission in a different place
 - the city is pretty but there is nothing to do in it
 
 ## 3. Story: company debt and the signal
@@ -53,26 +56,41 @@ Humans cannot breathe water **(proposal)**, so cities are sealed and full of air
 
 ## 4. First playable version
 
-This is what gets built first. It should take a player about 25 to 35 minutes **(proposal)**.
+This is what gets built first: two long missions that play nothing alike, with the city in between. It should take a player about 60 to 75 minutes **(proposal)**.
+
+**In the city**
 
 1. **Wake up** in your small apartment. The ocean presses against the window. A company message explains the debt.
-2. **Walk through one city district:** apartment, neon street, bar, company office and dock.
-3. **Receive the submarine** at the dock, with a company pistol. A few targets on the dock let you learn how it shoots.
+2. **Walk through one city district:** apartment, neon street, bar, gear shop, company office and dock.
+3. **Receive the submarine** at the dock, with a company pistol and a knife. A few targets on the dock let you learn how the guns shoot.
 4. **Hire an engineer** at the bar, choosing one of two candidates. One is cheaper and slower; the other costs more and works faster. Starting money always covers the cheaper one.
-5. **Launch and learn to pilot** on the way to the city's outer defence line.
-6. **Defend the city** from three small enemy raiders. The last one latches onto your submarine, and two soldiers cut their way in through the airlock. You leave the cockpit and fight them on foot while water comes in.
-7. **Hear the signal** for a few seconds after the fight. Nobody at the company will discuss it.
-8. **Dock, get paid and buy one upgrade:** hull, engine or torpedoes.
-9. **Repeat** a harder version of the raid to feel the upgrade working.
+5. **Buy gear** with what is left.
 
-**Not in the first version:** more guns, buying weapons, boarding enemy submarines, planting or defusing charges, the war map, attack missions, other cities, other crew jobs, path selection and the story's turn. The systems should leave room for them.
+**Mission 1: Hold the Line (defend your city, about 20 to 25 minutes)**
+
+6. **Launch and learn to pilot** on the way to the city's outer defence line.
+7. **Fight three small enemy raiders.** The last one latches onto your submarine, and two soldiers cut their way in through the airlock.
+8. **Fight them on foot** while water comes in. One heads for your reactor and plants a charge. **Defuse it** before it blows.
+9. **Hear the signal** for a few seconds. Nobody at the company will discuss it.
+
+**Back in the city:** get paid, choose how much goes to the debt, buy gear, and buy one submarine upgrade: hull, engine or torpedoes.
+
+**Mission 2: Dead Reactor (sabotage, about 25 to 30 minutes)**
+
+10. **Sneak through a dark trench** with engine low and lights off, avoiding patrols instead of fighting them.
+11. **Dock with an enemy submarine** and board it.
+12. **Fight or slip through to its reactor and plant a charge.**
+13. **Get out while it floods**, undock and escape before it blows.
+14. **Find the signal in its logs.** The enemy has been listening to it too. The first version ends here.
+
+**Not in the first version:** the war map, attacking a city, other cities, other crew jobs, path selection, the story's turn and the other missions. The systems should leave room for them.
 
 ### Done when
 
 - The whole sequence can be played from start to finish without developer commands.
 - Winning, losing and continuing from a save all work.
 - It holds 60 frames per second at 1080p on a Radeon RX 7600 with a Ryzen 5 5500, using upscaling if needed.
-- The owner has played it and says that both piloting and shooting feel good.
+- The owner has played it and says that piloting and shooting feel good, and that the two missions feel different.
 
 ## 5. How it plays (proposal)
 
@@ -105,32 +123,73 @@ Hits and pressure create leaks. The player or the engineer can seal them. A pump
 
 The engineer works without being told: the worst leak first, then broken equipment, then the pump. The player can give one order, "fix this first". The engineer walks to the job, so distance and water matter. The engineer follows fixed walking points inside the submarine, because Unreal's normal pathfinding is built for ground that stays still.
 
-### Gunfights
+### Missions
 
-The owner asked for Counter-Strike-style gunfights. Fighting them during boardings, and the details below, are proposals.
+The owner asked for long missions that are each something new. The rules below are proposals.
+
+- A mission lasts about 20 to 40 minutes and has several stages, such as travel, a fight, an objective and an escape
+- Missions are made by hand. They are not random combinations
+- Each one must bring a **new place, a new main objective and a new twist**. A mission that cannot name all three does not get made
+- The balance changes from mission to mission: some are mostly piloting, some mostly gunfights, some mostly sneaking or story
+
+Example missions for the full game:
+
+| Mission | Main objective | Twist |
+|---|---|---|
+| Hold the Line | Defend your city | You are boarded and must defuse a charge |
+| Dead Reactor | Sabotage an enemy reactor | You escape while it floods |
+| Quiet Passenger | Smuggle someone past a blockade | They are not who they said |
+| Blackout | Restore power in a dead city district | No light except your torch |
+| Salvage Rights | Strip a wreck before a rival crew does | The wreck is sliding into the deep |
+| Pressure Debt | Rescue a crew below safe depth | Your hull gives out as you go |
+| The Order | Attack an innocent city | You can refuse |
+| The Signal | Reach the source | Everyone else arrives too |
+
+The cost of this rule is fewer missions, each taking longer to make. A full game would have around 10 to 12.
+
+### Gunfights and movement
+
+The owner asked for Counter-Strike-style gunfights. The details are proposals.
 
 - **Accuracy:** shots are accurate when standing still or crouching, and poor when moving
 - **Recoil:** each gun has its own pattern that can be learned
 - **Damage:** a few body shots or one or two head shots kill, for you and for enemies
 - **Reloading** takes time and leaves you open. Ammunition is limited
-- **Movement** is heavier than Counter-Strike's: no fast strafing or jumping tricks, and water slows everyone down
+- **Running speed** is the same whatever you hold
+- **The knife** is a silent close attack
+- **Water** slows everyone down
 - **Darkness** matters. You have a torch, and it gives you away
 
-While a raider is attached, your engine cannot push free, so the submarine drifts slowly. This keeps the fight steady enough to aim in. Killing both soldiers makes the raider break off and wins the fight. The last raider always boards, too close and too sudden to torpedo, so nobody misses the gunfight.
+While a raider is attached to your submarine, your engine cannot push free, so the submarine drifts slowly. When you board an enemy submarine, both are locked together. This keeps fights steady enough to aim in. The last raider in Hold the Line always boards, so nobody misses the gunfight.
 
-Enemy soldiers enter, take cover at doors, push forward and call out. The engineer does not fight: they hide, keep fixing leaks if it is safe, and can be knocked down but not killed. Shots do not break the hull or equipment in the first version.
+Enemy soldiers take cover at doors, push forward and call out. The engineer does not fight: they hide, keep fixing leaks if it is safe, and can be knocked down but not killed. When you board an enemy submarine, the engineer stays to look after yours. Shots do not break the hull or equipment in the first version.
 
-**Later ideas (proposal):** more guns, spending mission money on weapons before launch, and boarding enemy submarines to plant a charge.
+### Buying gear
+
+The owner asked for buying gear. The details are proposals.
+
+- You buy before launching, not during a mission
+- Money you spend on gear is money that does not pay off the debt
+- Gear stays yours after the mission. Ammunition and single-use items are used up
+- The pistol, the knife and basic ammunition are always free, so you can never be too poor to play
+
+In the first version the shop sells a submachine gun, a shotgun, armour, a faster defuse kit and flares.
+
+### Objectives
+
+- **Plant:** carry a charge to the target and hold to arm it. You cannot shoot while arming
+- **Defuse:** hold to disarm before time runs out. A kit makes it faster. Letting go starts it over
+- **Other objectives**, such as rescue, escort, theft and repair, arrive with the missions that need them
 
 ### Losing
 
-You fail the mission if you are killed, if the submarine is lost, or if two of the three raiders get past the defence line.
+You fail if you are killed, if your submarine is lost, or if the mission's own objective is lost: a charge destroys your reactor, or two of the three raiders get past the defence line.
 
-In every case you and the engineer return to the dock, by rescue pod if you were killed or the submarine is gone (you are revived at the dock), and the cost is added to your debt. You then retry the mission. Debt never ends the game, and the company always restores the submarine to working order, so the player cannot get stuck. The city is never permanently lost in the first version.
+Because missions are long, you continue from the last checkpoint, with a rescue cost added to your debt. You can also give up and return to the dock. Debt never ends the game, and the company always restores the submarine to working order, so the player cannot get stuck. The city is never permanently lost in the first version.
 
 ### Saving
 
-The game saves automatically at the dock, on accepting a mission and on being paid.
+The game saves automatically at the dock and at a checkpoint between the stages of every mission. A checkpoint keeps your health, gear, ammunition, submarine damage and flooding.
 
 ## 6. Look and sound
 
@@ -184,14 +243,15 @@ A is the plan. Tilt is limited to about 15 degrees. It gets tested first with pl
 | Stations | Cockpit, sonar, lights, torpedoes, pump |
 | Crew | Choosing jobs, moving, repairing, taking the priority order |
 | Enemy submarines | Patrol, detect, attack, latch on, retreat |
-| Weapons | Firing, accuracy, recoil, damage, reloading |
-| Soldiers | Boarding, cover, pushing forward, shooting |
-| Missions | Objectives, winning, losing, payment |
+| Weapons | Firing, accuracy, recoil, damage, reloading, knife |
+| Gear shop | Buying, owned gear, single-use items |
+| Soldiers | Boarding, guarding, cover, pushing forward, shooting, planting |
+| Missions | Stages, checkpoints, objectives, winning, losing, payment |
 | Economy | Money, debt, hiring, upgrades |
 | Dialogue | Conversations and choices |
 | Save | Everything that must survive closing the game |
 
-Buoyancy, flooding, weapon damage, debt and crew job choice get automated tests. Piloting and shooting feel are tested by playing.
+Buoyancy, flooding, weapon damage, buying, plant and defuse timing, checkpoints, debt and crew job choice get automated tests. Piloting and shooting feel are tested by playing.
 
 Soldiers use the same fixed walking points as the engineer. Aiming and hits are worked out relative to the submarine, so its movement does not spoil a good shot.
 
@@ -209,12 +269,14 @@ Soldiers use the same fixed walking points as the engineer. Aiming and hits are 
 3. Water: buoyancy, currents, pressure, flooding
 4. Leaks, pump and engineer
 5. Sonar, torpedoes and raiders
-6. Pistol, soldiers and the boarding fight
-7. Grey-box city, dialogue, hiring, money and upgrades
-8. Full sequence joined together, with saving
-9. Art, light, sound and performance
+6. Guns, knife, movement, soldiers and the boarding fight
+7. Plant and defuse. Mission 1 complete, with checkpoints
+8. Grey-box city, dialogue, hiring, gear shop, money and upgrades
+9. Enemy submarine interior, sneaking and Mission 2
+10. Full sequence joined together
+11. Art, light, sound and performance
 
-The owner plays the game at the end of steps 2, 3, 5, 6 and 8.
+The owner plays the game at the end of steps 2, 3, 5, 6, 7, 9 and 10. If the work proves too large, Mission 1 with the city is already a complete small game, and Mission 2 follows it.
 
 ## 10. Choices still open
 
