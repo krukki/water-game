@@ -1,8 +1,10 @@
 extends SceneTree
-## Prints the map: godot --headless --path game -s res://tests/map.gd -- <height>
+## Prints the map: godot --headless --path game -s res://tests/map.gd -- <height> [number] [HALL_NAMES...]
 func _init() -> void:
 	var level := float(OS.get_cmdline_user_args()[0])
-	var city := City.new(1)
+	var words := OS.get_cmdline_user_args()
+	var city := City.new(int(words[1]) if words.size() > 1 else 1, Array(words.slice(2)).map(func(w): return w.replace("_", " ")))
+	print(city.halls.map(func(h): return h.name), "\n", city.tunnels.map(func(t): return t.kind))
 	for z in City.DEEP:
 		var line := ""
 		for x in City.WIDE:
@@ -13,7 +15,7 @@ func _init() -> void:
 				if y > level - 0.1 and y < level + 4.6:
 					mark = ("." if absf(y - level) < 0.1 else "/") if city.home[node] >= 0 else "x"
 					break
-			if City.LIFT.has_point(Vector2i(x, z)):
+			if city._lifted(tile):
 				mark = "L"
 			line += mark
 		print(line)

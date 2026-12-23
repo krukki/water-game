@@ -7,7 +7,7 @@ func _run(options := {}) -> Run:
 	save.data.merge(options.get("save", {}), true)
 	var run := Run.new()
 	run.manual = true
-	run.setup(save, {number = 7, objective = "reactor", boss = "warden", event = "calm", rivals = []}.merged(options.get("breach", {}), true))
+	run.setup(save, {number = 7, objective = "reactor", boss = "warden", event = "calm", rivals = [], halls = ["BAZAAR", "THE SINK"]}.merged(options.get("breach", {}), true))
 	tree.root.add_child(run)
 	if not options.get("crowd", false):
 		run.quiet = true
@@ -20,9 +20,13 @@ func _step(run: Run, seconds: float) -> void:
 	for i in int(seconds / DT):
 		run.step(DT)
 
+## A free place on the street of the bazaar, with open space to the east.
+func _street(run: Run) -> Vector3:
+	return run.city.spot_in("BAZAAR", Vector3(24.5, 0, 12.5))
+
 ## Moves the player to the street, with open space ahead.
 func _open(run: Run) -> void:
-	run.player.place = Vector3(44.5, 0, 40.5)
+	run.player.place = _street(run)
 	run.player.position = run.player.place
 
 func _enemy(run: Run, kind: String, ahead: float) -> Enemy:
@@ -78,19 +82,20 @@ func test_bullets_hurt_and_heads_hurt_more() -> void:
 func test_walls_stop_bullets() -> void:
 	var run := _run()
 	var city := run.city
-	var hit := city.ray(Vector3(47.5, 11, 41.5), Vector3.DOWN, 100)
+	var hit := city.ray(_street(run) + Vector3(0, 11, 0), Vector3.DOWN, 100)
 	near(hit.distance, 11, "the street stops a ray")
-	var target := run.spawn("scrapper", Vector3(46.5, 0, 48.5))
-	run.player.place = Vector3(46.5, 0, 42.5)
+	var target := run.spawn("scrapper", city.spot_in("BAZAAR", Vector3(31.5, 0, 4.5)))
+	run.player.place = city.spot_in("BAZAAR", Vector3(28.5, 0, 5.5))
 	run.player.position = run.player.place
 	var before := target.health
-	run.bullet(run.player, Vector3(46.5, 1.2, 42.5), Vector3.BACK, run.player.gun(), run.build)
+	run.bullet(run.player, run.player.place + Vector3.UP * 1.2, (target.place - run.player.place).normalized(), run.player.gun(), run.build)
 	near(target.health, before, "a shop wall stops a bullet")
 	run.free()
 
 func test_the_player_can_ride_the_lift() -> void:
 	var run := _run()
-	run.player.place = Vector3(64, 0, 38.6)
+	var box := Rect2(run.city.lifts[0].box)
+	run.player.place = Vector3(box.get_center().x, 0, box.get_center().y - 0.4)
 	run.player.position = run.player.place
 	_step(run, 0.1)
 	for floor_at in [City.UP, 0.0, City.UP]:
@@ -99,14 +104,14 @@ func test_the_player_can_ride_the_lift() -> void:
 		run.player.controls.use = false
 		_step(run, 3)
 		near(run.player.place.y, floor_at, "rode the lift", 0.05)
-	run.city.send_lift(0)
+	run.city.send_lift(0, 0)
 	_step(run, 6)
 	near(run.player.place.y, 0, "rode down", 0.05)
 	run.free()
 
 func test_a_jump_clears_a_rail() -> void:
 	var run := _run()
-	run.player.place = Vector3(60.5, City.UP, 32.5)
+	run.player.place = run.city.spot_in("BAZAAR", Vector3(26.5, City.UP, 6.5))
 	run.player.yaw = PI
 	run.player.controls.move = Vector2(0, 1)
 	_step(run, 1)
@@ -127,7 +132,7 @@ func test_enemies_reach_and_hurt_the_player() -> void:
 func test_shock_spreads_in_water() -> void:
 	var run := _run()
 	run.water = 1.5
-	var street := Vector3(44.5, 0, 40.5)
+	var street := _street(run)
 	var one := run.spawn("scrapper", street)
 	var two := run.spawn("scrapper", run.city.walk(street, Vector3(0.5, 0, 0)))
 	run.shock(one, 10, run.player, 0)
@@ -416,7 +421,7 @@ func test_the_leak_only_drips_where_you_see_it() -> void:
 	var run := _run()
 	run.event = "acid_rain"
 	run.event_clock = 40
-	for each in [[Vector3(44.5, 0, 40.5), true, "in the open bazaar"], [Vector3(6.5, City.UP, 39.5), false, "in the docks"]]:
+	for each in [[_street(run), true, "in the open bazaar"], [run.city.dock, false, "in the docks"]]:
 		check(run.city.leaks(each[0]) == each[1], "drops %s" % each[2])
 		run.player.place = each[0]
 		var before: float = run.player.health
@@ -426,7 +431,7 @@ func test_the_leak_only_drips_where_you_see_it() -> void:
 	for tile in run.city.nodes.size():
 		var spot := run.city.node_position(tile)
 		wet += int(run.city.leaks(spot))
-		if run.city.leaks(spot) and (run.city.covered(spot) or not City.LEAK.has_point(Vector2(spot.x, spot.z))):
+		if run.city.leaks(spot) and (run.city.covered(spot) or not run.city.leak.has_point(Vector2(spot.x, spot.z))):
 			check(false, "it leaks through a roof at %s" % spot)
 			break
 	check(wet > 90, "a part worth walking around: %d" % wet)
@@ -461,13 +466,15 @@ func test_nobody_stands_up_into_a_ceiling() -> void:
 	_open(run)
 	run.player.yaw = -PI / 2
 	_step(run, 0.2)
-	run.city._add(Rect2i(47, 37, 6, 7), 1.35, 2.2, "metal")
+	# A low beam across the street, two and a half metres ahead.
+	var edge := int(run.player.place.x) + 3
+	run.city.raise(Rect2i(edge, int(run.player.place.z) - 3, 6, 7), 1.35, 2.2, "metal")
 	run.player.controls.move = Vector2(0, 1)
 	_step(run, 1.0)
-	check(run.player.place.x < 47, "too low to walk under: %.1f" % run.player.place.x)
+	check(run.player.place.x < edge, "too low to walk under: %.1f" % run.player.place.x)
 	run.player.controls.crouch = true
 	_step(run, 0.7)
-	check(run.player.place.x > 47.5, "crouched there is room: %.1f" % run.player.place.x)
+	check(run.player.place.x > edge + 0.5, "crouched there is room: %.1f" % run.player.place.x)
 	run.player.controls.move = Vector2.ZERO
 	run.player.controls.crouch = false
 	_step(run, 0.5)
@@ -545,3 +552,24 @@ func test_guns_come_out_of_their_own_chests() -> void:
 	ids.sort()
 	same(ids, ["ak47", "deagle", "shotgun"], "these three")
 	run.free()
+
+func test_the_boss_waits_in_its_arena() -> void:
+	var run := _run()
+	run.wake_boss()
+	var boss := run.boss
+	var arena := run.city.hall_at(run.city.spots.boss[0])
+	same(run.city.hall_at(boss.place), arena, "it stands in the arena")
+	_step(run, 5)
+	check(not boss.awake, "and stays there while you are far away")
+	check(run.goals()[0].words.begins_with("Find"), "the list says that you have to find it")
+	run.player.place = run.city.walk(boss.place, Vector3(6, 0, 0))
+	run.player.position = run.player.place
+	_step(run, 0.2)
+	check(boss.awake and boss.hunting, "until you come in")
+	run.free()
+	var other := _run()
+	other.wake_boss()
+	other.player.health = 1e9
+	_step(other, 48)
+	check(other.boss.awake, "it does not wait for ever")
+	other.free()

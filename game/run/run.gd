@@ -89,7 +89,7 @@ func setup(from: Save, what: Dictionary) -> void:
 	save = from
 	breach = what
 	rng.seed = hash([what.number, "run"])
-	city = City.new(what.number)
+	city = City.new(what.number, what.get("halls", []))
 	event = what.get("event", "calm")
 	fx = Fx.new()
 	add_child(fx)
@@ -156,7 +156,7 @@ func step(delta: float) -> void:
 	path_budget = 1
 	clock.tick(delta)
 	_tick_clock(delta)
-	_tick_lift(delta)
+	_tick_lifts(delta)
 	for body in bodies.duplicate():
 		if is_instance_valid(body) and body.alive:
 			body.tick(delta)
@@ -230,25 +230,27 @@ func _tick_clock(delta: float) -> void:
 		say(["", "Danger rises. Elites are out", "Hunters are looking for you", "The city wants you dead", "THE GLASS IS BREAKING. GET TO THE SUBMARINE"][stage], Color(1, 0.35, 0.3))
 		Sfx.play("alarm")
 
-func _tick_lift(delta: float) -> void:
-	var by := city.tick_lift(delta, bodies)
-	if by == 0:
-		return
-	for body in bodies:
-		if body is Helper and not body.drone and city.on_lift(body.place - Vector3.UP * by):
-			body.place.y = city.lift
-	for item in items:
-		if city.on_lift(item.position - Vector3.UP * by):
-			item.position.y = city.lift
-	if city.lift_waits():
-		Sfx.play("lift", player.place if city.on_lift(player.place) else Vector3(City.LIFT.get_center().x, city.lift, City.LIFT.get_center().y))
+func _tick_lifts(delta: float) -> void:
+	for i in city.lifts.size():
+		var lift := city.lifts[i]
+		var by := city.tick_lift(i, delta, bodies)
+		if by == 0:
+			continue
+		for body in bodies:
+			if body is Helper and not body.drone and city.on_lift(i, body.place - Vector3.UP * by):
+				body.place.y = lift.at
+		for item in items:
+			if city.on_lift(i, item.position - Vector3.UP * by):
+				item.position.y = lift.at
+		if city.lift_waits(i):
+			Sfx.play("lift", player.place if city.on_lift(i, player.place) else city.lift_middle(i))
 
 ## How near you are to deep water, from 0 to 1.
 func near_water() -> float:
 	if water > player.place.y:
 		return 1.0
 	var near := 0.0
-	for pool in City.POOLS:
+	for pool in city.pools:
 		near = maxf(near, 1 - (Vector2(player.place.x, player.place.z).distance_to(pool[0]) - pool[1]) / 14)
 	return clampf(near, 0, 1)
 
@@ -1076,9 +1078,10 @@ func _place_items() -> void:
 		add_item("creature", pet, "Catch the %s" % Data.PETS[pet].name, spots.creature[0], 2)
 	for spot in spots.camera:
 		add_item("camera", "", "Look through the camera", spot, 0.5)
-	for level in City.FLOORS:
-		add_item("lift", str(level), "Call the lift", City.LIFT_CALLS[level], 0.1)
-	add_item("lift", "", "Ride the lift", Vector3(City.LIFT.get_center().x, 0, City.LIFT.get_center().y), 0.1)
+	for i in city.lifts.size():
+		for level in city.lifts[i].calls.size():
+			add_item("lift", "%d %d" % [i, level], "Call the lift", city.lifts[i].calls[level], 0.1)
+		add_item("lift", str(i), "Ride the lift", city.lift_middle(i), 0.1)
 	add_item("dock", "", "Leave in the submarine", city.dock + Vector3(-2.2, 0, 0), 1.5).active = false
 
 func remove_item(item: Item) -> void:
@@ -1099,7 +1102,9 @@ func usable(item: Item) -> bool:
 	match item.kind:
 		"dock": return can_leave()
 		"reactor": return goals_left() == 1
-		"lift": return city.lift_waits() and (item.id == "" or absf(city.lift - item.position.y) > 1)
+		"lift":
+			var which := int(item.id.get_slice(" ", 0))
+			return city.lift_waits(which) and (not " " in item.id or absf(city.lifts[which].at - item.position.y) > 1)
 		"bench": return player.guns.size() >= 2 and not player.guns[0].data.has("about") and not player.guns[1].data.has("about")
 	return true
 
@@ -1258,10 +1263,10 @@ func _finish_item(item: Item, who: Body) -> void:
 			return
 		"lift":
 			item.worked = 0
-			if item.id == "":
-				city.send_lift(1 - city.lift_goal)
-			else:
-				city.send_lift(int(item.id))
+			var which := int(item.id.get_slice(" ", 0))
+			var lift := city.lifts[which]
+			# Those who ride go one floor up, and from the top back down.
+			city.send_lift(which, int(item.id.get_slice(" ", 1)) if " " in item.id else (lift.goal + 1) % lift.floors.size())
 			return
 		"dock":
 			item.worked = 0
@@ -1296,7 +1301,7 @@ func goals() -> Array:
 	if guard_left > 0:
 		return one.call("hold", "Hold this place", "HOLD", guard_spot + Vector3.UP * 2)
 	if boss and boss.alive:
-		return one.call("boss", "Beat %s" % boss.title, boss.title.to_upper(), boss.position + Vector3.UP * (boss.tall + 0.6))
+		return one.call("boss", ("Beat %s" if boss.awake else "Find %s. It waits for you") % boss.title, boss.title.to_upper(), boss.position + Vector3.UP * (boss.tall + 0.6))
 	var list := []
 	for item in items:
 		if item.goal and not item.done:
@@ -1434,7 +1439,7 @@ func wake_boss() -> void:
 	boss.look = Looks.figure("boss_" + breach.boss, boss.glow, boss.glow, Data.BOSSES[breach.boss].size)
 	boss.look.mark(boss.glow)
 	boss.add_child(boss.look)
-	_admit(boss, city.spots.main[0])
+	_admit(boss, city.spots.boss[0])
 	fx.ring(boss.place, 14, boss.glow, 1.2)
 	fx.burst(boss.place + Vector3.UP * 2, boss.glow, 60)
 	shake = 1
@@ -1531,7 +1536,7 @@ func _tick_event(delta: float) -> void:
 		"acid_rain":
 			var phase := fposmod(event_clock, 46)
 			if phase > 30 and phase - delta <= 30:
-				say("The pipes over the bazaar are bursting. Get out from under them", Color(0.6, 1, 0.3))
+				say("The pipes in %s are bursting. Get out from under them" % city.room_at(Vector3(city.leak.get_center().x, 1, city.leak.get_center().y)), Color(0.6, 1, 0.3))
 			var raining := phase > 34
 			if raining != acid:
 				acid = raining

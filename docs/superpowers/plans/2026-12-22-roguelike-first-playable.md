@@ -61,6 +61,20 @@ Section 18 of the design says what was asked for.
 - [x] 22. Sounds of water instead of birds
 - [x] 23. Every picture looked at, every check again, and a new Windows build
 
+## A market that is never the same
+
+Section 19 of the design says what was asked for.
+
+- [x] 24. Crouching, two gun slots with a third for sale, and goals that fly from a list to their places
+- [x] 25. Dramatic deaths
+- [x] 26. Invaders without a name, apart from the crew you hire
+- [x] 27. Your own diver: a new model, and a mirror to change it
+- [x] 28. A large card with a spinning chip for whatever you pick up
+- [x] 29. Gun chests, with three guns
+- [x] 30. Halls and tunnels that a number puts together, with five places for every chest
+- [x] 31. Halls without windows, wells, lifts, an aquarium, arenas, and better stairs
+- [x] 32. Every hall and tunnel looked at, every check again, and a new Windows build
+
 ## Look at these closely
 
 - Dying, quitting or finishing at the same moment as the timer ends

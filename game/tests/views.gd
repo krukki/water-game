@@ -1,5 +1,7 @@
 extends Node3D
 ## Pictures from chosen places: godot --path game res://tests/views.tscn -- city|house <name:x,y,z,yaw,pitch> ...
+## <name:HALL_NAME:x,y,z,yaw,pitch> counts from the corner of a hall. HALLS=ONE,THE_OTHER makes sure that they are there.
+## tunnels takes one of every kind of tunnel.
 ## In the house, <name=station,seconds[,row]> uses a station and waits that long first.
 func _ready() -> void:
 	_go.call_deferred()
@@ -19,7 +21,7 @@ func _go() -> void:
 	if words[0] == "city":
 		var run := Run.new()
 		run.manual = true
-		run.setup(save, {number = 7, objective = "reactor", boss = "warden", event = event, rivals = []})
+		run.setup(save, {number = int(OS.get_environment("NUMBER")) if OS.has_environment("NUMBER") else 7, objective = "reactor", boss = "warden", event = event, rivals = [], halls = Array(OS.get_environment("HALLS").replace("_", " ").split(",", false))})
 		stage = run
 	else:
 		stage = House.new()
@@ -36,6 +38,21 @@ func _go() -> void:
 	eye.make_current()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	for word in words.slice(1):
+		if word == "tunnels":
+			# One picture of every kind of tunnel in this market, from its mouth.
+			var seen := {}
+			for each in stage.city.tunnels:
+				if seen.has(each.kind) or FileAccess.file_exists("res://../builds/pictures/t_%s.png" % each.kind):
+					continue
+				seen[each.kind] = true
+				var mouth: Dictionary = each.mouths[0]
+				eye.position = mouth.at + Vector3.UP * 1.7 - Vector3(mouth.out.x, 0, mouth.out.y) * 1.5
+				eye.rotation = Vector3(0, atan2(-mouth.out.x, -mouth.out.y), 0)
+				for i in 30:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("res://../builds/pictures/t_%s.png" % each.kind)
+			continue
 		if "=" in word:
 			var how := word.get_slice("=", 1).split(",")
 			stage.eye.make_current()
@@ -54,8 +71,11 @@ func _go() -> void:
 			eye.make_current()
 			continue
 		var name := word.get_slice(":", 0)
-		var at := word.get_slice(":", 1).split_floats(",")
+		var at := word.get_slice(":", word.count(":")).split_floats(",")
 		eye.position = Vector3(at[0], at[1], at[2])
+		if word.count(":") > 1:
+			# In the tiles of a hall that HALLS asks for.
+			eye.position = stage.city.spot_in(word.get_slice(":", 1).replace("_", " "), eye.position)
 		eye.rotation_degrees = Vector3(at[4], at[3], 0)
 		for i in 30:
 			if stage is House:

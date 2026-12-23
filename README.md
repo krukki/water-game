@@ -2,7 +2,9 @@
 
 A fast first-person roguelike shooter in a cyberpunk market of glass and metal capsules on the sea floor, where it is always night, with neon and 8-bit textures. Made with Godot 4.8.
 
-You live in an ocean house. You take your submarine to the market: ten halls with round windows, joined by tunnels, on two floors with a lift. Finish the objective, beat the boss and get out before the glass breaks. The market is built by hand. The objective, enemies, boss and events change. The clock makes the enemies stronger. The halls are dry, apart from a few pools and a drain you can dive through, until the clock runs out and the sea comes in. Rival divers may turn up to help you or rob you.
+You live in an ocean house. You take your submarine to the market, which is different every time: halls and tunnels are drawn from 30 kinds of hall and 27 kinds of tunnel, turned and mirrored, with stairs, wells, lifts and an aquarium. Finish the objective, beat the boss in its arena and get out before the glass breaks. The objective, enemies, boss and events change too. The clock makes the enemies stronger. The halls are dry, apart from the pools and wells you can dive in, until the clock runs out and the sea comes in. Invaders without a name may break into your Dive, to help you or to rob you. The crew you hire at home are other people.
+
+You carry two guns. The Desert Eagle, the AK-47 and the shotgun lie in gun chests, and a third slot can be bought at home. You put your own diver together at the mirror.
 
 ## Play
 
@@ -12,6 +14,7 @@ Open `game/project.godot` in Godot 4.8 and press F5. To make a Windows program, 
 |---|---|
 | W A S D, mouse | Move, look and shoot |
 | Right mouse button | Aim |
+| Ctrl | Crouch, at once |
 | Space, Shift | Jump, slide (the dash augmentation turns the slide into a dash) |
 | R, 1 2 3, wheel | Reload, change gun |
 | E | Use, talk, pick someone up |

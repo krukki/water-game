@@ -114,7 +114,7 @@ func _go() -> void:
 	var bot := run.player.bot
 	for tile in run.city.nodes.size():
 		var spot := run.city.node_position(tile)
-		if spot.y == 0 and City.LEAK.has_point(Vector2(spot.x, spot.z)) and run.city.sees(spot + Vector3.UP * 0.5, spot + Vector3(16, 0.5, 0)) and run.city.sees(spot + Vector3.UP * 0.5, spot + Vector3(9, 0.5, 4)) and run.city.sees(spot + Vector3.UP * 0.5, spot + Vector3(9, 0.5, -4)):
+		if spot.y == 0 and run.city.leak.has_point(Vector2(spot.x, spot.z)) and run.city.sees(spot + Vector3.UP * 0.5, spot + Vector3(16, 0.5, 0)) and run.city.sees(spot + Vector3.UP * 0.5, spot + Vector3(9, 0.5, 4)) and run.city.sees(spot + Vector3.UP * 0.5, spot + Vector3(9, 0.5, -4)):
 			run.player.place = spot
 			break
 	run.player.bot = null

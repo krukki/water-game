@@ -1,12 +1,12 @@
 extends "res://tests/suite.gd"
 ## It is always night. Neon gives the light, and whoever wants to kill you stands out of the dark.
 
-func _run() -> Run:
+func _run(number := 7) -> Run:
 	var save := Save.new("user://test_night.json")
 	save.data = Save.DEFAULTS.duplicate(true)
 	var run := Run.new()
 	run.manual = true
-	run.setup(save, {number = 7, objective = "data", boss = "warden", event = "calm", rivals = []})
+	run.setup(save, {number = number, objective = "data", boss = "warden", event = "calm", rivals = [], halls = ["BAZAAR"]})
 	tree.root.add_child(run)
 	return run
 
@@ -38,7 +38,7 @@ func test_enemies_have_a_light_of_their_own() -> void:
 	run.add_child(view)
 	var own := _all(run).filter(func(n): return n is DirectionalLight3D and n.light_cull_mask == Night.PEOPLE)
 	same(own.size(), 1, "one light only for people")
-	var enemy := run.spawn("scrapper", Vector3(44.5, 0, 40.5))
+	var enemy := run.spawn("scrapper", run.city.spot_in("BAZAAR", Vector3(24.5, 0, 12.5)))
 	for part in enemy.look.meshes:
 		check(part.layers & Night.PEOPLE, "an enemy is lit by it")
 	for each in _all(view):
@@ -71,3 +71,21 @@ func test_pictures_are_small_with_few_colours() -> void:
 			for x in image.get_width():
 				seen[image.get_pixel(x, y).to_html()] = true
 		check(seen.size() <= 8, "%s has %d colours" % [file, seen.size()])
+
+func test_the_fish_of_the_sea_stay_out_of_the_halls_and_tunnels() -> void:
+	for number in [7, 41, 52]:
+		var run := _run(number)
+		var view := CityView.new()
+		view.build(run)
+		run.add_child(view)
+		var sea := view.sea
+		check(sea.schools.size() > 8, "there are fish to look at")
+		var inside := 0
+		for school in sea.schools:
+			for i in school.offsets.size():
+				for step in 48:
+					var at := sea.fish_at(school, i, step * TAU / 48).origin
+					if run.city.shells.any(func(shell): return City.within(shell, at) > -0.3):
+						inside += 1
+		same(inside, 0, "fish inside in market %d" % number)
+		run.free()

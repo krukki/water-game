@@ -3,7 +3,7 @@ extends Node3D
 ## The hulls of the market: round metal with round windows, exactly where City says the glass is.
 
 const MOST_WINDOWS := 110
-const MOST_NEIGHBOURS := 10
+const MOST_NEIGHBOURS := 16
 ## A hull lets you through where another one joins it, and has holes for its windows.
 const HULL := "
 shader_type spatial;
@@ -13,8 +13,8 @@ uniform vec4 tint : source_color;
 uniform int windows = 0;
 uniform vec4 window[110];
 uniform int others = 0;
-uniform vec4 other_a[10];
-uniform vec4 other_b[10];
+uniform vec4 other_a[16];
+uniform vec4 other_b[16];
 varying vec3 world;
 varying vec3 out_way;
 void vertex() {
@@ -23,6 +23,11 @@ void vertex() {
 }
 void fragment() {
 	for (int i = 0; i < others; i++) {
+		if (other_a[i].w < 0.0) {
+			vec3 gap = abs(world - other_a[i].xyz) - other_b[i].xyz;
+			if (max(gap.x, max(gap.y, gap.z)) < -0.01) { discard; }
+			continue;
+		}
 		vec3 along = other_b[i].xyz - other_a[i].xyz;
 		float part = clamp(dot(world - other_a[i].xyz, along) / max(dot(along, along), 0.0001), 0.0, 1.0);
 		if (distance(world, other_a[i].xyz + along * part) < other_a[i].w) { discard; }
@@ -75,13 +80,29 @@ func build(from: City, colours: Dictionary, no_power: bool) -> void:
 	_add_belts()
 	_add_legs()
 
+## A hull as the shaders know it: a capsule from a to b with its radius, or a box with -1 and half its size.
+static func first(shell: Dictionary) -> Vector4:
+	return Vector4(shell.a.x, shell.a.y, shell.a.z, -1.0 if shell.has("half") else shell.r)
+
+static func second(shell: Dictionary) -> Vector4:
+	var to: Vector3 = shell.half if shell.has("half") else shell.b
+	return Vector4(to.x, to.y, to.z, 0)
+
+static func bounds(shell: Dictionary) -> AABB:
+	var out: Vector3 = shell.half if shell.has("half") else Vector3.ONE * shell.r
+	return AABB(shell.a - out, out * 2).merge(AABB(shell.b - out, out * 2))
+
 ## Rows of windows: height above the middle, radius, and the least room between two of them.
 func _rows(shell: Dictionary) -> Array:
-	if shell.name == "drain":
-		return [[0.1, 0.75, 1.0]]
+	if shell.has("half"):
+		return []
 	if shell.kind == "tunnel":
-		return [[0.6, 1.0, 0.7]]
+		if shell.r > 5:
+			return [[0.9, 1.3, 0.4], [3.9, 1.2, 0.3]]
+		return [[0.3, 1.15, 0.25], [2.25, 0.72, 0.25]] if shell.glass else [[0.6, 1.0, 0.7]]
 	var rows := []
+	if shell.r < 6:
+		return [[0.8, 1.05, 0.8]]
 	if shell.r < 8:
 		return [[0.8, 1.15, 0.9], [4.2, 1.1, 0.8]]
 	if shell.glass:
@@ -90,7 +111,7 @@ func _rows(shell: Dictionary) -> Array:
 		rows = [[1.25, 1.5, 0.3], [6.1, 2.3, 0.22], [shell.r * sin(next), 2.3, 0.22]]
 	else:
 		rows = [[1.0, 1.3, 1.1], [5.6, 1.45, 0.9], [shell.r * 0.87, 1.4, 0.8]]
-	if shell.name in ["THE SINK", "CLINIC"]:
+	if shell.get("deep", false):
 		rows.append([-3.0, 0.95, 0.8])
 	return rows
 
@@ -129,7 +150,7 @@ func _add_windows(i: int) -> void:
 			_window(i, (out * across + Vector3.UP * row[0]) / shell.r, spot, row[1])
 	# And one in the top, or a line of them.
 	var top: float = 0.8 if shell.kind == "tunnel" else (shell.r * 0.24 if shell.glass else minf(2.3, shell.r * 0.22))
-	if shell.name != "drain":
+	if not shell.has("half"):
 		var many := maxi(1, int(long / (top * 2 + 0.9)))
 		for k in many:
 			_window(i, Vector3.UP, shell.a + along * ((k + 0.5) / many), top)
@@ -150,6 +171,10 @@ func _add_hull(i: int) -> void:
 	ball.rings = 16 if shell.r > 5 else 5
 	var hull := MeshInstance3D.new()
 	hull.mesh = ball
+	if shell.has("half"):
+		var block := BoxMesh.new()
+		block.size = shell.half * 2
+		hull.mesh = block
 	hull.position = (shell.a + shell.b) / 2
 	var along: Vector3 = shell.b - shell.a
 	if along.x != 0:
@@ -177,8 +202,8 @@ func _add_hull(i: int) -> void:
 	for k in city.shells.size():
 		if k != i and _touch(shell, city.shells[k]):
 			var other := city.shells[k]
-			from.append(Vector4(other.a.x, other.a.y, other.a.z, other.r))
-			to.append(Vector4(other.b.x, other.b.y, other.b.z, 0))
+			from.append(first(other))
+			to.append(second(other))
 	assert(from.size() <= MOST_NEIGHBOURS)
 	paint.set_shader_parameter("others", from.size())
 	from.resize(MOST_NEIGHBOURS)
@@ -189,6 +214,8 @@ func _add_hull(i: int) -> void:
 	add_child(hull)
 
 func _touch(one: Dictionary, two: Dictionary) -> bool:
+	if one.has("half") or two.has("half"):
+		return bounds(one).intersects(bounds(two))
 	var spots := Geometry3D.get_closest_points_between_segments(one.a, one.b + Vector3(0.001, 0, 0), two.a, two.b + Vector3(0, 0, 0.001))
 	return spots[0].distance_to(spots[1]) < one.r + two.r
 
@@ -253,47 +280,50 @@ func _add_rings() -> void:
 	glass.shader.code = PANE
 	_copies(disc, glass, panes)
 
-## Where a tunnel opens into a hall: a heavy ring, and a line of light.
+## Where a tunnel opens into a hall: a heavy ring or a frame, and a line of light.
 func _add_mouths() -> void:
 	var rims := []
 	var lit := []
-	for mouth in mouths():
-		rims.append(_facing(mouth.at, mouth.out, mouth.r))
-		lit.append(_facing(mouth.at - mouth.out * 0.3, mouth.out, mouth.r * 0.985))
-	_copies(_ring(0.09), _steel(), rims)
-	_copies(_ring(0.010), Paint.glow(palette.neon[1], 0.12 if dark else 2.2), lit)
-
-## {at, out: the way into the tunnel, r, hall, tunnel}
-func mouths() -> Array[Dictionary]:
-	var found: Array[Dictionary] = []
-	for i in city.shells.size():
-		var tunnel := city.shells[i]
-		if tunnel.kind != "tunnel":
-			continue
-		var way: Vector3 = (tunnel.b - tunnel.a).normalized()
-		for k in city.shells.size():
-			var hall := city.shells[k]
-			if hall.kind != "hall" or not _touch(tunnel, hall):
+	var frames := Sheet.new()
+	var lines := Sheet.new()
+	for tunnel in city.tunnels:
+		var shell: Dictionary = city.shells[tunnel.shell]
+		for mouth in tunnel.mouths:
+			var out := Vector3(mouth.out.x, 0, mouth.out.y)
+			var side := out.cross(Vector3.UP)
+			var at: Vector3 = mouth.at
+			if not shell.has("half") and not mouth.flat:
+				# The ring sits where the round wall of the hall meets the side of the tunnel.
+				at += Vector3.UP * 1.4
+				var hall: Array = city.shells.filter(func(each): return each.get("hall", -1) == mouth.hall)
+				while hall.any(func(each): return City.within(each, at + side * shell.r) > 0):
+					at += out * 0.05
+				rims.append(_facing(at, out, shell.r))
+				lit.append(_facing(at - out * 0.3, out, shell.r * 0.985))
 				continue
-			var first := City.within(hall, tunnel.a) > City.within(hall, tunnel.b)
-			var from: Vector3 = tunnel.a if first else tunnel.b
-			var out := way if first else -way
-			var gone := 0.0
-			# The ring sits where the wall of the hall meets the side of the tunnel.
-			var side: Vector3 = way.cross(Vector3.UP) * tunnel.r
-			while City.within(hall, from + out * gone + side) > 0 and gone < 12:
-				gone += 0.05
-			found.append({at = from + out * gone, out = out, r = tunnel.r, hall = k, tunnel = i})
-	return found
+			# Square: two posts and a beam, on the inner side of the wall.
+			at -= out * (1.06 if mouth.flat else 0.2)
+			var half := 3.0
+			var high := 4.2 if mouth.flat else 4.4
+			for way in [-1, 1]:
+				frames.box(at + side * way * (half + 0.12) + Vector3.UP * high / 2, Vector3(0.3, high, 0.3), Color(0.5, 0.5, 0.62))
+				lines.box(at + side * way * (half - 0.05) + Vector3.UP * high / 2 - out * 0.12, Vector3(0.05, high, 0.05), Color.WHITE)
+			frames.box(at + Vector3.UP * (high + 0.1), side.abs() * (half * 2 + 0.5) + out.abs() * 0.3 + Vector3.UP * 0.3, Color(0.5, 0.5, 0.62))
+			lines.box(at + Vector3.UP * (high - 0.07) - out * 0.12, side.abs() * half * 2 + out.abs() * 0.05 + Vector3.UP * 0.05, Color.WHITE)
+	_copies(_ring(0.09), _steel(), rims)
+	var light := Paint.glow(palette.neon[1], 0.12 if dark else 2.2)
+	_copies(_ring(0.010), light, lit)
+	frames.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
+	lines.show(self, light, false)
 
 ## Beams around the hulls where the floors rest on them. They also hide the ends of the tiles.
 func _add_belts() -> void:
 	var steel := Sheet.new()
 	for shell in city.shells:
-		if shell.name == "drain":
+		if shell.has("half"):
 			continue
-		var heights := [-0.16]
-		if shell.kind == "hall" and shell.r > 8 and shell.name != "THE SINK":
+		var heights := [shell.low - 0.16]
+		if shell.kind == "hall" and shell.r > 9:
 			heights.append(City.UP - 0.15)
 		for y: float in heights:
 			var across := sqrt(shell.r * shell.r - pow(y - shell.a.y, 2)) + 0.02
@@ -319,20 +349,30 @@ func _add_belts() -> void:
 					steel.rope(from, to, 0.62, Color(0.5, 0.5, 0.62))
 	steel.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
 
-## The balls lie in the sand. The tunnels hang between them on legs.
+## The halls lie in the sand. The tunnels hang between them on legs.
 func _add_legs() -> void:
 	var steel := Sheet.new()
 	var lamps := Sheet.new()
 	for shell in city.shells:
+		var tall: float = shell.half.y if shell.has("half") else shell.r
 		if shell.kind == "hall":
 			for x in ([shell.a, shell.b] if shell.a != shell.b else [shell.a]):
-				var top: Vector3 = x + Vector3.UP * (shell.r + 0.1)
+				var top: Vector3 = x + Vector3.UP * (tall + 0.1)
 				steel.box(top + Vector3.UP * 0.6, Vector3(0.14, 1.4, 0.14), Color(0.5, 0.5, 0.62))
 				lamps.box(top + Vector3.UP * 1.4, Vector3(0.35, 0.35, 0.35), Color.WHITE)
 			continue
-		var long: float = shell.a.distance_to(shell.b)
-		for k in int(long / 4.5) + 1:
-			var at: Vector3 = shell.a.lerp(shell.b, (k + 0.5) / (int(long / 4.5) + 1))
-			steel.box(at + Vector3.DOWN * (shell.r + 3), Vector3(0.7, 6.4, 0.7), Color(0.35, 0.35, 0.45))
+		var from: Vector3 = shell.a
+		var to: Vector3 = shell.b
+		if shell.has("half"):
+			var along := Vector3(shell.half.x, 0, 0) if shell.half.x > shell.half.z else Vector3(0, 0, shell.half.z)
+			from = shell.a - along
+			to = shell.a + along
+		var many := int(from.distance_to(to) / 4.5) + 1
+		for k in many:
+			var at := from.lerp(to, (k + 0.5) / many) - Vector3.UP * tall
+			# Not where the end of it reaches into a hall.
+			if city.shells.all(func(other): return other.kind == "tunnel" or City.within(other, at) < -0.6):
+				var long := at.y + 9.2
+				steel.box(at - Vector3.UP * (long / 2 - 0.2), Vector3(0.7, long, 0.7), Color(0.35, 0.35, 0.45))
 	steel.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
 	lamps.show(self, Paint.glow(palette.neon[0], 4.0), false)

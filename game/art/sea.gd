@@ -115,6 +115,7 @@ func start(options := {}) -> void:
 	_add_floor(options.get("reach", 110.0))
 	_add_plants(options.get("reach", 110.0), options.get("plants", 130))
 	_add_fish(options.get("fish", 1.0))
+	# Theirs is a path that the market has checked.
 	for each in options.get("near_fish", []):
 		_add_near_fish(each[0], each[1])
 	_add_bubbles(options.get("bubbles", 7))
@@ -317,7 +318,7 @@ func _add_near_fish(around: Vector3, wide: float) -> void:
 	many.custom_aabb = AABB(around - Vector3.ONE * (wide + 8), Vector3.ONE * (wide + 8) * 2)
 	var offsets := PackedVector3Array()
 	for k in 14:
-		offsets.append(Vector3(rng.randfn(0, 0.5), rng.randfn(0, 0.5), rng.randfn(0, 2.0)))
+		offsets.append(Vector3(clampf(rng.randfn(0, 0.5), -1, 1), clampf(rng.randfn(0, 0.5), -1, 1), rng.randfn(0, 2.0)))
 		many.multimesh.set_instance_custom_data(k, Color(rng.randf(), rng.randf(), 0, 0))
 	schools.append({many = many, offsets = offsets, wide = wide, around = around, high = 0.0, speed = rng.randf_range(1.6, 2.8) * (1 if rng.randf() < 0.5 else -1), phase = rng.randf() * TAU, size = rng.randf_range(0.9, 1.4)})
 
@@ -416,24 +417,32 @@ func light() -> void:
 		sun.light_energy = 0.45 * brightness
 		sun.rotation = Vector3(-1.1, 0.5, 0)
 
+## Half the width of an oval that goes around everything, corners too, with some water to spare.
+func _around_all(spare: float) -> Vector2:
+	return keep_out.size * 0.63 + Vector2.ONE * spare
+
+## Where one fish of a school is, once the school has turned this far around its middle.
+func fish_at(school: Dictionary, i: int, turn: float) -> Transform3D:
+	var way := signf(school.speed)
+	var close: bool = school.has("around")
+	var centre: Vector3 = school.around if close else middle + Vector3(0, floor_at - middle.y + school.high, 0)
+	var spread: Vector2 = Vector2.ONE * school.wide if close else _around_all(school.wide)
+	var climb := 0.4 if close else 1.6
+	var off: Vector3 = school.offsets[i]
+	var angle: float = turn + off.z / school.wide * way
+	var wobble := sin(time * 0.6 + i) * 0.4
+	var at := centre + Vector3(cos(angle) * (spread.x + off.x + wobble), off.y + sin(angle * 3) * climb, sin(angle) * (spread.y + off.x + wobble))
+	var along := Vector3(-sin(angle) * spread.x, cos(angle * 3) * 3 * climb * 0.4, cos(angle) * spread.y) * way
+	return Transform3D(Basis.looking_at(along) * Basis.from_scale(Vector3.ONE * school.size), at)
+
 func _process(delta: float) -> void:
 	time += delta
 	light()
 	for school in schools:
 		var turn: float = school.phase + time * school.speed / school.wide
 		var many: MultiMesh = school.many.multimesh
-		var way := signf(school.speed)
-		var close: bool = school.has("around")
-		var centre: Vector3 = school.around if close else middle + Vector3(0, floor_at - middle.y + school.high, 0)
-		var spread: Vector2 = Vector2.ONE * school.wide if close else Vector2(keep_out.size.x, keep_out.size.y) / 2 + Vector2.ONE * school.wide
-		var climb := 0.4 if close else 1.6
 		for i in many.instance_count:
-			var off: Vector3 = school.offsets[i]
-			var angle: float = turn + off.z / school.wide * way
-			var wobble := sin(time * 0.6 + i) * 0.4
-			var at := centre + Vector3(cos(angle) * (spread.x + off.x + wobble), off.y + sin(angle * 3) * climb, sin(angle) * (spread.y + off.x + wobble))
-			var along := Vector3(-sin(angle) * spread.x, cos(angle * 3) * 3 * climb * 0.4, cos(angle) * spread.y) * way
-			many.set_instance_transform(i, Transform3D(Basis.looking_at(along) * Basis.from_scale(Vector3.ONE * school.size), at))
+			many.set_instance_transform(i, fish_at(school, i, turn))
 	for each in drifters:
 		var node: Node3D = each.node
 		if each.kind == "jelly":
@@ -443,7 +452,7 @@ func _process(delta: float) -> void:
 			body.scale = Vector3(1 + beat * 0.09, 1 - beat * 0.13, 1 + beat * 0.09)
 		else:
 			var angle := time * 0.045
-			var wide := keep_out.size / 2 + Vector2(24, 24)
+			var wide := _around_all(20)
 			node.position = middle + Vector3(cos(angle) * wide.x, floor_at - middle.y + 7 + sin(angle * 4) * 2, sin(angle) * wide.y)
 			node.rotation.y = -angle + PI
 			var tail := node.find_child("tail", true, false)

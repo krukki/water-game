@@ -189,19 +189,24 @@ func _goal_mark(each: Dictionary) -> void:
 		_text(at + Vector2(0, big(25)), each.short, big(13), ink, 1)
 	_text(at + Vector2(0, big(39 if each.ready else 24)), "%dm" % far, big(12), ink, 1)
 
+func _boss_shows() -> bool:
+	return run.boss != null and run.boss.alive and run.boss.awake
+
 func _draw_goals() -> void:
 	# The list in the middle, one line after the other.
 	var top := 0
+	# Lower while the name of a boss stands there.
+	var head := 52 if _boss_shows() else 0
 	for each in goals.entries:
 		if goals.flown(each) >= 1 or each.done:
 			continue
-		var y: float = 190 + each.row * 30
+		var y: float = 190 + head + each.row * 30
 		# A card needs the same place, and comes first.
 		var see := goals.seen(each) * (1 - card.fade)
 		if each.row == 0:
 			var title: String = "OBJECTIVES" if each.rows > 1 else "NEW OBJECTIVE"
-			_text(spot(640, 158), title, big(22), Color(EDGE, see), 1)
-			draw_rect(Rect2(spot(640 - 150 * see, 166), spot(300 * see, 2)), Color(EDGE, see))
+			_text(spot(640, 158 + head), title, big(22), Color(EDGE, see), 1)
+			draw_rect(Rect2(spot(640 - 150 * see, 166 + head), spot(300 * see, 2)), Color(EDGE, see))
 		var words := "%s   %s" % [each.words, each.room]
 		var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, big(18)).x
 		var line := spot(640, y) - Vector2(wide / 2 - big(14), 0)
@@ -264,7 +269,7 @@ func _draw_top() -> void:
 		_draw_goals()
 	if clock.water_warning():
 		_text(spot(640, 109), "WATER RISING", big(16), Color(0.4, 0.85, 1), 1)
-	if run.boss and run.boss.alive:
+	if _boss_shows():
 		var box := Rect2(spot(400, 120), spot(480, 14))
 		draw_rect(box.grow(3), run.boss.glow, false, 2)
 		draw_rect(box, Color(0.06, 0.03, 0.05))

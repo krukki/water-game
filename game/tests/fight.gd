@@ -3,9 +3,9 @@ extends Node3D
 ## godot --path game res://tests/fight.tscn -- <gun>[+gun] <name:moment[:look]> ...
 ## A moment is a number of steps of 1/60 s after everyone is in place. look is one of
 ## calm, shoot, reload, aim, dead (BLOW says from what), gone (you die). ENEMIES lists who is there, HP your health, BOSS a boss.
-## AT=x,y,z puts everyone somewhere else. GIVE="chip:ricochet deal:loud_heart" are yours from the start,
+## Everyone stands in the street of the bazaar. AT=x,y,z puts them somewhere else, in HALL counted from its corner. GIVE="chip:ricochet deal:loud_heart" are yours from the start,
 ## NEAR="chip:ricochet chest:" lies in front of you, and CHIPS="id id" are already in your slots.
-var here := Vector3(44.5, 0, 40.5)
+var here := Vector3.INF
 
 func _ready() -> void:
 	_go.call_deferred()
@@ -15,6 +15,7 @@ func _go() -> void:
 	if OS.has_environment("AT"):
 		var at := OS.get_environment("AT").split_floats(",")
 		here = Vector3(at[0], at[1], at[2])
+	var hall := OS.get_environment("HALL").replace("_", " ") if OS.has_environment("HALL") else "BAZAAR"
 	Sea.time = Sea.DAY * float(OS.get_environment("HOUR") if OS.has_environment("HOUR") else "0.4")
 	var save := Save.new("user://fight.json")
 	save.data = Save.DEFAULTS.duplicate(true)
@@ -29,7 +30,8 @@ func _go() -> void:
 	var run := Run.new()
 	run.manual = true
 	run.quiet = true
-	run.setup(save, {number = 7, objective = "reactor", boss = OS.get_environment("BOSS") if OS.has_environment("BOSS") else "warden", event = OS.get_environment("EVENT") if OS.has_environment("EVENT") else "calm", district = OS.get_environment("DISTRICT"), rivals = []})
+	run.setup(save, {number = 7, objective = "reactor", boss = OS.get_environment("BOSS") if OS.has_environment("BOSS") else "warden", event = OS.get_environment("EVENT") if OS.has_environment("EVENT") else "calm", district = OS.get_environment("DISTRICT"), rivals = [], halls = [hall]})
+	here = run.city.spot_in(hall, Vector3(20.5, 0, 12.5) if here == Vector3.INF else here)
 	hud.watch(run)
 	hud.set_process(false)
 	var hands := Hands.new()

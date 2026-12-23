@@ -92,9 +92,9 @@ func test_the_run_knows_when_your_head_is_under() -> void:
 	run.manual = true
 	var save := Save.new("user://test_screens.json")
 	save.data = Save.DEFAULTS.duplicate(true)
-	run.setup(save, {number = 3, objective = "data", boss = "warden", event = "calm", rivals = []})
+	run.setup(save, {number = 3, objective = "data", boss = "warden", event = "calm", rivals = [], halls = ["THE SINK"]})
 	check(not run.under_water(), "the dock is dry")
-	run.player.place = Vector3(33.5, City.CANAL, 66.5)
+	run.player.place = run.city.spot_in("THE SINK", Vector3(9.5, City.CANAL, 14.5))
 	run.player.position = run.player.place
 	for i in 60:
 		run.step(1 / 30.0)

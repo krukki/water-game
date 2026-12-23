@@ -468,3 +468,33 @@ The owner played the neon version and liked the market and its light. Where this
 | Sounds | Water against the hull, pools, bubbles, creaking metal, whales, swimming, and everything muffled when your head is under |
 | Toxic Leak | Replaces Acid Rain: pipes burst over the bazaar, and only there |
 | Leviathan | Rams the hull, now that there is no dome to circle |
+
+## 19. A market that is never the same
+
+The owner played the capsules, liked the maps, and found the stairs a little strange. Where this section differs from earlier ones, this one holds.
+
+**Asked for**
+
+- More dramatic deaths, two gun slots at first with an upgrade for another, and a very fast crouch
+- Goals shown as a list, whose yellow diamonds then fly to their places on the map
+- The people you meet in a Dive are not those you hire. They are bots without a name: an invasion
+- Picking up a chip shows a large card with the chip spinning, its icon and what it does
+- Maps that are put together at random from dozens of modules and dozens of connections, with the old halls among them and new ones such as an aquarium
+- Your own model and that of the invaders clearly unlike the enemies, and a way to make your character
+- Guns in a chest of their own, for now only the Desert Eagle, the AK-47 and the shotgun
+- Chests at random places in every module: about five places for each chest, and some modules without any
+- Modules that need not be round: a square one without windows, ways up and down, a lift, an area for the boss, better stairs and more structure
+
+**What was built (details are proposals)**
+
+| Topic | What was built |
+|---|---|
+| Modules | 30 halls. Round ones with windows, and square ones without. Every market has a dock, a large square, something wet, a tower and an arena |
+| Connections | 27 kinds of tunnel: glass tubes, alleys, sky bridges, stair halls, double decks and more. A sign over each says where it leads |
+| Board | Five by three cells. Halls are turned and mirrored, and one to three cells stay empty |
+| Chests | None, one or two for each hall, and some in tunnels, with five places each. The number of the market picks one |
+| Boss | Waits in one of three arenas until you come in or hurt it, and comes for you after 45 seconds |
+| Stairs | Three real steps on every tile, with light on their edges, beams at the sides and handrails |
+| Structure | Beams, pipes and posts in halls without windows, and frames with numbers on the freight |
+| Lifts | Two or three floors, with a call post on each |
+| Toxic Leak | Falls in a different hall each time, and says which |

@@ -9,8 +9,8 @@ uniform vec4 tint : source_color;
 uniform vec4 shine : source_color;
 // Water inside round walls ends at them.
 uniform int shells = 0;
-uniform vec4 shell_a[24];
-uniform vec4 shell_b[24];
+uniform vec4 shell_a[56];
+uniform vec4 shell_b[56];
 varying vec3 world;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -18,6 +18,11 @@ void vertex() {
 void fragment() {
 	bool dry = shells > 0;
 	for (int i = 0; i < shells; i++) {
+		if (shell_a[i].w < 0.0) {
+			vec2 gap = abs(world.xz - shell_a[i].xz) - shell_b[i].xz;
+			if (max(gap.x, gap.y) < 0.0) { dry = false; }
+			continue;
+		}
 		vec3 along = shell_b[i].xyz - shell_a[i].xyz;
 		float part = clamp(dot(world - shell_a[i].xyz, along) / max(dot(along, along), 0.0001), 0.0, 1.0);
 		if (distance(world, shell_a[i].xyz + along * part) < shell_a[i].w) { dry = false; }
@@ -72,12 +77,15 @@ const SKINS := {
 	"lilac": ["wall_lilac", "wall_lilac", "wall_lilac"], "orange": ["wall_orange", "wall_orange", "wall_orange"], "green": ["wall_marble", "wall_marble", "wall_marble"], "brick": ["wall_brick", "wall_brick", "wall_brick"],
 	"lime": ["wall_lime", "wall_lime", "wall_lime"], "scales": ["wall_scales", "wall_scales", "wall_scales"], "flesh": ["wall_flesh", "wall_flesh", "wall_flesh"], "shutter": ["wall_shutter", "wall_shutter", "wall_shutter"],
 	"concrete": ["wall_concrete", "wall_concrete", "wall_concrete"], "stairs": ["floor_marble", "wall_shutter", "ceiling"], "awning": ["awning", "awning", "awning"], "awning_lime": ["awning_lime", "awning_lime", "awning_lime"],
-	"canal": ["floor_marble", "wall_scales", "ceiling"], "roof": ["wall_concrete", "wall_concrete", "ceiling"],
+	"canal": ["floor_marble", "wall_scales", "ceiling"], "roof": ["wall_concrete", "wall_concrete", "ceiling"], "counter": ["wood", "wood", "wood"], "metal": ["metal", "metal", "metal"],
 }
 const SIGNS := ["EEL HEAVEN", "TEETH 4 U", "CHIPS & CHIPS", "BRINE BAR", "GILL BARBER", "USED ORGANS", "SOAP OPERA", "DR. HAGFISH", "PAWN SHRIMP", "LUCKY LUNG", "DRY SOCKS", "THE LAST LOAF", "KRILL GRILL", "BONE DENTIST", "AIR BY THE LITRE",
 	"LOST & SOLD", "EYES EYES EYES", "WET PETS", "NO REFUNDS", "LAUNDRY & LAW", "SALT CHURCH", "MOTHER'S KNEES", "HOT KELP", "CHEAP GODS", "SQUID LOANS", "2ND HAND HANDS", "RENT A FRIEND", "FRESH-ISH", "DEEP TAN", "GRANDPA PARTS",
 	"BAIT CAFE", "SHELL COMPANY", "PRE-CHEWED", "OXYGEN & SONS", "BEDS (DAMP)", "FATE, REPAIRED"]
 const BLADES := ["BAR", "24H", "EELS", "SPA", "CHIP", "GIN", "PAWN", "AIR", "TATS", "HOT", "LIVE", "MEDS"]
+
+## Bare steel would be the brightest thing around.
+const BARE := {metal = 0.15}
 
 var run: Run
 var city: City
@@ -93,8 +101,10 @@ var was_under := false
 var sea: Sea
 var capsules: Capsules
 var environment: Environment
-var lift: Node3D
-var mascot: Node3D
+var lifts: Array[Node3D] = []
+var mascots: Array[Node3D] = []
+## Everything that swims around in the great tank: {node, wide, high, speed, phase, middle}
+var swimmers: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var dark := false
 var hidden: int
@@ -112,13 +122,15 @@ func build(from: Run) -> void:
 	for name in sheets:
 		sheets[name].show(self, Sea.painted(name))
 	_add_rails()
+	_add_flights()
+	_add_beams()
 	capsules = Capsules.new()
 	add_child(capsules)
 	capsules.build(city, palette, dark)
 	_add_glows()
 	_add_props()
 	_add_signs()
-	_add_holograms()
+	_add_boards()
 	_add_cables()
 	_add_sky()
 	_add_lamps()
@@ -133,6 +145,11 @@ func _sheet(name: String) -> Sheet:
 	if not sheets.has(name):
 		sheets[name] = Sheet.new()
 	return sheets[name]
+
+## How many steps a tile of stairs has.
+const STEPS := 3
+## How thick a step is that hangs free.
+const SLAB := 0.34
 
 ## The parts of a side that the next tile does not cover.
 func _open(bottom: float, top: float, x: int, z: int) -> Array:
@@ -173,47 +190,54 @@ func _tile(x: int, z: int) -> void:
 		var rise := Vector2(pieces[i + 2], pieces[i + 3])
 		var next := i + 4 < pieces.size() and city.style[tile][i / 4 + 1] != hidden
 		if rise == Vector2.ZERO:
-			_block(x, z, Vector2(x, z), Vector2(x + 1, z + 1), bottom, top, skin, not (next and pieces[i + 4] <= top + 0.001), bottom > -11 and not (i > 0 and city.style[tile][i / 4 - 1] != hidden and pieces[i - 3] >= bottom - 0.001))
+			_block(x, z, Vector2(x, z), Vector2(x + 1, z + 1), bottom, top, skin, name != "roof" and not (next and pieces[i + 4] <= top + 0.001), bottom > -11 and not (i > 0 and city.style[tile][i / 4 - 1] != hidden and pieces[i - 3] >= bottom - 0.001))
 			continue
-		# A sloped tile is drawn as two steps.
-		for half in 2:
+		# A sloped tile is drawn as three steps.
+		var lean := rise.x + rise.y
+		# With nothing under them they are slabs, so that the flight is thin from below too.
+		var hangs := top - bottom < 0.9 and not (i > 0 and pieces[i - 3] >= bottom - 0.001) and bottom > 0.05
+		for part in STEPS:
 			var from := Vector2(x, z)
 			var to := Vector2(x + 1, z + 1)
-			var lean := rise.x + rise.y
-			var height := top + lean * (half * 0.5 - 0.25)
 			if rise.x != 0:
-				from.x += half * 0.5
-				to.x = from.x + 0.5
+				from.x += float(part) / STEPS
+				to.x = from.x + 1.0 / STEPS
 			else:
-				from.y += half * 0.5
-				to.y = from.y + 0.5
-			_block(x, z, from, to, bottom, height, skin, true, bottom > 0 and half == 0, half, rise)
+				from.y += float(part) / STEPS
+				to.y = from.y + 1.0 / STEPS
+			var height := top + lean * ((part + 0.5) / STEPS - 0.5)
+			_block(x, z, from, to, height - SLAB if hangs else bottom, height, skin, true, hangs, part, rise, hangs)
 
-func _block(x: int, z: int, from: Vector2, to: Vector2, bottom: float, top: float, skin: Array, has_top: bool, has_bottom: bool, half := -1, rise := Vector2.ZERO) -> void:
+func _block(x: int, z: int, from: Vector2, to: Vector2, bottom: float, top: float, skin: Array, has_top: bool, has_bottom: bool, part_of := -1, rise := Vector2.ZERO, hangs := false) -> void:
 	var shade := Color.WHITE * (0.94 + 0.06 * ((x * 7 + z * 3) % 3))
 	if has_top:
 		_flat(skin[0], from, to, top, Vector3.UP, shade)
 	if has_bottom:
-		_flat(skin[2], Vector2(x, z), Vector2(x + 1, z + 1), bottom, Vector3.DOWN, Color(0.95, 0.95, 0.95))
+		_flat(skin[2], from, to, bottom, Vector3.DOWN, Color(0.95, 0.95, 0.95))
 	var sides := [[Vector3.RIGHT, Vector2(to.x, from.y), to], [Vector3.LEFT, from, Vector2(from.x, to.y)], [Vector3.BACK, Vector2(from.x, to.y), to], [Vector3.FORWARD, from, Vector2(to.x, from.y)]]
 	for side in sides:
 		var out: Vector3 = side[0]
 		var a: Vector2 = side[1]
 		var b: Vector2 = side[2]
 		var parts := []
-		var across: bool = half >= 0 and ((rise.x != 0 and out.x != 0) or (rise.y != 0 and out.z != 0))
+		var across: bool = part_of >= 0 and ((rise.x != 0 and out.x != 0) or (rise.y != 0 and out.z != 0))
 		var way := out.x + out.z
-		if across and ((half == 0 and way > 0) or (half == 1 and way < 0)):
-			# Between the two steps of one tile.
-			var other := top + (rise.x + rise.y) * 0.5 * (1 if half == 0 else -1)
+		if across and ((part_of < STEPS - 1 and way > 0) or (part_of > 0 and way < 0)):
+			# Between two steps of one tile.
+			var other := top + (rise.x + rise.y) / STEPS * way
 			if other < top:
 				parts = [[other, top]]
+			elif hangs:
+				parts = [[bottom, bottom + other - top]]
 		else:
 			var nx := x + int(out.x)
 			var nz := z + int(out.z)
 			if nx < 0 or nz < 0 or nx >= City.WIDE or nz >= City.DEEP:
 				continue
 			parts = _open(bottom, top, nx, nz)
+			if hangs and across and way * (rise.x + rise.y) > 0:
+				# The next tile of the flight is higher, and as thin.
+				parts.append([bottom, bottom + absf(rise.x + rise.y) / STEPS])
 		for part in parts:
 			if part[1] - part[0] < 0.004:
 				continue
@@ -223,6 +247,7 @@ func _block(x: int, z: int, from: Vector2, to: Vector2, bottom: float, top: floa
 const BEYOND := -0.3
 
 func _flat(skin: String, from: Vector2, to: Vector2, y: float, normal: Vector3, shade: Color) -> void:
+	shade *= BARE.get(skin, 1.0)
 	var whole := true
 	for corner in [from, to, Vector2(from.x, to.y), Vector2(to.x, from.y)]:
 		whole = whole and city.depth(Vector3(clampf(corner.x, 0, City.WIDE - 0.01), y, clampf(corner.y, 0, City.DEEP - 0.01))) > 0
@@ -236,6 +261,7 @@ func _flat(skin: String, from: Vector2, to: Vector2, y: float, normal: Vector3, 
 				_sheet(skin).quad(Vector3(a.x, y, a.y), Vector3(b.x, y, a.y), Vector3(b.x, y, b.y), Vector3(a.x, y, b.y), normal, shade, 2.0)
 
 func _upright(skin: String, a: Vector2, b: Vector2, low: float, high: float, out: Vector3, shade: Color) -> void:
+	shade *= BARE.get(skin, 1.0)
 	low = maxf(low, -9.0)
 	var whole := true
 	for spot in [Vector3(a.x, high, a.y), Vector3(b.x, high, b.y), Vector3(a.x, low, a.y), Vector3(b.x, low, b.y)]:
@@ -256,57 +282,107 @@ func _upright(skin: String, a: Vector2, b: Vector2, low: float, high: float, out
 				continue
 		_sheet(skin).quad(Vector3(from.x, top, from.y), Vector3(to.x, top, to.y), Vector3(to.x, bottom, to.y), Vector3(from.x, bottom, from.y), out, shade, 3.0)
 
-## Rails along every edge you could walk off.
+## Rails along every edge you could walk off, and along the open side of every flight.
 func _add_rails() -> void:
 	var metal := Sheet.new()
-	var yellow := Color(0.5, 0.38, 0.16)
-	for along_x in [true, false]:
-		var bits := city.rail_z if along_x else city.rail_x
-		for level in City.FLOORS:
-			for a in City.DEEP if along_x else City.WIDE:
-				var from := -1
-				for b in (City.WIDE if along_x else City.DEEP) + 1:
-					var tile := a * City.WIDE + b if along_x else b * City.WIDE + a
-					var on: bool = b < (City.WIDE if along_x else City.DEEP) and bits[tile] & (1 << level)
-					if on and from < 0:
-						from = b
-					if not on and from >= 0:
-						_rail(metal, along_x, a, from, b, City.UP * level, yellow)
-						from = -1
+	# Those in one line become one rail: {which line: the places along it}
+	var lines := {}
+	for each in city.rails:
+		var x: int = each.tile % City.WIDE
+		var z: int = each.tile / City.WIDE
+		var along := x if each.along_x else z
+		var line := [each.along_x, z if each.along_x else x, snappedf(each.lean, 0.001), snappedf(each.y - each.lean * along, 0.01)]
+		if not lines.has(line):
+			lines[line] = []
+		lines[line].append(along)
+	for line in lines:
+		var places: Array = lines[line]
+		places.sort()
+		var from: int = places[0]
+		for i in places.size():
+			if i + 1 < places.size() and places[i + 1] <= places[i] + 1:
+				continue
+			var at := func(along: float) -> Vector3:
+				var y: float = line[3] + line[2] * (along - 0.5)
+				return Vector3(along, y, line[1]) if line[0] else Vector3(line[1], y, along)
+			_rail(metal, at.call(from), at.call(places[i] + 1.0))
+			if i + 1 < places.size():
+				from = places[i + 1]
 	metal.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE))
 
-func _rail(metal: Sheet, along_x: bool, at: int, from: int, to: int, y: float, colour: Color) -> void:
-	var length := to - from
+func _rail(metal: Sheet, from: Vector3, to: Vector3) -> void:
 	for height in [City.RAIL - 0.04, 0.52]:
-		var middle := Vector3(from + length / 2.0, y + height, at) if along_x else Vector3(at, y + height, from + length / 2.0)
-		metal.box(middle, Vector3(length, 0.07, 0.07) if along_x else Vector3(0.07, 0.07, length), colour)
-	for i in range(0, length + 1, 2):
-		var b := float(from + mini(i, length))
-		metal.box(Vector3(b, y + 0.5, at) if along_x else Vector3(at, y + 0.5, b), Vector3(0.08, 1.0, 0.08), Color(0.5, 0.52, 0.6))
+		metal.rope(from + Vector3.UP * height, to + Vector3.UP * height, 0.1, Color(0.5, 0.38, 0.16))
+	var many := maxi(1, ceili(Vector2(to.x - from.x, to.z - from.z).length() / 2))
+	for i in many + 1:
+		metal.box(from.lerp(to, float(i) / many) + Vector3.UP * 0.5, Vector3(0.08, 1.0, 0.08), Color(0.5, 0.52, 0.6))
+
+## Beams and pipes under the roofs, and the frames of the freight.
+func _add_beams() -> void:
+	var steel := Sheet.new()
+	var pipes := Sheet.new()
+	for each in city.beams:
+		if each[3]:
+			pipes.rope(each[0], each[1], each[2], Color(0.62, 0.36, 0.42))
+			# A collar now and then.
+			var many := int(each[0].distance_to(each[1]) / 3.5)
+			for i in many:
+				pipes.box(each[0].lerp(each[1], (i + 0.5) / many), Vector3.ONE * each[2] * 1.5, Color(0.42, 0.4, 0.55))
+		else:
+			steel.rope(each[0], each[1], each[2] * 1.4, Color(0.42, 0.4, 0.55))
+	steel.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
+	pipes.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
+
+## A beam under each side of the stairs, and a strip of light on the edge of every step.
+func _add_flights() -> void:
+	var beams := Sheet.new()
+	var strips := [Sheet.new(), Sheet.new(), Sheet.new()]
+	for i in city.flights.size():
+		var flight := city.flights[i]
+		var box := Rect2(flight.box)
+		var up := Vector3(flight.way.x, 0, flight.way.y)
+		var side := Vector3(absf(up.z), 0, absf(up.x))
+		var long: float = (box.size * Vector2(flight.way).abs()).length()
+		var wide: float = (box.size * Vector2(side.x, side.z)).length()
+		var middle := Vector3(box.get_center().x, 0, box.get_center().y)
+		var foot := middle - up * long / 2
+		var rise: float = flight.to - flight.from
+		if flight.thin:
+			for way in [-1, 1]:
+				var start: Vector3 = foot + side * way * (wide / 2 - 0.02)
+				var lower: Vector3 = Vector3.UP * (flight.from - 0.2)
+				for k in 3:
+					beams.rope(start + lower + up * 0.35 + Vector3.UP * (0.1 * k), start + lower + up * long + Vector3.UP * (rise - 0.18 + 0.1 * k), 0.16, Color(0.45, 0.42, 0.6))
+		var many := int(long) * STEPS
+		for k in many:
+			var at: Vector3 = foot + up * (long * k / many + 0.035) + Vector3.UP * (flight.from + rise * (k + 0.5) / many + 0.006)
+			strips[i % 3].box(at, side * (wide - 0.3) + up.abs() * 0.05 + Vector3.UP * 0.012, Color.WHITE)
+	beams.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE))
+	for i in 3:
+		strips[i].show(self, Paint.glow(palette.neon[i], 0.1 if dark else 1.1), false)
 
 ## Lines of light along the edges of the galleries, and the names over the tunnels.
 func _add_glows() -> void:
-	var i := 0
-	for each in [[Vector3(51, 0, 34.03), Vector3(33, 0.1, 0.05)], [Vector3(51, 0, 43.97), Vector3(33, 0.1, 0.05)], [Vector3(38, 0, 10.03), Vector3(17, 0.1, 0.05)], [Vector3(64, 0, 10.03), Vector3(17, 0.1, 0.05)], [Vector3(64, 0, 68.97), Vector3(17, 0.1, 0.05)], [Vector3(87.97, 0, 39), Vector3(0.05, 0.1, 22)], [Vector3(10.03, 0, 39), Vector3(0.05, 0.1, 18)]]:
-		var glow := Sheet.new()
-		glow.box(each[0] + Vector3.UP * (City.UP - 0.15), each[1], Color.WHITE)
-		glow.show(self, Paint.glow(palette.neon[i % palette.neon.size()], 0.15 if dark else 4.0), false)
-		i += 1
+	var lines := {}
+	for each in city.glows:
+		var which: int = each[2] % palette.neon.size()
+		if not lines.has(which):
+			lines[which] = Sheet.new()
+		lines[which].rope(each[0], each[1], 0.09, Color.WHITE)
+	for which in lines:
+		lines[which].show(self, Paint.glow(palette.neon[which], 0.15 if dark else 4.0), false)
 	var boards := Sheet.new()
-	for mouth in capsules.mouths():
-		var tunnel: Dictionary = city.shells[mouth.tunnel]
-		if tunnel.name == "drain":
-			continue
-		# It tells you where the other end comes out.
-		var there: String = ""
-		for other in capsules.mouths():
-			if other.tunnel == mouth.tunnel and other.hall != mouth.hall:
-				there = city.shells[other.hall].name
-		var at: Vector3 = mouth.at + Vector3.UP * 2.45 - mouth.out * 0.35
-		var turn := atan2(-mouth.out.x, -mouth.out.z)
-		var wide := there.length() * 0.36 + 0.6
-		boards.box(at, Vector3(0.12, 0.66, wide) if absf(mouth.out.x) > 0.5 else Vector3(wide, 0.66, 0.12), Color(0.10, 0.09, 0.15))
-		_words(there, at - mouth.out * 0.08, turn, _bright(palette.neon[mouth.hall % palette.neon.size()]), 0.0062)
+	for tunnel in city.tunnels:
+		for mouth in tunnel.mouths:
+			# It tells you where the other end comes out.
+			var there: String = city.halls[mouth.other].name
+			var out := Vector3(mouth.out.x, 0, mouth.out.y)
+			var at: Vector3 = mouth.at + Vector3.UP * (4.0 if not mouth.flat else 4.45) - out * (0.35 if not mouth.flat else 1.32)
+			var wide := there.length() * 0.36 + 0.6
+			boards.box(at, Vector3(0.12, 0.66, wide) if mouth.out.x else Vector3(wide, 0.66, 0.12), Color(0.10, 0.09, 0.15))
+			# And from inside, where you are about to come out.
+			_words(city.halls[mouth.hall].name, at + out * 0.08, atan2(out.x, out.z), _bright(palette.neon[mouth.hall % palette.neon.size()]), 0.0062 * minf(1, wide / (city.halls[mouth.hall].name.length() * 0.36 + 0.3)))
+			_words(there, at - out * 0.08, atan2(-out.x, -out.z), _bright(palette.neon[mouth.other % palette.neon.size()]), 0.0062)
 	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
 
 func _add_props() -> void:
@@ -317,17 +393,88 @@ func _add_props() -> void:
 		one.rotation.y = prop[2] * PI / 2
 		add_child(one)
 		if prop[0] in ["fish_tank", "tank_tall"]:
-			_fill_tank(prop[1], prop[0] == "tank_tall")
-	lift = Models.make("lift", glows[2 % glows.size()])
-	add_child(lift)
-	mascot = Models.make("angler", glows[1])
-	mascot.scale = Vector3.ONE * 2.0
-	mascot.position = Vector3(59, 10.6, 39)
-	mascot.visible = not dark
-	for each in mascot.find_children("*", "MeshInstance3D", true, false):
-		each.material_override = _hologram(glows[1], glows[0])
-		each.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mascot)
+			_fill_tank(one, prop[0] == "tank_tall")
+	for each in city.lifts:
+		var lift := Models.make("lift", glows[2 % glows.size()])
+		add_child(lift)
+		lifts.append(lift)
+	var greens := {}
+	for each in city.ornaments:
+		if each[0] == "*tank":
+			_add_great_tank(each[1], each[2])
+		elif each[0] == "angler":
+			var mascot := Models.make("angler", glows[1])
+			mascot.scale = Vector3.ONE * each[2]
+			mascot.position = each[1]
+			mascot.rotation.y = each[3] * PI / 2
+			mascot.visible = not dark
+			for part in mascot.find_children("*", "MeshInstance3D", true, false):
+				part.material_override = _hologram(glows[1], glows[0])
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mascot)
+			mascots.append(mascot)
+		else:
+			if not greens.has(each[0]):
+				greens[each[0]] = []
+			greens[each[0]].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * each[2]), each[1]))
+	for kind in greens:
+		_many_of(Sea.mesh_of(kind), greens[kind])
+
+func _many_of(mesh: Mesh, spots: Array) -> void:
+	var many := MultiMeshInstance3D.new()
+	many.multimesh = MultiMesh.new()
+	many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	many.multimesh.mesh = mesh
+	many.multimesh.instance_count = spots.size()
+	many.material_override = Paint.surface("plain", Color.WHITE, Color.WHITE)
+	for i in spots.size():
+		many.multimesh.set_instance_transform(i, spots[i])
+	add_child(many)
+
+## The tank in the middle of the aquarium: as high as the hall, and something big lives in it.
+func _add_great_tank(at: Vector3, wide: float) -> void:
+	var high := 9.4
+	var shape := CylinderMesh.new()
+	shape.top_radius = wide
+	shape.bottom_radius = wide
+	shape.height = high
+	shape.radial_segments = 40
+	var glass := MeshInstance3D.new()
+	glass.mesh = shape
+	var paint := StandardMaterial3D.new()
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.albedo_color = Color(0.1, 0.55, 0.8, 0.22)
+	paint.emission_enabled = true
+	paint.emission = Color(0.0, 0.08, 0.14) if dark else Color(0.02, 0.2, 0.32)
+	paint.roughness = 0.05
+	glass.material_override = paint
+	glass.position = at + Vector3.UP * high / 2
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(glass)
+	var steel := Paint.surface("metal", Color.WHITE, Color.WHITE)
+	for y in [0.12, City.UP - 0.15, high]:
+		var ring := MeshInstance3D.new()
+		var round := TorusMesh.new()
+		round.inner_radius = wide - 0.16
+		round.outer_radius = wide + 0.2
+		round.rings = 40
+		round.ring_segments = 6
+		ring.mesh = round
+		ring.material_override = steel
+		ring.position = at + Vector3.UP * y
+		add_child(ring)
+	var weeds := []
+	for i in 16:
+		var spot := Vector2.from_angle(i * 2.4) * sqrt(i / 16.0) * (wide - 0.7)
+		weeds.append(Transform3D(Basis(Vector3.UP, i) * Basis.from_scale(Vector3.ONE * (0.6 + 0.09 * (i * 5 % 7))), at + Vector3(spot.x, 0.05, spot.y)))
+	_many_of(Sea.mesh_of("kelp"), weeds)
+	for i in 17:
+		var big := i == 0
+		var one := Models.make("angler" if big else ["fish_orange", "fish_blue", "fish_pink", "fish_silver"][i % 4], palette.neon[0])
+		one.scale = Vector3.ONE * (0.8 if big else 0.9 + 0.12 * (i % 5))
+		add_child(one)
+		swimmers.append({node = one, middle = at, wide = 2.3 if big else 1.3 + 0.18 * i, high = 4.2 if big else 1.0 + 0.47 * i, speed = 0.32 if big else (0.5 + 0.05 * (i % 6)) * (1 if i % 2 else -1), phase = i * 2.4})
+	_lamp(at + Vector3.UP * 4.4, Color(1, 0.12, 0.08) if dark else Color(0.2, 0.75, 1), 13, 0.8 if dark else 3.4)
 
 func _hologram(colour: Color, other: Color) -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
@@ -337,28 +484,37 @@ func _hologram(colour: Color, other: Color) -> ShaderMaterial:
 	paint.set_shader_parameter("other", other)
 	return paint
 
-## Adverts high over the hall, out of the way of anyone who aims.
-func _add_holograms() -> void:
-	if dark:
-		return
-	var i := 0
-	for each in [[Vector3(38, 10.4, 39), "BREATHE NOW, PAY LATER"], [Vector3(49, 11.4, 39), "SLEEP IS DEBT"]]:
+## Words on the walls, and adverts that hang in the air of the big halls.
+func _add_boards() -> void:
+	for i in city.words.size():
+		var text: String = city.words[i][0]
+		var at: Vector3 = city.words[i][1]
+		var out := Vector3(city.words[i][2].x, 0, city.words[i][2].y)
+		var big: bool = city.words[i][3]
 		var colour: Color = palette.neon[i % palette.neon.size()]
+		var turn := atan2(out.x, out.z)
+		var side := out.cross(Vector3.UP)
+		# No wider than the room that there is.
+		var room := minf(city.ray(at + out * 0.1, side, 20).distance, city.ray(at + out * 0.1, -side, 20).distance) * 1.8
+		var size := (0.012 if big else 0.0075) * clampf(room / (text.length() * (0.62 if big else 0.39) + 1.2), 0.3, 1.0)
+		_words(text, at + out * 0.03, turn, _bright(colour), size)
+		if not big or dark:
+			continue
+		var free: bool = city.ray(at - out * 0.05, -out, 6).distance > 3
+		if free:
+			_words(text, at - out * 0.03, turn + PI, _bright(colour), size)
 		var sheet := MeshInstance3D.new()
 		var plane := QuadMesh.new()
-		plane.size = Vector2(each[1].length() * 0.62 + 1.2, 1.9)
+		plane.size = Vector2(text.length() * 0.62 + 1.2, 1.9) * size / 0.012
 		sheet.mesh = plane
-		sheet.position = each[0]
-		sheet.rotation.y = PI / 2
+		sheet.position = at
+		sheet.rotation.y = turn
 		sheet.material_override = _hologram(colour, palette.neon[(i + 1) % palette.neon.size()])
 		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(sheet)
-		for side in [-1, 1]:
-			_words(each[1], each[0] + Vector3(side * 0.03, 0, 0), side * PI / 2, _bright(colour), 0.012)
-		_lamp(each[0] - Vector3.UP * 1.5, colour, 13, 2.4)
-		i += 1
+		_lamp(at - Vector3.UP * 1.5 + out, colour, 12, 2.0)
 
-func _fill_tank(at: Vector3, tall: bool) -> void:
+func _fill_tank(on: Node3D, tall: bool) -> void:
 	var glass := MeshInstance3D.new()
 	var shape: Mesh
 	if tall:
@@ -378,58 +534,62 @@ func _fill_tank(at: Vector3, tall: bool) -> void:
 	paint.emission = Color(0.15, 0.5, 0.2) if tall else Color(0.05, 0.25, 0.4)
 	paint.roughness = 0.05
 	glass.material_override = paint
-	glass.position = at + Vector3.UP * (1.2 if tall else 1.24)
+	glass.position = Vector3.UP * (1.2 if tall else 1.24)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(glass)
+	on.add_child(glass)
 	if not tall:
 		for i in 5:
 			var fish := Models.make(["fish_orange", "fish_blue", "fish_pink"][i % 3])
 			fish.scale = Vector3.ONE * 0.7
-			fish.position = at + Vector3(-1.1 + i * 0.5, 1.0 + 0.13 * (i * 3 % 5), 0.1 * (i % 3 - 1))
+			fish.position = Vector3(-1.1 + i * 0.5, 1.0 + 0.13 * (i * 3 % 5), 0.1 * (i % 3 - 1))
 			fish.rotation.y = PI / 2 * (1 if i % 2 else -1)
-			add_child(fish)
+			on.add_child(fish)
 
 ## Every sign is neon, and lights the street in front of it.
 func _add_signs() -> void:
-	var i := 0
 	var boards := Sheet.new()
-	for room in city.rooms:
+	for i in city.rooms.size():
+		var room := city.rooms[i]
 		var box: Rect2i = room.box
-		var face: float = box.position.y - 1.0 if room.south else box.end.y + 1.0
-		var out := -1.0 if room.south else 1.0
-		var colour: Color = palette.neon[(i + room.level) % palette.neon.size()]
-		var second: Color = palette.neon[(i + room.level + 1) % palette.neon.size()]
-		var middle := Vector3(box.position.x + box.size.x / 2.0, room.level * City.UP + 3.85, face + out * 0.09)
-		var words: String = SIGNS[i % SIGNS.size()]
-		var wide := minf(box.size.x - 1.5, words.length() * 0.52 + 1.2)
-		boards.box(middle, Vector3(wide, 0.9, 0.14), Color(0.10, 0.09, 0.15))
-		_words(words, middle + Vector3(0, 0, out * 0.08), south_turn(room.south), _bright(colour), 0.0085)
+		var out := Vector3(room.out.x, 0, room.out.y)
+		var side := Vector3(absf(out.z), 0, absf(out.x))
+		var long: float = box.size.x if out.z else box.size.y
+		var deep: float = box.size.y if out.z else box.size.x
+		var face := Vector3(box.position.x + box.size.x / 2.0, room.level, box.position.y + box.size.y / 2.0) + out * (deep / 2 + 1)
+		# As a box that is so long, high and deep, whichever way the shop looks.
+		var sized := func(along: float, high: float, thick: float) -> Vector3: return side * along + Vector3.UP * high + out.abs() * thick
+		var turn := atan2(out.x, out.z)
+		var colour: Color = palette.neon[i % palette.neon.size()]
+		var second: Color = palette.neon[(i + 1) % palette.neon.size()]
+		var middle := face + Vector3.UP * 3.85 + out * 0.09
+		var words: String = SIGNS[(i + run.breach.number) % SIGNS.size()]
+		var wide := minf(long - 0.6, words.length() * 0.52 + 1.2)
+		boards.box(middle, sized.call(wide, 0.9, 0.14), Color(0.10, 0.09, 0.15))
+		_words(words, middle + out * 0.08, turn, _bright(colour), 0.0085 * minf(1, wide / (words.length() * 0.48 + 0.4)))
 		# A tube around the board, and one on each side of the shop.
 		var tubes := Sheet.new()
 		for up in [-0.45, 0.45]:
-			tubes.box(middle + Vector3(0, up, out * 0.06), Vector3(wide, 0.06, 0.06), Color.WHITE)
-		for side in [-1, 1]:
-			tubes.box(middle + Vector3(side * wide / 2, 0, out * 0.06), Vector3(0.06, 0.96, 0.06), Color.WHITE)
+			tubes.box(middle + Vector3.UP * up + out * 0.06, sized.call(wide, 0.06, 0.06), Color.WHITE)
+		for way in [-1, 1]:
+			tubes.box(middle + side * way * wide / 2 + out * 0.06, sized.call(0.06, 0.96, 0.06), Color.WHITE)
 		_neon(tubes, second)
 		var posts := Sheet.new()
-		for side in [-1, 1]:
-			posts.box(Vector3(middle.x + side * (box.size.x / 2.0 - 0.3), room.level * City.UP + 1.9, face + out * 0.14), Vector3(0.08, 2.7, 0.08), Color.WHITE)
+		for way in [-1, 1]:
+			posts.box(face + side * way * (long / 2 + 0.7) + Vector3.UP * 1.9 + out * 0.14, Vector3(0.08, 2.7, 0.08), Color.WHITE)
 		_neon(posts, colour)
 		# A tall sign that you can read as you walk along the shops.
-		var blade: String = BLADES[(i * 5 + room.level) % BLADES.size()]
+		var blade: String = BLADES[(i * 5 + run.breach.number) % BLADES.size()]
 		var tall := blade.length() * 0.44 + 0.2
-		var at := Vector3(middle.x + (box.size.x / 2.0 - 0.7) * (1 if i % 2 else -1), room.level * City.UP + 4.25 - tall / 2, face + out * 0.62)
-		boards.box(at, Vector3(0.1, tall, 0.62), Color(0.10, 0.09, 0.15))
+		var at := face + side * (long / 2 + 0.3) * (1 if i % 2 else -1) + Vector3.UP * (4.25 - tall / 2) + out * 0.62
+		boards.box(at, sized.call(0.1, tall, 0.62), Color(0.10, 0.09, 0.15))
 		var rim := Sheet.new()
-		rim.box(at + Vector3(0, 0, out * 0.33), Vector3(0.12, tall, 0.05), Color.WHITE)
+		rim.box(at + out * 0.33, sized.call(0.12, tall, 0.05), Color.WHITE)
 		_neon(rim, colour)
-		for side in [-1, 1]:
-			_words("\n".join(blade.split("")), at + Vector3(side * 0.06, 0, 0), side * PI / 2, _bright(second), 0.0068)
+		for way in [-1, 1]:
+			_words("\n".join(blade.split("")), at + side * way * 0.06, atan2(side.x * way, side.z * way), _bright(second), 0.0068)
 		if not dark:
-			var spot := middle + Vector3(0, -0.35, out * 1.7)
-			_lamp(spot, colour, 10, 3.4)
+			_lamp(middle + out * 1.7 - Vector3.UP * 0.35, colour, 10, 3.4)
 			signs.append({at = middle, colour = colour})
-		i += 1
 	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
 
 func _neon(tubes: Sheet, colour: Color) -> void:
@@ -438,9 +598,6 @@ func _neon(tubes: Sheet, colour: Color) -> void:
 ## Brighter than white can be, so that it glows.
 func _bright(colour: Color) -> Color:
 	return colour.darkened(0.75) if dark else Color(colour.r * 2.2 + 0.25, colour.g * 2.2 + 0.25, colour.b * 2.2 + 0.25)
-
-static func south_turn(south: bool) -> float:
-	return PI if south else 0.0
 
 func _words(text: String, at: Vector3, turn: float, colour: Color, size: float) -> void:
 	var label := Label3D.new()
@@ -456,66 +613,62 @@ func _words(text: String, at: Vector3, turn: float, colour: Color, size: float) 
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	add_child(label)
 
-## Lines of lanterns, laundry and cables from one side of the hall to the other.
+## Lines of lanterns, laundry and cables from one side of a hall to the other.
 func _add_cables() -> void:
 	var rope := Sheet.new()
 	var cloths := Sheet.new()
-	var at := 0
-	for x in [36.5, 43.0, 47.0, 54.5, 58.0, 62.5]:
+	for at in city.cables.size():
+		var a: Vector3 = city.cables[at][0]
+		var b: Vector3 = city.cables[at][1]
+		var side := (b - a).normalized().cross(Vector3.UP)
+		var long := a.distance_to(b)
+		var many := maxi(4, int(long / 1.75))
 		var before := Vector3.ZERO
-		for i in 13:
-			var part := i / 12.0
-			var spot := Vector3(x + sin(part * 5 + x) * 0.4, 9.2 - sin(part * PI) * 1.1, lerpf(28.4, 49.6, part))
+		for i in many + 1:
+			var part := float(i) / many
+			var spot := a.lerp(b, part) + side * sin(part * 5 + a.x) * 0.3 - Vector3.UP * sin(part * PI) * minf(1.1, long * 0.05)
 			if i > 0:
 				rope.rope(before, spot, 0.05, Color(0.15, 0.12, 0.2))
 			before = spot
-			if i in [2, 5, 8, 11] and at % 3 != 2:
-				var one := Models.make("lantern", palette.neon[(at + i) % palette.neon.size()] if not dark else Color(0.1, 0.1, 0.12))
-				one.position = spot - Vector3.UP * 0.8
-				add_child(one)
-			elif i in [2, 4, 5, 7, 9, 10] and at % 3 == 2:
+			if i == 0 or i == many:
+				continue
+			if not city.cables[at][2]:
+				if i % 3 == 2:
+					var one := Models.make("lantern", palette.neon[(at + i) % palette.neon.size()] if not dark else Color(0.1, 0.1, 0.12))
+					one.position = spot - Vector3.UP * 0.8
+					add_child(one)
+			elif i % 4 != 0:
 				var colour: Color = [Color(0.5, 0.2, 0.32), Color(0.42, 0.4, 0.5), Color(0.2, 0.3, 0.55), Color(0.3, 0.2, 0.45)][i % 4]
-				cloths.box(spot - Vector3.UP * 0.6, Vector3(0.04, 1.1 + 0.2 * (i % 3), 0.9), colour)
-		at += 1
+				cloths.box(spot - Vector3.UP * 0.6, Vector3(0.9 if absf(side.x) < 0.5 else 0.04, 1.1 + 0.2 * (i % 3), 0.04 if absf(side.x) < 0.5 else 0.9), colour)
 	rope.show(self, Paint.surface("rubber", Color.WHITE, Color.WHITE))
 	cloths.show(self, Paint.surface("cloth", Color.WHITE, Color.WHITE))
-	# Vines from the upper rails.
-	var many := MultiMeshInstance3D.new()
-	many.multimesh = MultiMesh.new()
-	many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	many.multimesh.mesh = Sea.mesh_of("kelp")
-	many.multimesh.instance_count = 44
-	many.material_override = Paint.surface("plain", Color.WHITE, Color.WHITE)
-	for i in 44:
-		var z := [34.1, 43.9, 9.9, 69.1][i % 4] as float
-		var x: float = rng.randf_range(33, 67) if i % 4 < 2 else ([38.0, 64.0][i / 4 % 2] if i % 4 == 2 else 64.0) + rng.randf_range(-7, 7)
-		many.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, PI) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(0.5, rng.randf_range(0.15, 0.42), 0.5)), Vector3(x, City.UP + 0.1, z)))
-	add_child(many)
+	# Vines from the edges of the galleries.
+	var vines := []
+	for each in city.glows:
+		var long: float = each[0].distance_to(each[1])
+		if absf(fposmod(each[0].y, City.UP) - City.UP + 0.15) > 0.01 or long < 7:
+			continue
+		for i in int(long / 2.2):
+			if rng.randf() < 0.6:
+				vines.append(Transform3D(Basis(Vector3.RIGHT, PI) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(0.5, rng.randf_range(0.15, 0.42), 0.5)), each[0].lerp(each[1], rng.randf()) + Vector3.UP * 0.04))
+	if vines:
+		_many_of(Sea.mesh_of("kelp"), vines)
 
 func _add_lamps() -> void:
 	# When the power is cut, only the red lamps of the emergency lines still burn.
 	var spare := Color(1, 0.12, 0.08)
 	for room in city.rooms:
 		var box: Rect2i = room.box
-		var middle := Vector3(box.position.x + box.size.x / 2.0, room.level * City.UP + 3.7, box.position.y + box.size.y / 2.0)
-		var colour: Color = spare if dark else palette.neon[(room.index + room.level + 1) % palette.neon.size()].lerp(Color(1, 0.8, 0.7), 0.25)
+		var middle := Vector3(box.position.x + box.size.x / 2.0, room.level + 3.7, box.position.y + box.size.y / 2.0)
+		var colour: Color = spare if dark else palette.neon[(room.index + 1) % palette.neon.size()].lerp(Color(1, 0.8, 0.7), 0.25)
 		_lamp(middle, colour, 11, 0.9 if dark else 3.0)
 		var strip := Sheet.new()
-		strip.box(middle + Vector3.UP * 0.85, Vector3(3, 0.12, 0.35), Color.WHITE)
+		strip.box(middle + Vector3.UP * 0.85, Vector3(3, 0.12, 0.35) if room.out.y else Vector3(0.35, 0.12, 3), Color.WHITE)
 		strip.show(self, Paint.glow(colour, 1.0 if dark else 3.0), false)
-	var i := 0
-	for at in [Vector3(36, 3.6, 30), Vector3(36, 3.6, 48), Vector3(66, 3.6, 31), Vector3(66, 3.6, 47), Vector3(51, 3.6, 39), Vector3(38, 8.5, 39), Vector3(48, 8.5, 31), Vector3(56, 8.5, 47), Vector3(64, 8.5, 39),
-			Vector3(18, 3.6, 33), Vector3(18, 6.5, 45), Vector3(38, 3.4, 17), Vector3(38, 8.5, 7), Vector3(64, 3.4, 17), Vector3(64, 8.5, 7), Vector3(32, 3.6, 62), Vector3(44, 3.6, 71), Vector3(64, 3.4, 61), Vector3(64, 8.5, 73),
-			Vector3(82, 3.6, 39), Vector3(93, 3.6, 33), Vector3(93, 3.6, 46), Vector3(93, 8.8, 33), Vector3(93, 8.8, 46), Vector3(13, 4, 12), Vector3(88, 4, 12), Vector3(88, 4, 66)]:
-		_lamp(at, spare if dark else palette.neon[i % palette.neon.size()], 14, 0.8 if dark else 3.2)
-		i += 1
-	for shell in city.shells:
-		if shell.kind == "tunnel":
-			# Water throws its own colour on the walls of the drain.
-			var drain: bool = shell.name == "drain"
-			_lamp((shell.a + shell.b) / 2 + Vector3.UP * (0.8 if drain else 2.4), spare if dark else (Color(0.1, 0.9, 0.8) if drain else palette.neon[1]), 9, 0.8 if dark else 2.4)
-	for at in [Vector3(38, -1.8, 62), Vector3(38, -1.8, 70), Vector3(56, -1.8, 66)]:
-		_lamp(at, spare if dark else Color(0.05, 0.9, 0.8), 8, 0.8 if dark else 3.0)
+	for each in city.lamps:
+		# Deep water throws its own colour on the walls.
+		var colour: Color = spare if dark else (Color(0.05, 0.9, 0.8) if each[0].y < 0 else palette.neon[each[1] % palette.neon.size()])
+		_lamp(each[0], colour, each[2], 0.8 if dark else each[3])
 	_lamp(city.dock + Vector3(0, 3, 0), Color(0.4, 1, 0.85), 12, 3.0)
 	for item in run.items:
 		if item.goal or item.kind in ["idol", "bench", "vault"]:
@@ -534,12 +687,37 @@ func _lamp(at: Vector3, colour: Color, reach: float, power: float) -> void:
 	add_child(lamp)
 	lamps.append(lamp)
 
+## Schools that circle the halls, right outside their windows.
+## Places for small schools of fish: {middle, how wide they circle}, clear of every hull.
+func _schools() -> Array:
+	var found := []
+	for shell in city.shells:
+		if shell.kind != "hall":
+			continue
+		var middle: Vector3 = (shell.a + shell.b) / 2
+		if shell.has("half"):
+			found.append([Vector3(middle.x, shell.a.y + shell.half.y + 2.5, middle.z), 5.0])
+		elif shell.r > 9:
+			found.append([Vector3(middle.x, 9, middle.z), sqrt(shell.r * shell.r - 49) + 2.8] if shell.a == shell.b else [Vector3(middle.x, shell.a.y + shell.r + 2.8, middle.z), 6.0])
+	# Up, over whatever is in the way.
+	for each in found:
+		while not _free_ring(each[0], each[1]):
+			each[0].y += 0.5
+	return found
+
+func _free_ring(middle: Vector3, wide: float) -> bool:
+	for i in 32:
+		var at := middle + Vector3(cos(i * TAU / 32), 0, sin(i * TAU / 32)) * wide
+		if city.shells.any(func(shell): return City.within(shell, at) > -2.3):
+			return false
+	return true
+
 func _add_sky() -> void:
 	sea = Sea.new()
 	add_child(sea)
 	sea.start({seed = 5, floor = -7.0, middle = Vector3(City.WIDE / 2.0, 5, City.DEEP / 2.0), keep_out = Rect2(0, 0, City.WIDE, City.DEEP), nearest = city.gap, reach = 120.0, plants = 260, bubbles = 14, fish = 0.8, air = false,
-		near_fish = [[Vector3(38, 9, 12), 11.0], [Vector3(64, 9.5, 12), 11.0], [Vector3(38, 9, 66), 11.0], [Vector3(64, 9.5, 66), 11.0], [Vector3(51, 7.5, 24), 2.4], [Vector3(51, 7.5, 54), 2.4], [Vector3(76, 8, 24), 4.0], [Vector3(76, 8, 54), 4.0], [Vector3(25, 8, 25), 4.0], [Vector3(13, 9, 58), 6.0], [Vector3(38, 16, 12), 5.0], [Vector3(38, 16, 66), 5.0], [Vector3(46, 19, 39), 6.0], [Vector3(57, 19.5, 39), 7.0]]})
-	for part in [Rect2(-60, -75, 220, 40), Rect2(-60, 113, 220, 40), Rect2(-75, -20, 40, 118), Rect2(137, -20, 40, 118)]:
+		near_fish = _schools()})
+	for part in [Rect2(-60, -75, City.WIDE + 120, 40), Rect2(-60, City.DEEP + 35, City.WIDE + 120, 40), Rect2(-75, -20, 40, City.DEEP + 40), Rect2(City.WIDE + 35, -20, 40, City.DEEP + 40)]:
 		sea.add_city(part, 14)
 	environment = Night.air(palette.fog, palette.ambient)
 	if dark:
@@ -578,11 +756,12 @@ func _add_water() -> void:
 	var from := PackedVector4Array()
 	var to := PackedVector4Array()
 	for shell in city.shells:
-		from.append(Vector4(shell.a.x, shell.a.y, shell.a.z, shell.r))
-		to.append(Vector4(shell.b.x, shell.b.y, shell.b.z, 0))
+		from.append(Capsules.first(shell))
+		to.append(Capsules.second(shell))
+	assert(from.size() <= 56)
 	paint.set_shader_parameter("shells", from.size())
-	from.resize(24)
-	to.resize(24)
+	from.resize(56)
+	to.resize(56)
 	paint.set_shader_parameter("shell_a", from)
 	paint.set_shader_parameter("shell_b", to)
 	water.material_override = paint
@@ -593,7 +772,9 @@ func _add_water() -> void:
 func _add_submarine() -> void:
 	var sub := submarine(Data.SKINS[run.save.data.skin])
 	var out := city.dock.z
-	sub.position = Vector3(-1.3, City.UP + 1.4, out)
+	# Where the wall is, behind whoever steps out.
+	var door: float = city.dock.x - city.ray(city.dock + Vector3.UP * 1.4, Vector3.LEFT, 20).distance
+	sub.position = Vector3(door - 4.95, City.UP + 1.4, out)
 	add_child(sub)
 	# A short pipe through the glass, closed with a round door.
 	var pipe := MeshInstance3D.new()
@@ -604,7 +785,7 @@ func _add_submarine() -> void:
 	shape.radial_segments = 24
 	pipe.mesh = shape
 	pipe.rotation.z = PI / 2
-	pipe.position = Vector3(1.8, City.UP + 1.4, out)
+	pipe.position = Vector3(door - 1.75, City.UP + 1.4, out)
 	pipe.material_override = Sea.painted("wall_shutter", Color(0.6, 0.55, 0.75))
 	add_child(pipe)
 	for each in [[1.35, 0.16, null], [1.05, 0.05, Color(0.4, 1, 0.85)], [0.35, 0.05, Color(0.4, 1, 0.85)]]:
@@ -616,10 +797,10 @@ func _add_submarine() -> void:
 		round.ring_segments = 6
 		ring.mesh = round
 		ring.rotation.z = PI / 2
-		ring.position = Vector3(3.62, City.UP + 1.4, out)
+		ring.position = Vector3(door + 0.07, City.UP + 1.4, out)
 		ring.material_override = Paint.surface("metal", Color.WHITE, Color.WHITE) if each[2] == null else Paint.glow(each[2], 2.4)
 		add_child(ring)
-	_words("WAY OUT", Vector3(3.95, City.UP + 3.2, out), PI / 2, Color(0.4, 1, 0.85), 0.009)
+	_words("WAY OUT", Vector3(door + 0.4, City.UP + 3.2, out), PI / 2, Color(0.4, 1, 0.85), 0.009)
 
 static func submarine(skin: Dictionary) -> Node3D:
 	var root := Node3D.new()
@@ -644,7 +825,7 @@ func _add_rain() -> void:
 	rain.lifetime = 1.1
 	var fall := ParticleProcessMaterial.new()
 	fall.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	fall.emission_box_extents = Vector3(City.LEAK.size.x / 2, 0.4, City.LEAK.size.y / 2)
+	fall.emission_box_extents = Vector3(city.leak.size.x / 2, 0.4, city.leak.size.y / 2)
 	fall.direction = Vector3.DOWN
 	fall.spread = 2
 	fall.initial_velocity_min = 16
@@ -655,13 +836,23 @@ func _add_rain() -> void:
 	drop.material = Paint.glow(Color(0.55, 1, 0.25), 1.3)
 	rain.draw_pass_1 = drop
 	rain.emitting = false
-	rain.position = Vector3(City.LEAK.get_center().x, 11.6, City.LEAK.get_center().y)
+	var middle := Vector3(city.leak.get_center().x, 6, city.leak.get_center().y)
+	var top := city.shells.filter(func(shell): return shell.kind == "hall" and City.within(shell, middle) > 0)
+	rain.position = Vector3(middle.x, top[0].a.y + (top[0].half.y if top[0].has("half") else top[0].r) - 1.6, middle.z)
 	add_child(rain)
 
 func _process(delta: float) -> void:
 	water.position.y = run.water
-	lift.position = Vector3(City.LIFT.get_center().x, city.lift + 0.01, City.LIFT.get_center().y)
-	mascot.rotation = Vector3(sin(run.clock.elapsed() * 0.6) * 0.05, -PI / 2 + sin(run.clock.elapsed() * 0.4) * 0.12, 0)
+	var now := run.clock.elapsed()
+	for i in lifts.size():
+		lifts[i].position = city.lift_middle(i) + Vector3.UP * 0.01
+	for each in mascots:
+		each.rotation.x = sin(now * 0.6) * 0.05
+		each.rotation.z = sin(now * 0.4) * 0.05
+	for each in swimmers:
+		var turn: float = now * each.speed + each.phase
+		each.node.position = each.middle + Vector3(cos(turn) * each.wide, each.high + sin(now * 0.5 + each.phase) * 0.3, sin(turn) * each.wide)
+		each.node.rotation.y = -turn + (PI if each.speed > 0 else 0.0)
 	for item in run.items:
 		if item.kind in ["chip", "gun", "health", "creature"]:
 			item.look.rotation.y += delta * 1.6

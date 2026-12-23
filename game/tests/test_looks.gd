@@ -7,7 +7,7 @@ func _run() -> Run:
 	var run := Run.new()
 	run.manual = true
 	run.quiet = true
-	run.setup(save, {number = 7, objective = "data", boss = "warden", event = "calm", rivals = []})
+	run.setup(save, {number = 7, objective = "data", boss = "warden", event = "calm", rivals = [], halls = ["BAZAAR"]})
 	tree.root.add_child(run)
 	for body in run.bodies.duplicate():
 		if body is Enemy:
@@ -40,7 +40,7 @@ func test_someone_sits_down_all_the_way() -> void:
 
 func test_the_fallen_lie_there_for_a_while() -> void:
 	var run := _run()
-	var enemy := run.spawn("scrapper", Vector3(44.5, 0, 40.5))
+	var enemy := run.spawn("scrapper", run.city.spot_in("BAZAAR", Vector3(24.5, 0, 12.5)))
 	enemy.hurt(9999, run.player)
 	check(enemy not in run.bodies, "out of the fight")
 	same(run.fallen.size(), 1, "a body is left")
@@ -96,7 +96,7 @@ func test_the_hands_play_a_whole_reload() -> void:
 
 func test_enemies_have_an_edge_that_comes_back_after_a_hit() -> void:
 	var run := _run()
-	var enemy := run.spawn("gunner", Vector3(44.5, 0, 40.5))
+	var enemy := run.spawn("gunner", run.city.spot_in("BAZAAR", Vector3(24.5, 0, 12.5)))
 	var part: MeshInstance3D = enemy.look.meshes[0]
 	var edge := part.material_overlay
 	check(edge != null, "a bright edge")
@@ -150,7 +150,7 @@ func test_everyone_can_die_in_every_way() -> void:
 		for how in Fall.ways_for(kind):
 			var rig := Looks.figure(kind, Color.WHITE, Color.RED, 1.0)
 			run.add_child(rig)
-			rig.position = Vector3(44.5, 0, 40.5)
+			rig.position = run.city.spot_in("BAZAAR", Vector3(24.5, 0, 12.5))
 			for i in 10:
 				rig.pose(0.03)
 			rig.fall = Fall.new(rig, how, Vector3(7, 0, 0))
@@ -166,7 +166,7 @@ func test_everyone_can_die_in_every_way() -> void:
 
 func test_how_you_die_depends_on_what_hit_you() -> void:
 	var run := _run()
-	var here := Vector3(44.5, 0, 40.5)
+	var here: Vector3 = run.city.spot_in("BAZAAR", Vector3(24.5, 0, 12.5))
 	run.player.place = here
 	run.player.position = here
 	var kill := func(blow: String) -> Rig:
@@ -261,7 +261,7 @@ func test_your_ghost_looks_like_you() -> void:
 	save.data.look.helmet = "octopus"
 	var run := Run.new()
 	run.manual = true
-	run.setup(save, {number = 7, objective = "data", boss = "warden", event = "calm", rivals = []})
+	run.setup(save, {number = 7, objective = "data", boss = "warden", event = "calm", rivals = [], halls = ["BAZAAR"]})
 	tree.root.add_child(run)
 	var ghost: Diver = run.bodies.filter(func(b): return b is Diver and b.ghost)[0]
 	same(ghost.look.kind, "hero", "the model")

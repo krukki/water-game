@@ -10,6 +10,8 @@ var doing := ""
 var aim := Vector3.ZERO
 var rage := false
 var charge_left := 0.0
+## How long it waits in its arena before it comes for you.
+var patience := 45.0
 
 func rise(which: String, danger: float) -> void:
 	var from: Dictionary = Data.BOSSES[which]
@@ -26,8 +28,6 @@ func rise(which: String, danger: float) -> void:
 	attacks = from.attacks
 	reach = 24
 	worth = 150
-	awake = true
-	hunting = true
 	wait = 2.5
 
 func _fight(delta: float) -> void:
@@ -120,4 +120,10 @@ func soften(amount: float, _from: Body, _head: bool) -> float:
 func tick(delta: float) -> void:
 	stun = minf(stun, 0.5)
 	turned = 0
+	if not awake:
+		patience -= delta
+		var arena := run.city.hall_at(place)
+		if patience <= 0 or health < max_health or (absf(run.player.place.x - place.x) < 30 and run.city.hall_at(run.player.place) == arena):
+			wake()
+			hunting = true
 	super(delta)
