@@ -22,7 +22,7 @@ func _step(run: Run, seconds: float) -> void:
 
 ## Moves the player to the street, with open space ahead.
 func _open(run: Run) -> void:
-	run.player.place = Vector3(24.5, 0, 23.5)
+	run.player.place = Vector3(44.5, 0, 40.5)
 	run.player.position = run.player.place
 
 func _enemy(run: Run, kind: String, ahead: float) -> Enemy:
@@ -78,27 +78,27 @@ func test_bullets_hurt_and_heads_hurt_more() -> void:
 func test_walls_stop_bullets() -> void:
 	var run := _run()
 	var city := run.city
-	var hit := city.ray(Vector3(20, 14, 22.5), Vector3.DOWN, 100)
-	near(hit.distance, 14, "the street stops a ray")
-	var target := run.spawn("scrapper", Vector3(20.5, 0, 9.5))
-	run.player.place = Vector3(20.5, 0, 22.5)
+	var hit := city.ray(Vector3(47.5, 11, 41.5), Vector3.DOWN, 100)
+	near(hit.distance, 11, "the street stops a ray")
+	var target := run.spawn("scrapper", Vector3(46.5, 0, 48.5))
+	run.player.place = Vector3(46.5, 0, 42.5)
 	run.player.position = run.player.place
 	var before := target.health
-	run.bullet(run.player, Vector3(24.5, 1.5, 22.5), (Vector3(24.5, 1.5, 9.5) - Vector3(24.5, 1.5, 22.5)).normalized(), run.player.gun(), run.build)
+	run.bullet(run.player, Vector3(46.5, 1.2, 42.5), Vector3.BACK, run.player.gun(), run.build)
 	near(target.health, before, "a shop wall stops a bullet")
 	run.free()
 
 func test_the_player_can_ride_the_lift() -> void:
 	var run := _run()
-	run.player.place = Vector3(56, 0, 27.6)
+	run.player.place = Vector3(64, 0, 38.6)
 	run.player.position = run.player.place
 	_step(run, 0.1)
-	for floor_at in [City.UP, City.UP * 2]:
+	for floor_at in [City.UP, 0.0, City.UP]:
 		run.player.controls.use = true
 		_step(run, 0.2)
 		run.player.controls.use = false
 		_step(run, 3)
-		near(run.player.place.y, floor_at, "rode up", 0.05)
+		near(run.player.place.y, floor_at, "rode the lift", 0.05)
 	run.city.send_lift(0)
 	_step(run, 6)
 	near(run.player.place.y, 0, "rode down", 0.05)
@@ -106,7 +106,7 @@ func test_the_player_can_ride_the_lift() -> void:
 
 func test_a_jump_clears_a_rail() -> void:
 	var run := _run()
-	run.player.place = Vector3(39.5, City.UP, 15.5)
+	run.player.place = Vector3(60.5, City.UP, 32.5)
 	run.player.yaw = PI
 	run.player.controls.move = Vector2(0, 1)
 	_step(run, 1)
@@ -127,7 +127,7 @@ func test_enemies_reach_and_hurt_the_player() -> void:
 func test_shock_spreads_in_water() -> void:
 	var run := _run()
 	run.water = 1.5
-	var street := Vector3(24.5, 0, 23.5)
+	var street := Vector3(44.5, 0, 40.5)
 	var one := run.spawn("scrapper", street)
 	var two := run.spawn("scrapper", run.city.walk(street, Vector3(0.5, 0, 0)))
 	run.shock(one, 10, run.player, 0)
@@ -374,4 +374,24 @@ func test_a_turret_stays_where_you_put_it() -> void:
 	for i in 20:
 		run.step(0.033)
 	check(turret.place.distance_to(before) < 0.05, "moved %.2f" % turret.place.distance_to(before))
+	run.free()
+
+func test_the_leak_only_drips_where_you_see_it() -> void:
+	var run := _run()
+	run.event = "acid_rain"
+	run.event_clock = 40
+	for each in [[Vector3(44.5, 0, 40.5), true, "in the open bazaar"], [Vector3(6.5, City.UP, 39.5), false, "in the docks"]]:
+		check(run.city.leaks(each[0]) == each[1], "drops %s" % each[2])
+		run.player.place = each[0]
+		var before: float = run.player.health
+		run._tick_event(0.5)
+		check((run.player.health < before) == bool(each[1]), "damage %s" % each[2])
+	var wet := 0
+	for tile in run.city.nodes.size():
+		var spot := run.city.node_position(tile)
+		wet += int(run.city.leaks(spot))
+		if run.city.leaks(spot) and (run.city.covered(spot) or not City.LEAK.has_point(Vector2(spot.x, spot.z))):
+			check(false, "it leaks through a roof at %s" % spot)
+			break
+	check(wet > 90, "a part worth walking around: %d" % wet)
 	run.free()

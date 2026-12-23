@@ -440,3 +440,31 @@ The owner played the rebuild. It was too close to its example, too bright, too m
 | Water in the helmet | Never higher than about a third of the screen, and cracks never reach the middle, so that you can always aim |
 | Power Cut | The neon dies and only red emergency lamps burn |
 | Blackwater | Green, teal and red neon instead of pink and cyan |
+
+## 18. Capsules on the sea floor
+
+The owner played the neon version and liked the market and its light. Where this section differs from sections 16 and 17, this one holds.
+
+**Asked for**
+
+- Water belongs outside. The helmet does not fill when you are hurt, and the house does not flood
+- No big sphere around the city
+- The same market, cut into parts, with one floor fewer and more open space, inside capsules and spheres of glass and metal, always with round windows
+- Some parts of the map may hold water
+- More sounds of water, and none that sound like birds
+- The white patches on the diver's visor, the way you sit in the augmentation chair, and the windows of the submarine put right
+
+**Left to the builder:** a key for the helmet, or a helmet that works by itself. It works by itself. There is nothing to choose when you fall into water in a gunfight, so a key would only be a chore.
+
+**What was built (details are proposals)**
+
+| Topic | What was built |
+|---|---|
+| Market | Ten halls joined by round tunnels: docks, bazaar, reactor, food court, arcade, sink, clinic, stores, cooling and pumps. Two floors and a lift |
+| Hulls | Metal with many round windows, or large panes in a metal frame. The sea, its fish and the other halls show through |
+| Water | Two pools and a drain under the floor. You walk on the bottom or swim up. Everywhere else stays dry until the clock runs out and the glass breaks |
+| Helmet | Closes under water with bubbles along the edge, opens in the air with drops running off. Health is the cracks in the glass and a number |
+| House | Dry, with five round windows on the sea and four in the roof. Rooms you have not repaired are sealed |
+| Sounds | Water against the hull, pools, bubbles, creaking metal, whales, swimming, and everything muffled when your head is under |
+| Toxic Leak | Replaces Acid Rain: pipes burst over the bazaar, and only there |
+| Leviathan | Rams the hull, now that there is no dome to circle |

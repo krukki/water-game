@@ -50,6 +50,17 @@ Section 17 of the design says what was asked for.
 - [x] 16. The helmet display
 - [x] 17. The house, title and ride at night, menus in the new style, every check again, and a new Windows build
 
+## Capsules on the sea floor
+
+Section 18 of the design says what was asked for.
+
+- [x] 18. The market in ten halls of glass and metal, on two floors, with round windows and no sphere
+- [x] 19. A dry helmet that closes by itself under water, and pools and a drain to dive in
+- [x] 20. The visor, the chair and the windows of the submarine
+- [x] 21. A dry house with round windows
+- [x] 22. Sounds of water instead of birds
+- [x] 23. Every picture looked at, every check again, and a new Windows build
+
 ## Look at these closely
 
 - Dying, quitting or finishing at the same moment as the timer ends

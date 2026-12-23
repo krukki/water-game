@@ -34,13 +34,13 @@ func test_someone_sits_down_all_the_way() -> void:
 	for i in 60:
 		rig.pose(0.03)
 	check(rig.joints.legR.rotation.x > 1.2, "thighs are level")
-	check(rig.joints.shinR.rotation.x < -1.0, "and shins hang down")
+	check(rig.joints.shinR.rotation.x < -0.9, "and shins hang down")
 	check(rig.joints.hips.position.y < 0.8, "hips are on the seat")
 	rig.free()
 
 func test_the_fallen_lie_there_for_a_while() -> void:
 	var run := _run()
-	var enemy := run.spawn("scrapper", Vector3(24.5, 0, 23.5))
+	var enemy := run.spawn("scrapper", Vector3(44.5, 0, 40.5))
 	enemy.hurt(9999, run.player)
 	check(enemy not in run.bodies, "out of the fight")
 	same(run.fallen.size(), 1, "a body is left")
@@ -96,7 +96,7 @@ func test_the_hands_play_a_whole_reload() -> void:
 
 func test_enemies_have_an_edge_that_comes_back_after_a_hit() -> void:
 	var run := _run()
-	var enemy := run.spawn("gunner", Vector3(24.5, 0, 23.5))
+	var enemy := run.spawn("gunner", Vector3(44.5, 0, 40.5))
 	var part: MeshInstance3D = enemy.look.meshes[0]
 	var edge := part.material_overlay
 	check(edge != null, "a bright edge")
@@ -106,3 +106,40 @@ func test_enemies_have_an_edge_that_comes_back_after_a_hit() -> void:
 		enemy.look.pose(0.03)
 	same(part.material_overlay, edge, "then the edge again")
 	run.free()
+
+## Every triangle of one surface of a model, as three corners seen from the part it belongs to.
+func _faces(model: String, part: String, surface: String) -> Array:
+	var whole: Node = load("res://art/models/%s.glb" % model).instantiate()
+	var piece: MeshInstance3D = whole.find_child(part, true, false)
+	var found := []
+	for i in piece.mesh.get_surface_count():
+		if piece.mesh.surface_get_material(i).resource_name == surface:
+			var arrays := piece.mesh.surface_get_arrays(i)
+			var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for k in range(0, order.size(), 3):
+				found.append([arrays[Mesh.ARRAY_VERTEX][order[k]], arrays[Mesh.ARRAY_VERTEX][order[k + 1]], arrays[Mesh.ARRAY_VERTEX][order[k + 2]]])
+	whole.free()
+	return found
+
+func test_nothing_shows_through_the_visor() -> void:
+	check(_faces("diver", "head", "glass").size() > 20, "there is glass")
+	for face in _faces("diver", "head", "plate"):
+		var middle: Vector3 = (face[0] + face[1] + face[2]) / 3
+		if middle.z < -0.09 and Vector2(middle.x, middle.y - 0.18).length() < 0.095:
+			check(false, "the skull lies in front of or inside the glass at %s" % middle)
+			return
+
+func test_the_windows_of_the_submarine_lie_on_its_hull() -> void:
+	var seen := 0
+	for face in _faces("submarine", "body", "lit"):
+		for spot: Vector3 in face:
+			if spot.y > -0.6:
+				seen += 1
+				if pow(spot.x / 1.4, 2) + pow(spot.y / 1.33, 2) + pow(spot.z / 3.5, 2) < 0.985:
+					check(false, "a window is buried in the hull at %s" % spot)
+					return
+				for hoop in [-1.6, -0.5, 0.6, 1.7]:
+					if absf(spot.z - hoop) < 0.06:
+						check(false, "a hoop runs across a window at %s" % spot)
+						return
+	check(seen > 60, "there are windows: %d" % seen)

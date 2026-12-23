@@ -63,7 +63,7 @@ func _animate(delta: float) -> void:
 	var hurt := clampf(1 - player.since_hurt * 3, 0, 1)
 	var turned := wrapf(player.yaw - last_yaw, -PI, PI) / maxf(delta, 0.001)
 	last_yaw = player.yaw
-	visor.live(delta, player.health / player.max_health, player.since_hurt, turned * 0.2)
+	visor.live(delta, player.health / player.max_health, player.since_hurt, turned * 0.2, run.under_water())
 	# A little larger than the screen, so that a shake never shows its edge.
 	visor.size = size
 	visor.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * hurt * 5 * float(run.save.data.settings.shake)
@@ -162,8 +162,8 @@ func _draw_damage() -> void:
 	var player := run.player
 	if player.blind > 0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.5, 0.25, 0.7, minf(0.45, player.blind)))
-	if run.water - player.position.y > 1.55:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0.2, 0.25, 0.35))
+	if run.under_water():
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0.35, 0.42, 0.16))
 
 func _draw_top() -> void:
 	var clock := run.clock
@@ -208,10 +208,10 @@ func _draw_top() -> void:
 
 func _draw_bottom() -> void:
 	var player := run.player
-	# Air on the left, rounds on the right, projected on the glass.
-	var air := maxi(0, ceili(shown_health / player.max_health * 100))
-	_text(spot(84, 654), "AIR", big(15), visor.mood.lightened(0.35 if air < 40 else 0.0))
-	_text(spot(120, 656), "%d%%" % air, big(40), visor.mood.lightened(0.35 if air < 40 else 0.0))
+	# Health on the left, rounds on the right, projected on the glass.
+	var left := maxi(0, ceili(shown_health / player.max_health * 100))
+	_text(spot(68, 654), "HEALTH", big(13), visor.mood.lightened(0.35 if left < 40 else 0.0))
+	_text(spot(120, 656), "%d%%" % left, big(40), visor.mood.lightened(0.35 if left < 40 else 0.0))
 	_text(spot(100, 673), "%d of %d" % [maxi(0, ceili(shown_health)), roundi(player.max_health)], big(13), SOFT)
 	var slot := Rect2(spot(66, 611), spot(190, 5))
 	var part := clampf(run.surge / run.surge_needed(), 0, 1) if run.level < Run.MOST_LEVELS else 1.0

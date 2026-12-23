@@ -28,7 +28,7 @@ func tick(delta: float) -> void:
 		position = position.lerp(run.player.position + Vector3(cos(angle) * 1.6, 2.1 + sin(angle * 2) * 0.2, sin(angle) * 1.6), minf(1, 5 * delta))
 		place = position
 	else:
-		position = Vector3(place.x, maxf(place.y, run.water - 0.5), place.z)
+		position = place
 	if not decoy and target and is_instance_valid(target) and target.alive:
 		turn_to(target.position)
 		rotation.y = heading

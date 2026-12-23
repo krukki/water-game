@@ -109,9 +109,9 @@ const DEALS := {
 const EVENTS := {
 	"calm": {name = "", about = ""},
 	"power_cut": {name = "POWER CUT", about = "The city lights are out"},
-	"acid_rain": {name = "ACID RAIN", about = "Find a roof when the drops turn green"},
+	"acid_rain": {name = "TOXIC LEAK", about = "Pipes burst over the bazaar. Stay out of the drops"},
 	"gang_war": {name = "GANG WAR", about = "Enemies fight each other"},
-	"leviathan": {name = "LEVIATHAN", about = "Something huge is circling the dome"},
+	"leviathan": {name = "LEVIATHAN", about = "Something huge is ramming the capsules"},
 }
 
 const PETS := {

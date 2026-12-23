@@ -44,7 +44,6 @@ var me: Rig
 ## Your diver on the turntable by the mirror.
 var double: Rig
 var wall_clock: Label3D
-var flood: MeshInstance3D
 var sub: Node3D
 var rooms := {}
 var shutters := {}
@@ -117,29 +116,26 @@ func _add_shell() -> void:
 	# Rugs.
 	_box("floor_carpet", Vector3(-3.2, 0, 4.95), Vector3(3.2, 0.025, 7.0), 2.0)
 	_box("floor_octagon_hot", Vector3(-9.4, 0, -7.6), Vector3(-5.6, 0.03, -3.6), 2.0)
-	# The roof, with the glass part left open.
+	# The roof, with three round windows over the basin.
 	var hole := SKYLIGHT
 	for part: Rect2 in [Rect2(-12.2, -8.2, hole.position.x + 12.2, 16.4), Rect2(hole.end.x, -8.2, 12.2 - hole.end.x, 16.4), Rect2(hole.position.x, -8.2, hole.size.x, hole.position.y + 8.2), Rect2(hole.position.x, hole.end.y, hole.size.x, 8.2 - hole.end.y),
 			Rect2(-17.2, -6.7, 5, 13.4), Rect2(12.2, -6.7, 5, 13.4), Rect2(-9.7, 8.2, 19.4, 5)]:
 		_box("ceiling", Vector3(part.position.x, HIGH, part.position.y), Vector3(part.end.x, HIGH + 0.25, part.end.y))
-	for x in [-7.0, -3.5, 0.0, 3.5, 7.0]:
-		_box("plate:f0a040ff", Vector3(x - 0.09, HIGH - 0.05, hole.position.y), Vector3(x + 0.09, HIGH + 0.3, hole.end.y), 1.5)
-	for z in [-6.4, -2.7, 0.9, 4.6]:
-		_box("plate:f0a040ff", Vector3(hole.position.x, HIGH - 0.02, z - 0.09), Vector3(hole.end.x, HIGH + 0.27, z + 0.09), 1.5)
-	_pane(Vector3(0, HIGH + 0.15, hole.get_center().y), Vector3(hole.size.x, 0.03, hole.size.y))
+	var wide := hole.size.x / 2
+	for half in [-1.0, 1.0]:
+		for x in [-0.5, 0.5]:
+			_round_window("ceiling", Vector3(x * wide, HIGH + 0.12, hole.get_center().y + half * hole.size.y / 4), Vector2(wide, hole.size.y / 2), 2.4, true)
 	# Beams at both ends of the glass, with moss on them.
 	for z in [-7.3, 6.4]:
 		_box("wood", Vector3(-12, HIGH - 0.35, z - 0.2), Vector3(12, HIGH, z + 0.2), 2.0)
 	for x in [-9.6, 9.6]:
 		_box("wood", Vector3(x - 0.2, HIGH - 0.35, -8), Vector3(x + 0.2, HIGH, 8), 2.0)
-	# The north side: one long window with brass ribs.
+	# The north side: five round windows on the sea.
 	_box("wall_scales", Vector3(-12.2, -0.2, -8.25), Vector3(12.2, 0.45, -8.0))
 	_box("wood", Vector3(-12.2, 0.45, -8.35), Vector3(12.2, 0.55, -7.75), 2.0)
 	_box("wall_lilac", Vector3(-12.2, 4.15, -8.25), Vector3(12.2, HIGH, -8.0))
-	for i in 9:
-		_box("plate:f0a040ff", Vector3(-12.1 + i * 3.0, 0.45, -8.22), Vector3(-11.9 + i * 3.0, 4.2, -8.02), 1.5)
-	_box("plate:f0a040ff", Vector3(-12, 2.95, -8.2), Vector3(12, 3.05, -8.06), 1.5)
-	_pane(Vector3(0, 2.3, -8.12), Vector3(24, 3.8, 0.02))
+	for i in 5:
+		_round_window("wall_lilac", Vector3(-9.76 + i * 4.88, 2.35, -8.12), Vector2(4.88, 3.6), 1.62, false)
 	# East and west walls, with a round window in the middle of each.
 	for side in [-1.0, 1.0]:
 		for part in [[-8.0, -6.5], [6.5, 8.0]]:
@@ -199,7 +195,39 @@ func _frame(at: Vector3, on_side: bool, half: float) -> void:
 	var reach := Vector3(0.17, 0.12, half + 0.17) if on_side else Vector3(half + 0.17, 0.12, 0.17)
 	_box("plate:f0a040ff", at + Vector3(0, DOOR, 0) - reach, at + Vector3(0, DOOR, 0) + reach, 1.5)
 
-func _pane(at: Vector3, size: Vector3) -> void:
+## A piece of wall, or of roof, with a round window in the middle of it.
+func _round_window(name: String, at: Vector3, size: Vector2, radius: float, flat: bool) -> void:
+	var across := Vector3.RIGHT
+	var up := Vector3.BACK if flat else Vector3.UP
+	var out := Vector3.DOWN if flat else Vector3.BACK
+	# Every direction from the middle: evenly around, and through the corners.
+	var turns: Array[float] = []
+	for i in 32:
+		turns.append(i * TAU / 32)
+	for x in [-1.0, 1.0]:
+		for y in [-1.0, 1.0]:
+			turns.append(fposmod(atan2(y * size.y, x * size.x), TAU))
+	turns.sort()
+	var sheet := _sheet(name)
+	for i in turns.size():
+		var rim: Array[Vector3] = []
+		var edge: Array[Vector3] = []
+		for turn: float in [turns[i], turns[(i + 1) % turns.size()]]:
+			var way := across * cos(turn) + up * sin(turn)
+			var far := minf(size.x / 2 / maxf(absf(cos(turn)), 0.0001), size.y / 2 / maxf(absf(sin(turn)), 0.0001))
+			rim.append(at + way * radius)
+			edge.append(at + way * far)
+		for side in [0.12, -0.12]:
+			sheet.quad(rim[0] + out * side, edge[0] + out * side, edge[1] + out * side, rim[1] + out * side, out * signf(side), Color.WHITE)
+		sheet.quad(rim[0] - out * 0.12, rim[0] + out * 0.12, rim[1] + out * 0.12, rim[1] - out * 0.12, (at * 2 - rim[0] - rim[1]).normalized(), Color.WHITE)
+	var hoop := Models.make("porthole")
+	hoop.scale = Vector3(radius, radius, 1.1)
+	hoop.position = at + out * 0.12
+	hoop.rotation.x = PI / 2 if flat else 0.0
+	add_child(hoop)
+	_pane(at, Vector3(radius * 2, 0.02, radius * 2) if flat else Vector3(radius * 2, radius * 2, 0.02), true)
+
+func _pane(at: Vector3, size: Vector3, disc := false) -> void:
 	if not Paint.kept.has("pane"):
 		var paint := StandardMaterial3D.new()
 		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -208,8 +236,15 @@ func _pane(at: Vector3, size: Vector3) -> void:
 		paint.metallic_specular = 0.6
 		Paint.kept.pane = paint
 	var glass := MeshInstance3D.new()
-	glass.mesh = BoxMesh.new()
-	glass.mesh.size = size
+	if disc:
+		glass.mesh = CylinderMesh.new()
+		glass.mesh.height = 0.02
+		glass.mesh.top_radius = size.x / 2
+		glass.mesh.bottom_radius = size.x / 2
+		glass.rotation.x = 0.0 if size.y < 0.1 else PI / 2
+	else:
+		glass.mesh = BoxMesh.new()
+		glass.mesh.size = size
 	glass.position = at
 	glass.material_override = Paint.kept.pane
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -226,7 +261,6 @@ func _add_pool() -> void:
 	for x in [from.x + 0.04, to.x - 0.04]:
 		_glowing(Vector3(x - 0.03, -0.24, from.y), Vector3(x + 0.03, -0.18, to.y), Color(0.3, 1, 0.95), 1.4)
 	water(Vector3(0, -0.4, pool.get_center().y), pool.size, Color(0.0, 0.34, 0.42), Color(0.5, 1, 0.9))
-	flood = water(Vector3(0, 0.3, 2.4), Vector2(34, 21), Color(0.02, 0.2, 0.26), Color(0.3, 0.8, 0.8))
 
 func water(at: Vector3, wide: Vector2, tint: Color, shine: Color) -> MeshInstance3D:
 	var sheet := MeshInstance3D.new()
@@ -358,7 +392,7 @@ func _shutter(id: String) -> Node3D:
 	var tape := Sheet.new()
 	tape.box(Vector3(0, 1.75, 0) + out * 0.08, Vector3(0.04, 0.7, half * 2) if on_side else Vector3(half * 2, 0.7, 0.04), Color.WHITE)
 	tape.show(shutter, Paint.glow(Color(1, 0.65, 0.12), 0.9), false)
-	var label := _words("FLOODED", Vector3(0, 1.75, 0) + out * 0.11, atan2(out.x, out.z), Color(0.12, 0.03, 0.05), 0.008)
+	var label := _words("SEALED", Vector3(0, 1.75, 0) + out * 0.11, atan2(out.x, out.z), Color(0.12, 0.03, 0.05), 0.008)
 	label.reparent(shutter, false)
 	return shutter
 
@@ -473,8 +507,6 @@ func refresh(open: Callable) -> void:
 	for id in rooms:
 		rooms[id].visible = open.call(id)
 		shutters[id].visible = not open.call(id)
-	flood.position.y = 0.26 - 0.062 * save.data.rooms.size()
-	flood.visible = flood.position.y > 0.02
 	if sub:
 		sub.queue_free()
 	sub = CityView.submarine(Data.SKINS[save.data.skin])
@@ -512,6 +544,9 @@ func refresh(open: Callable) -> void:
 			# The first two take the sofa, the others stand around.
 			var one := _person(Data.PEOPLE[id].colour, [Vector3(11.0, 0, -0.7), Vector3(11.0, 0, 0.72), Vector3(-10.2, 0, 6.2), Vector3(9.0, 0, 7.2)][stand], [PI / 2, PI / 2, -2.2, 0.4][stand])
 			one.sitting = stand < 2
+			one.lap = one.sitting
+			if one.sitting:
+				one.position.y = -0.17
 			stand += 1
 	if open.call("aquarium"):
 		for i in save.data.pets.size():
@@ -566,7 +601,7 @@ func tick(delta: float, scene: String, seen_from: Vector3) -> void:
 func _tick_chair(delta: float) -> void:
 	working = maxf(0, working - delta)
 	var quick := minf(1, delta * 6)
-	chair.back.rotation.x = lerpf(chair.back.rotation.x, 0.62 * recline, quick)
+	chair.back.rotation.x = lerpf(chair.back.rotation.x, 0.35 * recline, quick)
 	var busy := 1.0 if working > 0 else 0.0
 	var reach := recline
 	# Folded up beside the chair, or bent over whoever sits in it.

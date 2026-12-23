@@ -7,23 +7,47 @@ shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
 uniform vec4 tint : source_color;
 uniform vec4 shine : source_color;
+// Water inside round walls ends at them.
+uniform int shells = 0;
+uniform vec4 shell_a[24];
+uniform vec4 shell_b[24];
 varying vec3 world;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	vec2 spot = floor(world.xz * 9.0) / 9.0;
-	float wave = sin(spot.x * 1.7 + TIME * 1.1) + sin(spot.y * 2.3 - TIME * 0.9) + sin((spot.x + spot.y) * 3.1 + TIME * 1.7);
-	float crest = step(2.05, wave) * step(wave, 2.22);
-	ALBEDO = mix(tint.rgb, shine.rgb, crest * 0.7);
-	EMISSION = shine.rgb * crest * 0.3 + tint.rgb * 0.15;
-	ROUGHNESS = 0.08;
-	METALLIC = 0.2;
-	ALPHA = 0.68 + crest * 0.22;
+	bool dry = shells > 0;
+	for (int i = 0; i < shells; i++) {
+		vec3 along = shell_b[i].xyz - shell_a[i].xyz;
+		float part = clamp(dot(world - shell_a[i].xyz, along) / max(dot(along, along), 0.0001), 0.0, 1.0);
+		if (distance(world, shell_a[i].xyz + along * part) < shell_a[i].w) { dry = false; }
+	}
+	if (dry) { discard; }
+	// A net of light that never stops moving, in blocks like everything else.
+	vec2 spot = floor(world.xz * 10.0) / 10.0;
+	vec2 slide = spot + 0.35 * vec2(sin(spot.y * 1.3 + TIME * 0.8), cos(spot.x * 1.1 - TIME * 0.7));
+	float nearest = 9.0;
+	float second = 9.0;
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			vec2 cell = floor(slide * 0.8) + vec2(float(x), float(y));
+			vec2 chance = fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5);
+			float gap = distance(slide * 0.8, cell + 0.5 + 0.42 * sin(TIME * 0.9 + 6.28 * chance));
+			if (gap < nearest) { second = nearest; nearest = gap; } else { second = min(second, gap); }
+		}
+	}
+	float net = 1.0 - smoothstep(0.02, 0.12, second - nearest);
+	net = floor(net * 3.0) / 3.0;
+	float flat_view = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
+	ALBEDO = mix(tint.rgb, shine.rgb, net * 0.28);
+	EMISSION = shine.rgb * net * 0.09 + tint.rgb * 0.9;
+	ROUGHNESS = 0.06;
+	METALLIC = 0.1;
+	ALPHA = clamp(0.6 + net * 0.12 + flat_view * 0.3, 0.0, 0.96);
 }"
 const FOG_NEAR := 12.0
 const PALETTES := {
-	"market": {neon = Night.NEON, fog = Color(0.16, 0.05, 0.24), ambient = Color(0.35, 0.3, 0.7), water = Color(0.02, 0.05, 0.13), shine = Color(0.75, 0.15, 0.95)},
+	"market": {neon = Night.NEON, fog = Color(0.16, 0.05, 0.24), ambient = Color(0.35, 0.3, 0.7), water = Color(0.0, 0.17, 0.24), shine = Color(0.15, 0.95, 1)},
 	"blackwater": {neon = Night.ABYSS, fog = Color(0.02, 0.15, 0.15), ambient = Color(0.2, 0.5, 0.55), water = Color(0.0, 0.07, 0.06), shine = Color(0.1, 1, 0.6)},
 }
 ## Light made of light: lines run over it, and you can see through it.
@@ -48,7 +72,7 @@ const SKINS := {
 	"lilac": ["wall_lilac", "wall_lilac", "wall_lilac"], "orange": ["wall_orange", "wall_orange", "wall_orange"], "green": ["wall_marble", "wall_marble", "wall_marble"], "brick": ["wall_brick", "wall_brick", "wall_brick"],
 	"lime": ["wall_lime", "wall_lime", "wall_lime"], "scales": ["wall_scales", "wall_scales", "wall_scales"], "flesh": ["wall_flesh", "wall_flesh", "wall_flesh"], "shutter": ["wall_shutter", "wall_shutter", "wall_shutter"],
 	"concrete": ["wall_concrete", "wall_concrete", "wall_concrete"], "stairs": ["floor_marble", "wall_shutter", "ceiling"], "awning": ["awning", "awning", "awning"], "awning_lime": ["awning_lime", "awning_lime", "awning_lime"],
-	"canal": ["floor_marble", "wall_scales", "ceiling"], "roof": ["wall_concrete", "wall_concrete", "ceiling"], "glass": ["glass", "glass", "glass"],
+	"canal": ["floor_marble", "wall_scales", "ceiling"], "roof": ["wall_concrete", "wall_concrete", "ceiling"],
 }
 const SIGNS := ["EEL HEAVEN", "TEETH 4 U", "CHIPS & CHIPS", "BRINE BAR", "GILL BARBER", "USED ORGANS", "SOAP OPERA", "DR. HAGFISH", "PAWN SHRIMP", "LUCKY LUNG", "DRY SOCKS", "THE LAST LOAF", "KRILL GRILL", "BONE DENTIST", "AIR BY THE LITRE",
 	"LOST & SOLD", "EYES EYES EYES", "WET PETS", "NO REFUNDS", "LAUNDRY & LAW", "SALT CHURCH", "MOTHER'S KNEES", "HOT KELP", "CHEAP GODS", "SQUID LOANS", "2ND HAND HANDS", "RENT A FRIEND", "FRESH-ISH", "DEEP TAN", "GRANDPA PARTS",
@@ -65,7 +89,9 @@ var lamps: Array[OmniLight3D] = []
 var signs: Array[Dictionary] = []
 var beast: Node3D
 var rain: GPUParticles3D
+var was_under := false
 var sea: Sea
+var capsules: Capsules
 var environment: Environment
 var lift: Node3D
 var mascot: Node3D
@@ -84,12 +110,12 @@ func build(from: Run) -> void:
 		for x in City.WIDE:
 			_tile(x, z)
 	for name in sheets:
-		if name == "glass":
-			sheets[name].show(self, _glass(), false)
-		else:
-			sheets[name].show(self, Sea.painted(name))
+		sheets[name].show(self, Sea.painted(name))
 	_add_rails()
-	_add_frames()
+	capsules = Capsules.new()
+	add_child(capsules)
+	capsules.build(city, palette, dark)
+	_add_glows()
 	_add_props()
 	_add_signs()
 	_add_holograms()
@@ -109,13 +135,15 @@ func _sheet(name: String) -> Sheet:
 	return sheets[name]
 
 ## The parts of a side that the next tile does not cover.
-func _open(bottom: float, top: float, x: int, z: int, clear: bool) -> Array:
+func _open(bottom: float, top: float, x: int, z: int) -> Array:
 	var open := [[bottom, top]]
 	var tile := z * City.WIDE + x
+	if city.near[tile].is_empty():
+		return []
 	var pieces := city.solid[tile]
 	for i in range(0, pieces.size(), 4):
 		var kind := city.style[tile][i / 4]
-		if kind == hidden or (not clear and City.STYLES[kind] == "glass"):
+		if kind == hidden:
 			continue
 		var low := pieces[i]
 		var high := pieces[i + 1] - absf(pieces[i + 2] + pieces[i + 3]) / 2
@@ -145,7 +173,7 @@ func _tile(x: int, z: int) -> void:
 		var rise := Vector2(pieces[i + 2], pieces[i + 3])
 		var next := i + 4 < pieces.size() and city.style[tile][i / 4 + 1] != hidden
 		if rise == Vector2.ZERO:
-			_block(x, z, Vector2(x, z), Vector2(x + 1, z + 1), bottom, top, skin, name == "glass", not (next and pieces[i + 4] <= top + 0.001), bottom > -10 and not (i > 0 and city.style[tile][i / 4 - 1] != hidden and pieces[i - 3] >= bottom - 0.001))
+			_block(x, z, Vector2(x, z), Vector2(x + 1, z + 1), bottom, top, skin, not (next and pieces[i + 4] <= top + 0.001), bottom > -11 and not (i > 0 and city.style[tile][i / 4 - 1] != hidden and pieces[i - 3] >= bottom - 0.001))
 			continue
 		# A sloped tile is drawn as two steps.
 		for half in 2:
@@ -159,14 +187,14 @@ func _tile(x: int, z: int) -> void:
 			else:
 				from.y += half * 0.5
 				to.y = from.y + 0.5
-			_block(x, z, from, to, bottom, height, skin, false, true, bottom > 0 and half == 0, half, rise)
+			_block(x, z, from, to, bottom, height, skin, true, bottom > 0 and half == 0, half, rise)
 
-func _block(x: int, z: int, from: Vector2, to: Vector2, bottom: float, top: float, skin: Array, clear: bool, has_top: bool, has_bottom: bool, half := -1, rise := Vector2.ZERO) -> void:
+func _block(x: int, z: int, from: Vector2, to: Vector2, bottom: float, top: float, skin: Array, has_top: bool, has_bottom: bool, half := -1, rise := Vector2.ZERO) -> void:
 	var shade := Color.WHITE * (0.94 + 0.06 * ((x * 7 + z * 3) % 3))
-	if has_top and top < City.ROOF:
-		_sheet(skin[0]).quad(Vector3(from.x, top, from.y), Vector3(to.x, top, from.y), Vector3(to.x, top, to.y), Vector3(from.x, top, to.y), Vector3.UP, shade, 2.0)
+	if has_top:
+		_flat(skin[0], from, to, top, Vector3.UP, shade)
 	if has_bottom:
-		_sheet(skin[2]).quad(Vector3(x, bottom, z), Vector3(x + 1, bottom, z), Vector3(x + 1, bottom, z + 1), Vector3(x, bottom, z + 1), Vector3.DOWN, Color(0.95, 0.95, 0.95), 2.0)
+		_flat(skin[2], Vector2(x, z), Vector2(x + 1, z + 1), bottom, Vector3.DOWN, Color(0.95, 0.95, 0.95))
 	var sides := [[Vector3.RIGHT, Vector2(to.x, from.y), to], [Vector3.LEFT, from, Vector2(from.x, to.y)], [Vector3.BACK, Vector2(from.x, to.y), to], [Vector3.FORWARD, from, Vector2(to.x, from.y)]]
 	for side in sides:
 		var out: Vector3 = side[0]
@@ -185,19 +213,48 @@ func _block(x: int, z: int, from: Vector2, to: Vector2, bottom: float, top: floa
 			var nz := z + int(out.z)
 			if nx < 0 or nz < 0 or nx >= City.WIDE or nz >= City.DEEP:
 				continue
-			parts = _open(bottom, top, nx, nz, clear)
+			parts = _open(bottom, top, nx, nz)
 		for part in parts:
 			if part[1] - part[0] < 0.004:
 				continue
-			_sheet(skin[1]).quad(Vector3(a.x, part[1], a.y), Vector3(b.x, part[1], b.y), Vector3(b.x, part[0], b.y), Vector3(a.x, part[0], a.y), out, shade, 3.0)
+			_upright(skin[1], a, b, part[0], part[1], out, shade)
 
-func _glass() -> StandardMaterial3D:
-	var paint := StandardMaterial3D.new()
-	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	paint.albedo_color = Color(0.5, 0.95, 0.95, 0.1)
-	paint.roughness = 0.05
-	paint.metallic_specular = 0.8
-	return paint
+## What ends at the round wall is cut into small pieces, and the ones outside are left out.
+const BEYOND := -0.3
+
+func _flat(skin: String, from: Vector2, to: Vector2, y: float, normal: Vector3, shade: Color) -> void:
+	var whole := true
+	for corner in [from, to, Vector2(from.x, to.y), Vector2(to.x, from.y)]:
+		whole = whole and city.depth(Vector3(clampf(corner.x, 0, City.WIDE - 0.01), y, clampf(corner.y, 0, City.DEEP - 0.01))) > 0
+	var many := 1 if whole else 4
+	var step := (to - from) / many
+	for i in many:
+		for k in many:
+			var a := from + step * Vector2(i, k)
+			var b := a + step
+			if whole or city.depth(Vector3((a.x + b.x) / 2, y, (a.y + b.y) / 2)) > BEYOND:
+				_sheet(skin).quad(Vector3(a.x, y, a.y), Vector3(b.x, y, a.y), Vector3(b.x, y, b.y), Vector3(a.x, y, b.y), normal, shade, 2.0)
+
+func _upright(skin: String, a: Vector2, b: Vector2, low: float, high: float, out: Vector3, shade: Color) -> void:
+	low = maxf(low, -9.0)
+	var whole := true
+	for spot in [Vector3(a.x, high, a.y), Vector3(b.x, high, b.y), Vector3(a.x, low, a.y), Vector3(b.x, low, b.y)]:
+		whole = whole and city.depth(spot - out * 0.02) > 0
+	var many := 1 if whole else 4
+	for i in many:
+		var from := a.lerp(b, float(i) / many)
+		var to := a.lerp(b, float(i + 1) / many)
+		var bottom := low
+		var top := high
+		if not whole:
+			var spot := (from + to) / 2 - Vector2(out.x, out.z) * 0.02
+			while bottom < top - 0.01 and city.depth(Vector3(spot.x, bottom + 0.1, spot.y)) < BEYOND:
+				bottom += 0.25
+			while bottom < top - 0.01 and city.depth(Vector3(spot.x, top - 0.1, spot.y)) < BEYOND:
+				top -= 0.25
+			if top - bottom < 0.02:
+				continue
+		_sheet(skin).quad(Vector3(from.x, top, from.y), Vector3(to.x, top, to.y), Vector3(to.x, bottom, to.y), Vector3(from.x, bottom, from.y), out, shade, 3.0)
 
 ## Rails along every edge you could walk off.
 func _add_rails() -> void:
@@ -205,7 +262,7 @@ func _add_rails() -> void:
 	var yellow := Color(0.5, 0.38, 0.16)
 	for along_x in [true, false]:
 		var bits := city.rail_z if along_x else city.rail_x
-		for level in 3:
+		for level in City.FLOORS:
 			for a in City.DEEP if along_x else City.WIDE:
 				var from := -1
 				for b in (City.WIDE if along_x else City.DEEP) + 1:
@@ -227,30 +284,30 @@ func _rail(metal: Sheet, along_x: bool, at: int, from: int, to: int, y: float, c
 		var b := float(from + mini(i, length))
 		metal.box(Vector3(b, y + 0.5, at) if along_x else Vector3(at, y + 0.5, b), Vector3(0.08, 1.0, 0.08), Color(0.5, 0.52, 0.6))
 
-## Heavy ribs over the big windows, and glowing strips under the balconies.
-func _add_frames() -> void:
-	var metal := Sheet.new()
-	var bone := Color(0.3, 0.28, 0.4)
-	for x in [1.0, City.WIDE - 1.0]:
-		for z in range(18, 39, 4):
-			metal.box(Vector3(x, 10.4, z), Vector3(0.5, 11, 0.45), bone)
-		for y in [5.2, 10.0, 14.8]:
-			metal.box(Vector3(x, y, 28), Vector3(0.6, 0.5, 21), bone)
-	# Pipes along the ceilings of both arcades.
-	for south in [false, true]:
-		for i in 3:
-			var z := 13.6 + i * 0.5
-			metal.box(Vector3(36, 4.35 - i * 0.16, 56 - z if south else z), Vector3(69, 0.2, 0.2), [Color(0.45, 0.2, 0.3), Color(0.2, 0.35, 0.45), Color(0.35, 0.32, 0.42)][i])
-	for corner in [Vector2(54, 26), Vector2(58, 26), Vector2(54, 30), Vector2(58, 30)]:
-		for y in [4.6, 9.6, 14.6]:
-			metal.box(Vector3(56, y, corner.y), Vector3(4.4, 0.35, 0.3), Color(1, 0.76, 0.12))
-	metal.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE))
-	for i in 4:
+## Lines of light along the edges of the galleries, and the names over the tunnels.
+func _add_glows() -> void:
+	var i := 0
+	for each in [[Vector3(51, 0, 34.03), Vector3(33, 0.1, 0.05)], [Vector3(51, 0, 43.97), Vector3(33, 0.1, 0.05)], [Vector3(38, 0, 10.03), Vector3(17, 0.1, 0.05)], [Vector3(64, 0, 10.03), Vector3(17, 0.1, 0.05)], [Vector3(64, 0, 68.97), Vector3(17, 0.1, 0.05)], [Vector3(87.97, 0, 39), Vector3(0.05, 0.1, 22)], [Vector3(10.03, 0, 39), Vector3(0.05, 0.1, 18)]]:
 		var glow := Sheet.new()
-		var level := 1 + i / 2
-		var z := [17.03, 38.97, 15.03, 40.97][i] as float
-		glow.box(Vector3(36, City.UP * level - 0.15, z), Vector3(70, 0.1, 0.05), Color.WHITE)
+		glow.box(each[0] + Vector3.UP * (City.UP - 0.15), each[1], Color.WHITE)
 		glow.show(self, Paint.glow(palette.neon[i % palette.neon.size()], 0.15 if dark else 4.0), false)
+		i += 1
+	var boards := Sheet.new()
+	for mouth in capsules.mouths():
+		var tunnel: Dictionary = city.shells[mouth.tunnel]
+		if tunnel.name == "drain":
+			continue
+		# It tells you where the other end comes out.
+		var there: String = ""
+		for other in capsules.mouths():
+			if other.tunnel == mouth.tunnel and other.hall != mouth.hall:
+				there = city.shells[other.hall].name
+		var at: Vector3 = mouth.at + Vector3.UP * 2.45 - mouth.out * 0.35
+		var turn := atan2(-mouth.out.x, -mouth.out.z)
+		var wide := there.length() * 0.36 + 0.6
+		boards.box(at, Vector3(0.12, 0.66, wide) if absf(mouth.out.x) > 0.5 else Vector3(wide, 0.66, 0.12), Color(0.10, 0.09, 0.15))
+		_words(there, at - mouth.out * 0.08, turn, _bright(palette.neon[mouth.hall % palette.neon.size()]), 0.0062)
+	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
 
 func _add_props() -> void:
 	var glows: Array = palette.neon
@@ -265,7 +322,7 @@ func _add_props() -> void:
 	add_child(lift)
 	mascot = Models.make("angler", glows[1])
 	mascot.scale = Vector3.ONE * 2.0
-	mascot.position = Vector3(47, 12.4, 28)
+	mascot.position = Vector3(59, 10.6, 39)
 	mascot.visible = not dark
 	for each in mascot.find_children("*", "MeshInstance3D", true, false):
 		each.material_override = _hologram(glows[1], glows[0])
@@ -285,7 +342,7 @@ func _add_holograms() -> void:
 	if dark:
 		return
 	var i := 0
-	for each in [[Vector3(13, 13.4, 28), "BREATHE NOW, PAY LATER"], [Vector3(31, 13.0, 28), "SLEEP IS DEBT"], [Vector3(63, 13.4, 28), "DROWN IN SAVINGS"]]:
+	for each in [[Vector3(38, 10.4, 39), "BREATHE NOW, PAY LATER"], [Vector3(49, 11.4, 39), "SLEEP IS DEBT"]]:
 		var colour: Color = palette.neon[i % palette.neon.size()]
 		var sheet := MeshInstance3D.new()
 		var plane := QuadMesh.new()
@@ -404,11 +461,11 @@ func _add_cables() -> void:
 	var rope := Sheet.new()
 	var cloths := Sheet.new()
 	var at := 0
-	for x in [14.5, 21.0, 25.5, 34.5, 44.5, 50.5]:
+	for x in [36.5, 43.0, 47.0, 54.5, 58.0, 62.5]:
 		var before := Vector3.ZERO
 		for i in 13:
 			var part := i / 12.0
-			var spot := Vector3(x + sin(part * 5 + x) * 0.4, 9.4 - sin(part * PI) * 1.1, lerpf(16.8, 39.2, part))
+			var spot := Vector3(x + sin(part * 5 + x) * 0.4, 9.2 - sin(part * PI) * 1.1, lerpf(28.4, 49.6, part))
 			if i > 0:
 				rope.rope(before, spot, 0.05, Color(0.15, 0.12, 0.2))
 			before = spot
@@ -430,9 +487,9 @@ func _add_cables() -> void:
 	many.multimesh.instance_count = 44
 	many.material_override = Paint.surface("plain", Color.WHITE, Color.WHITE)
 	for i in 44:
-		var level := 1 + i % 2
-		var z := (17.1 if level == 1 else 15.1) if i % 4 < 2 else (38.9 if level == 1 else 40.9)
-		many.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, PI) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(0.5, rng.randf_range(0.15, 0.42), 0.5)), Vector3(rng.randf_range(2, 70), City.UP * level + 0.1, z)))
+		var z := [34.1, 43.9, 9.9, 69.1][i % 4] as float
+		var x: float = rng.randf_range(33, 67) if i % 4 < 2 else ([38.0, 64.0][i / 4 % 2] if i % 4 == 2 else 64.0) + rng.randf_range(-7, 7)
+		many.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, PI) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(0.5, rng.randf_range(0.15, 0.42), 0.5)), Vector3(x, City.UP + 0.1, z)))
 	add_child(many)
 
 func _add_lamps() -> void:
@@ -446,11 +503,19 @@ func _add_lamps() -> void:
 		var strip := Sheet.new()
 		strip.box(middle + Vector3.UP * 0.85, Vector3(3, 0.12, 0.35), Color.WHITE)
 		strip.show(self, Paint.glow(colour, 1.0 if dark else 3.0), false)
-	for x in [8, 22, 36, 50, 64]:
-		for z in [14.5, 41.5]:
-			_lamp(Vector3(x, 3.6, z), spare if dark else palette.neon[(x + int(z)) % palette.neon.size()], 11, 0.8 if dark else 3.4)
-	for x in [17, 30, 44]:
-		_lamp(Vector3(x, 7.6, 28), spare if dark else palette.neon[x % palette.neon.size()], 15, 0.7 if dark else 2.8)
+	var i := 0
+	for at in [Vector3(36, 3.6, 30), Vector3(36, 3.6, 48), Vector3(66, 3.6, 31), Vector3(66, 3.6, 47), Vector3(51, 3.6, 39), Vector3(38, 8.5, 39), Vector3(48, 8.5, 31), Vector3(56, 8.5, 47), Vector3(64, 8.5, 39),
+			Vector3(18, 3.6, 33), Vector3(18, 6.5, 45), Vector3(38, 3.4, 17), Vector3(38, 8.5, 7), Vector3(64, 3.4, 17), Vector3(64, 8.5, 7), Vector3(32, 3.6, 62), Vector3(44, 3.6, 71), Vector3(64, 3.4, 61), Vector3(64, 8.5, 73),
+			Vector3(82, 3.6, 39), Vector3(93, 3.6, 33), Vector3(93, 3.6, 46), Vector3(93, 8.8, 33), Vector3(93, 8.8, 46), Vector3(13, 4, 12), Vector3(88, 4, 12), Vector3(88, 4, 66)]:
+		_lamp(at, spare if dark else palette.neon[i % palette.neon.size()], 14, 0.8 if dark else 3.2)
+		i += 1
+	for shell in city.shells:
+		if shell.kind == "tunnel":
+			# Water throws its own colour on the walls of the drain.
+			var drain: bool = shell.name == "drain"
+			_lamp((shell.a + shell.b) / 2 + Vector3.UP * (0.8 if drain else 2.4), spare if dark else (Color(0.1, 0.9, 0.8) if drain else palette.neon[1]), 9, 0.8 if dark else 2.4)
+	for at in [Vector3(38, -1.8, 62), Vector3(38, -1.8, 70), Vector3(56, -1.8, 66)]:
+		_lamp(at, spare if dark else Color(0.05, 0.9, 0.8), 8, 0.8 if dark else 3.0)
 	_lamp(city.dock + Vector3(0, 3, 0), Color(0.4, 1, 0.85), 12, 3.0)
 	for item in run.items:
 		if item.goal or item.kind in ["idol", "bench", "vault"]:
@@ -472,9 +537,10 @@ func _lamp(at: Vector3, colour: Color, reach: float, power: float) -> void:
 func _add_sky() -> void:
 	sea = Sea.new()
 	add_child(sea)
-	sea.start({seed = 5, floor = -3.0, middle = Vector3(City.WIDE / 2.0, 5, City.DEEP / 2.0), keep_out = Rect2(0, 0, City.WIDE, City.DEEP), ribs = 1.0, reach = 105.0, plants = 90, bubbles = 5, fish = 0.8, air = false})
-	for part in [Rect2(-60, -70, 190, 45), Rect2(-60, 85, 190, 45), Rect2(-75, -20, 45, 100), Rect2(105, -20, 45, 100)]:
-		sea.add_city(part, 12)
+	sea.start({seed = 5, floor = -7.0, middle = Vector3(City.WIDE / 2.0, 5, City.DEEP / 2.0), keep_out = Rect2(0, 0, City.WIDE, City.DEEP), nearest = city.gap, reach = 120.0, plants = 260, bubbles = 14, fish = 0.8, air = false,
+		near_fish = [[Vector3(38, 9, 12), 11.0], [Vector3(64, 9.5, 12), 11.0], [Vector3(38, 9, 66), 11.0], [Vector3(64, 9.5, 66), 11.0], [Vector3(51, 7.5, 24), 2.4], [Vector3(51, 7.5, 54), 2.4], [Vector3(76, 8, 24), 4.0], [Vector3(76, 8, 54), 4.0], [Vector3(25, 8, 25), 4.0], [Vector3(13, 9, 58), 6.0], [Vector3(38, 16, 12), 5.0], [Vector3(38, 16, 66), 5.0], [Vector3(46, 19, 39), 6.0], [Vector3(57, 19.5, 39), 7.0]]})
+	for part in [Rect2(-60, -75, 220, 40), Rect2(-60, 113, 220, 40), Rect2(-75, -20, 40, 118), Rect2(137, -20, 40, 118)]:
+		sea.add_city(part, 14)
 	environment = Night.air(palette.fog, palette.ambient)
 	if dark:
 		environment.ambient_light_energy = 0.17
@@ -509,6 +575,16 @@ func _add_water() -> void:
 	paint.shader.code = WATER_SHADER
 	paint.set_shader_parameter("tint", palette.water)
 	paint.set_shader_parameter("shine", palette.shine)
+	var from := PackedVector4Array()
+	var to := PackedVector4Array()
+	for shell in city.shells:
+		from.append(Vector4(shell.a.x, shell.a.y, shell.a.z, shell.r))
+		to.append(Vector4(shell.b.x, shell.b.y, shell.b.z, 0))
+	paint.set_shader_parameter("shells", from.size())
+	from.resize(24)
+	to.resize(24)
+	paint.set_shader_parameter("shell_a", from)
+	paint.set_shader_parameter("shell_b", to)
 	water.material_override = paint
 	water.position = Vector3(City.WIDE / 2.0, run.water, City.DEEP / 2.0)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -516,15 +592,34 @@ func _add_water() -> void:
 
 func _add_submarine() -> void:
 	var sub := submarine(Data.SKINS[run.save.data.skin])
-	sub.position = Vector3(-3.4, City.UP + 1.4, 27.5)
+	var out := city.dock.z
+	sub.position = Vector3(-1.3, City.UP + 1.4, out)
 	add_child(sub)
-	var tube := Sheet.new()
-	tube.box(Vector3(-0.6, City.UP + 1.35, 27.5), Vector3(2.4, 2.7, 2.6), Color(1, 0.76, 0.12))
-	tube.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE))
-	var hatch := Sheet.new()
-	hatch.box(Vector3(1.05, City.UP + 1.3, 27.5), Vector3(0.12, 2.3, 1.9), Color.WHITE)
-	hatch.show(self, Paint.glow(Color(0.4, 1, 0.85), 1.2), false)
-	_words("WAY OUT", Vector3(1.3, City.UP + 3.2, 27.5), PI / 2, Color(0.4, 1, 0.85), 0.009)
+	# A short pipe through the glass, closed with a round door.
+	var pipe := MeshInstance3D.new()
+	var shape := CylinderMesh.new()
+	shape.top_radius = 1.35
+	shape.bottom_radius = 1.35
+	shape.height = 3.6
+	shape.radial_segments = 24
+	pipe.mesh = shape
+	pipe.rotation.z = PI / 2
+	pipe.position = Vector3(1.8, City.UP + 1.4, out)
+	pipe.material_override = Sea.painted("wall_shutter", Color(0.6, 0.55, 0.75))
+	add_child(pipe)
+	for each in [[1.35, 0.16, null], [1.05, 0.05, Color(0.4, 1, 0.85)], [0.35, 0.05, Color(0.4, 1, 0.85)]]:
+		var ring := MeshInstance3D.new()
+		var round := TorusMesh.new()
+		round.inner_radius = each[0] - each[1]
+		round.outer_radius = each[0] + each[1]
+		round.rings = 28
+		round.ring_segments = 6
+		ring.mesh = round
+		ring.rotation.z = PI / 2
+		ring.position = Vector3(3.62, City.UP + 1.4, out)
+		ring.material_override = Paint.surface("metal", Color.WHITE, Color.WHITE) if each[2] == null else Paint.glow(each[2], 2.4)
+		add_child(ring)
+	_words("WAY OUT", Vector3(3.95, City.UP + 3.2, out), PI / 2, Color(0.4, 1, 0.85), 0.009)
 
 static func submarine(skin: Dictionary) -> Node3D:
 	var root := Node3D.new()
@@ -549,7 +644,7 @@ func _add_rain() -> void:
 	rain.lifetime = 1.1
 	var fall := ParticleProcessMaterial.new()
 	fall.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	fall.emission_box_extents = Vector3(24, 1, 11)
+	fall.emission_box_extents = Vector3(City.LEAK.size.x / 2, 0.4, City.LEAK.size.y / 2)
 	fall.direction = Vector3.DOWN
 	fall.spread = 2
 	fall.initial_velocity_min = 16
@@ -560,29 +655,36 @@ func _add_rain() -> void:
 	drop.material = Paint.glow(Color(0.55, 1, 0.25), 1.3)
 	rain.draw_pass_1 = drop
 	rain.emitting = false
-	rain.position = Vector3(37, 16, 28)
+	rain.position = Vector3(City.LEAK.get_center().x, 11.6, City.LEAK.get_center().y)
 	add_child(rain)
 
 func _process(delta: float) -> void:
 	water.position.y = run.water
-	lift.position = Vector3(56, city.lift + 0.01, 28)
+	lift.position = Vector3(City.LIFT.get_center().x, city.lift + 0.01, City.LIFT.get_center().y)
 	mascot.rotation = Vector3(sin(run.clock.elapsed() * 0.6) * 0.05, -PI / 2 + sin(run.clock.elapsed() * 0.4) * 0.12, 0)
 	for item in run.items:
 		if item.kind in ["chip", "gun", "health", "creature"]:
 			item.look.rotation.y += delta * 1.6
-			item.look.position.y = sin(run.clock.elapsed() * 2 + item.position.x) * 0.08 + maxf(0, run.water - item.position.y - 0.4)
+			item.look.position.y = sin(run.clock.elapsed() * 2 + item.position.x) * 0.08
 	if beast:
 		var angle := run.clock.elapsed() * 0.09
-		beast.position = Vector3(36 + cos(angle) * 78, 18 + sin(angle * 3) * 6, 28 + sin(angle) * 78)
+		beast.position = Vector3(City.WIDE / 2.0 + cos(angle) * 78, 20 + sin(angle * 3) * 5, City.DEEP / 2.0 + sin(angle) * 66)
 		beast.rotation.y = -angle + PI
 	if rain:
 		rain.emitting = run.acid
 	if run.clock.broken():
 		environment.fog_light_color = environment.fog_light_color.lerp(Color(0.6, 0.08, 0.1), delta * 0.2)
 		environment.ambient_light_color = environment.ambient_light_color.lerp(Color(1, 0.45, 0.45), delta * 0.1)
+	var under := run.under_water()
+	if under != was_under:
+		was_under = under
+		environment.fog_light_color = Color(0.0, 0.24, 0.3) if under else palette.fog * 0.6
 	if run.player.blind > 0:
 		environment.fog_depth_begin = 0
 		environment.fog_depth_end = 9
+	elif under:
+		environment.fog_depth_begin = 1
+		environment.fog_depth_end = 34
 	else:
 		environment.fog_depth_begin = FOG_NEAR
 		environment.fog_depth_end = move_toward(environment.fog_depth_end, 150, 90 * delta)

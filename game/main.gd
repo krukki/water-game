@@ -9,6 +9,7 @@ var hud: Hud
 var run: Run
 var menu: Menu
 var stage := ""
+var sea_wait := 6.0
 var ride_left := 0.0
 var ride_offer := {}
 var ride_sub: Node3D
@@ -58,7 +59,7 @@ func _help() -> void:
 	menu.queue_free()
 	menu = Menu.open(root, "How to play", "", [
 		{text = "Take the submarine to a sunken city. Finish the objective, beat the boss, and get back to the dock."},
-		{text = "The clock makes everything harder: more enemies, and higher water. Kills heal you, most of all up close. Fighting raises your Surge, which makes you stronger until the Breach ends."},
+		{text = "The clock makes everything harder: more enemies, and at the end the glass breaks and the sea comes in. Your helmet closes by itself under water. Kills heal you, most of all up close. Fighting raises your Surge, which makes you stronger until the Breach ends."},
 		{text = "Other divers may show up. Talk to them for a deal and split everything, or fight them for it."},
 		{text = "W A S D move    Space jump    Shift slide\nLeft mouse shoot    Right mouse aim    R reload    1 2 3 or wheel change gun\nE use, talk, pick up    Tab see your chips\nQ possess the enemy you aim at    F turret    G boss power\nC crew ability    X crew follow or stay    Esc pause", colour = Color(0.5, 1, 0.9)}])
 	menu.closed.connect(func(): title())
@@ -222,7 +223,17 @@ func _process(delta: float) -> void:
 			breach(ride_offer)
 	elif stage == "breach" and run:
 		var player := run.player
-		Sfx.in_market(run.water > run.eye.position.y, run.clock.danger(), player.health / player.max_health, float(run.fighting()))
+		Sfx.in_market(run.under_water(), run.clock.danger(), player.health / player.max_health, float(run.fighting()), run.near_water())
+		_hear_the_sea(delta)
+
+## Now and then something large bends or sings, somewhere outside the glass.
+func _hear_the_sea(delta: float) -> void:
+	sea_wait -= delta
+	if sea_wait > 0:
+		return
+	sea_wait = randf_range(9, 20)
+	var way := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(12, 26)
+	Sfx.play(["creak", "creak", "bubble", "whale"][randi() % 4], run.player.position + way + Vector3.UP * 5, randf_range(0.5, 0.9))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if stage == "ride" and event is InputEventMouseButton and event.pressed and ride_left < 4.3:

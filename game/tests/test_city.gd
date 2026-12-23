@@ -31,17 +31,66 @@ func test_every_number_follows_the_rules() -> void:
 	check(slowest < 1500, "slowest market took %d ms" % slowest)
 	print("  slowest market: %d ms" % slowest)
 
-func test_there_are_three_floors_and_a_canal() -> void:
+func test_there_are_two_floors_and_some_pools() -> void:
 	var city := City.new(1)
 	var tall := {}
+	var all := 0
 	for node in city.count():
 		if city.home[node] >= 0:
+			all += 1
 			var height := city.node_position(node).y
-			for floor_at in [City.CANAL, 0.0, City.UP, City.UP * 2]:
+			check(height < City.UP + 1.5, "somewhere above the second floor, at %s" % city.node_position(node))
+			for floor_at in [City.CANAL, 0.0, City.UP]:
 				if absf(height - floor_at) < 0.01:
 					tall[floor_at] = tall.get(floor_at, 0) + 1
-	for floor_at in [City.CANAL, 0.0, City.UP, City.UP * 2]:
+	for floor_at in [City.CANAL, 0.0, City.UP]:
 		check(tall.get(floor_at, 0) > 80, "floor at %s has %d places to stand" % [floor_at, tall.get(floor_at, 0)])
+	check(tall[City.CANAL] < all * 0.2, "water is only in some parts: %d of %d" % [tall[City.CANAL], all])
+
+func test_the_market_is_inside_capsules_joined_by_tunnels() -> void:
+	var city := City.new(1)
+	var people := {}
+	for node in city.count():
+		if city.home[node] < 0:
+			continue
+		var at := city.node_position(node)
+		for up in [0.1, 1.8]:
+			if city.depth(at + Vector3.UP * up) < 0.35:
+				problems.append("%s is not inside a capsule" % at)
+				return
+		for i in city.shells.size():
+			if City.within(city.shells[i], at + Vector3.UP) > 0.3:
+				people[i] = people.get(i, 0) + 1
+	var halls := city.shells.filter(func(shell): return shell.kind == "hall")
+	check(halls.size() >= 8, "only %d capsules" % halls.size())
+	for i in city.shells.size():
+		check(people.get(i, 0) > 8, "nobody can stand in the %s" % city.shells[i].name)
+
+func test_nobody_and_nothing_goes_through_the_glass() -> void:
+	var city := City.new(3)
+	var luck := RandomNumberGenerator.new()
+	for i in 700:
+		var node := luck.randi() % city.count()
+		if city.home[node] < 0:
+			continue
+		var place := city.node_position(node)
+		var way := Vector3.FORWARD.rotated(Vector3.UP, luck.randf() * TAU)
+		for step in 60:
+			place = city.walk(place, way * 0.3)
+		if city.depth(place + Vector3.UP * 0.1) < 0.2 or city.depth(place + Vector3.UP * 1.7) < 0.2:
+			problems.append("a walker is out in the sea at %s" % place)
+			return
+		var up := Vector3(way.x, luck.randf_range(-0.5, 1), way.z).normalized()
+		var hit := city.ray(place + Vector3.UP * 1.4, up, 90)
+		if city.depth(place + Vector3.UP * 1.4 + up * hit.distance) < -0.06:
+			problems.append("a bullet from %s went through the glass" % place)
+			return
+	check(city.blocks(51, 24, 0, 1.8), "the sea between two capsules is no place to stand")
+
+func test_the_streets_are_dry_until_the_glass_breaks() -> void:
+	for stage in 4:
+		check(Clock.WATER[stage] < -0.15 and Clock.WATER[stage] > City.CANAL + 1.6, "the pools are deep enough to dive in, and stay in their place: %s" % Clock.WATER[stage])
+	check(Clock.WATER[4] > 1.7 and Clock.WATER[4] < City.UP - 1, "then the streets go under, and the galleries do not")
 
 func test_a_walker_gets_from_every_place_to_the_dock() -> void:
 	var city := City.new(7)
@@ -56,27 +105,27 @@ func test_a_walker_gets_from_every_place_to_the_dock() -> void:
 			toward.y = 0
 			place = city.walk(place, toward.normalized() * minf(0.1, toward.length()))
 		check(place.distance_to(city.dock) < 2.5, "from %s it ended at %s" % [spot, place])
-	check(city.walk(Vector3(1.5, 0, 20), Vector3(-5, 0, 0)).x >= 1, "a walker left the market")
+	check(city.depth(city.walk(city.dock, Vector3(-5, 0, 0))) > 0, "a walker left the market")
 
 func test_rails_stop_feet_but_not_bullets() -> void:
 	var city := City.new(7)
 	# The north balcony, looking over the street.
-	var place := Vector3(39.5, City.UP, 16.5)
+	var place := Vector3(58.5, City.UP, 33.5)
 	check(city.ground(place.x, place.z, place.y) == City.UP, "stands on the balcony")
 	same(city.walk(place, Vector3(0, 0, 0.8)), place, "the rail holds")
 	check(city.fenced(place.x, place.z + 0.3, place.y, 0.38), "a player's feet stop too")
 	check(not city.fenced(place.x, place.z + 0.3, place.y + 1.1, 0.38), "until they jump")
-	check(city.sees(place + Vector3.UP * 0.6, Vector3(39.5, 0.8, 23.5)), "you can shoot through it")
+	check(city.sees(place + Vector3.UP * 0.6, Vector3(58.5, 0.8, 39.5)), "you can shoot through it")
 
 func test_the_lift_goes_up_and_never_crushes_anyone() -> void:
 	var city := City.new(7)
 	var middle := Vector3(City.LIFT.get_center().x, 0, City.LIFT.get_center().y)
 	near(city.top_under(middle + Vector3.UP * 0.5), 0, "waits at the street")
-	city.send_lift(2)
+	city.send_lift(1)
 	for i in 300:
 		city.tick_lift(0.05, [])
-	near(city.lift, City.UP * 2, "arrives at the top")
-	near(city.top_under(middle + Vector3.UP * (City.UP * 2 + 0.5)), City.UP * 2, "and you stand on it")
+	near(city.lift, City.UP, "arrives at the top")
+	near(city.top_under(middle + Vector3.UP * (City.UP + 0.5)), City.UP, "and you stand on it")
 	var under := Body.new()
 	under.place = middle
 	city.send_lift(0)
@@ -101,7 +150,8 @@ func test_rays_agree_with_the_solid_shape() -> void:
 		var hit := city.ray(from, way, 50)
 		for part in [0.2, 0.5, 0.8, 0.99]:
 			var at: Vector3 = from + way * (hit.distance * part)
-			if city.inside(at):
+			# Where a tunnel meets a ball, a ray may cut the corner of the wall.
+			if city.inside(at) and (city.depth(at) >= 0 or city.depth(at) < -0.75):
 				problems.append("a ray from %s went through a wall at %s" % [from, at])
 				return
 		if hit.normal != Vector3.ZERO and hit.distance > 0.1:

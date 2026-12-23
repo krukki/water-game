@@ -23,6 +23,8 @@ var down := false
 var sitting := false
 ## How far back the seat is tipped.
 var recline := 0.0
+## Hands in the lap, for seats without arm rests at the right height.
+var lap := false
 ## An attack is about to come.
 var raising := false
 var tilt := 0.0
@@ -128,12 +130,13 @@ func _pose_person(quick: float) -> void:
 	var lean := -0.06 - 0.30 * run * go
 	var stoop := 0.0
 	if sitting:
-		low = 0.40
-		lean = 0.22 + recline
+		# Hips on the seat: the thighs lie level at 60 cm, and the feet stand 24 cm up.
+		low = 0.185
+		lean = 0.04 + recline
 		for side in ["R", "L"]:
-			_turn("leg" + side, Vector3(1.42, 0.10 if side == "L" else -0.10, 0), quick)
-			_turn("shin" + side, Vector3(-1.25, 0, 0), quick)
-			_turn("foot" + side, Vector3(-0.05, 0, 0), quick)
+			_turn("leg" + side, Vector3(1.5, 0.08 if side == "L" else -0.08, 0), quick)
+			_turn("shin" + side, Vector3(-1.45 if lap else -1.0, 0, 0), quick)
+			_turn("foot" + side, Vector3(-0.05 if lap else -0.35, 0, 0), quick)
 	elif down:
 		low = 0.76
 		lean = -0.35 + 0.05 * breath
@@ -183,10 +186,15 @@ func _pose_arms(go: float, run: float, swung: float, breath: float, bend: float,
 	var elbow_l := elbow_r
 	var wrist := 0.0
 	if sitting:
-		right = Vector3(0.45, 0, 0.22)
-		left = Vector3(0.45, 0, -0.22)
-		elbow_r = 0.95
-		elbow_l = 0.95
+		if lap:
+			right = Vector3(0.35, 0, 0.10)
+			elbow_r = 0.85
+		else:
+			# Along the arm rests, however far the seat leans back.
+			right = Vector3(-0.10 - recline, 0, 0.42)
+			elbow_r = 1.55 - bend - right.x
+		left = Vector3(right.x, 0, -right.z)
+		elbow_l = elbow_r
 	elif down or limp:
 		right = Vector3(0.3, 0, 0.2)
 		left = Vector3(0.5, -0.5, -0.1)
@@ -202,6 +210,11 @@ func _pose_arms(go: float, run: float, swung: float, breath: float, bend: float,
 			elbow_l = 0.95
 			_turn("handL", Vector3(-0.6, 0, 0), quick)
 			_turn("shield", Vector3(-left.x - elbow_l - bend + 0.05, 0.2, 0), quick)
+		elif held and not armed and speed < 0.1:
+			# Standing around: the gun hangs in one hand, and the other hand has nothing to hold.
+			right = Vector3(0.12, 0, 0.12)
+			elbow_r = 0.45
+			wrist = -0.35 - bend
 		else:
 			left = Vector3(lerpf(0.45, 0.98, ready), -0.62, -0.05)
 			elbow_l = lerpf(1.0, 0.62, ready)

@@ -74,7 +74,6 @@ var prisoners: Array[Diver] = []
 var paths := {}
 var path_budget := 2
 var growth := 0.0
-var lift_way := 1
 var shake := 0.0
 
 func setup(from: Save, what: Dictionary) -> void:
@@ -196,7 +195,7 @@ func _tick_clock(delta: float) -> void:
 	if clock.stage() != stage:
 		stage = clock.stage()
 		warned = false
-		say(["", "Danger rises. Elites are out", "Hunters are looking for you", "The city wants you dead", "THE DOME IS BREAKING. GET TO THE SUBMARINE"][stage], Color(1, 0.35, 0.3))
+		say(["", "Danger rises. Elites are out", "Hunters are looking for you", "The city wants you dead", "THE GLASS IS BREAKING. GET TO THE SUBMARINE"][stage], Color(1, 0.35, 0.3))
 		Sfx.play("alarm")
 
 func _tick_lift(delta: float) -> void:
@@ -210,7 +209,20 @@ func _tick_lift(delta: float) -> void:
 		if city.on_lift(item.position - Vector3.UP * by):
 			item.position.y = city.lift
 	if city.lift_waits():
-		Sfx.play("lift", player.place if city.on_lift(player.place) else Vector3(56, city.lift, 28))
+		Sfx.play("lift", player.place if city.on_lift(player.place) else Vector3(City.LIFT.get_center().x, city.lift, City.LIFT.get_center().y))
+
+## How near you are to deep water, from 0 to 1.
+func near_water() -> float:
+	if water > player.place.y:
+		return 1.0
+	var near := 0.0
+	for pool in City.POOLS:
+		near = maxf(near, 1 - (Vector2(player.place.x, player.place.z).distance_to(pool[0]) - pool[1]) / 14)
+	return clampf(near, 0, 1)
+
+## Whether the water is over your eyes. The helmet closes and opens by itself.
+func under_water() -> bool:
+	return water > view_from().y
 
 func view_from() -> Vector3:
 	if player.camera_spot:
@@ -986,9 +998,9 @@ func _place_items() -> void:
 		add_item("creature", pet, "Catch the %s" % Data.PETS[pet].name, spots.creature[0], 2)
 	for spot in spots.camera:
 		add_item("camera", "", "Look through the camera", spot, 0.5)
-	for level in 3:
-		add_item("lift", str(level), "Call the lift", Vector3(52.5, 0, 30.5) if level == 0 else Vector3(59.5, City.UP * level, 26.6), 0.1)
-	add_item("lift", "", "Ride the lift", Vector3(56, 0, 28), 0.1)
+	for level in City.FLOORS:
+		add_item("lift", str(level), "Call the lift", City.LIFT_CALLS[level], 0.1)
+	add_item("lift", "", "Ride the lift", Vector3(City.LIFT.get_center().x, 0, City.LIFT.get_center().y), 0.1)
 	add_item("dock", "", "Leave in the submarine", city.dock + Vector3(-2.2, 0, 0), 1.5).active = false
 
 func remove_item(item: Item) -> void:
@@ -1158,8 +1170,7 @@ func _finish_item(item: Item, who: Body) -> void:
 		"lift":
 			item.worked = 0
 			if item.id == "":
-				lift_way = -1 if city.lift_goal == 2 else (1 if city.lift_goal == 0 else lift_way)
-				city.send_lift(city.lift_goal + lift_way)
+				city.send_lift(1 - city.lift_goal)
 			else:
 				city.send_lift(int(item.id))
 			return
@@ -1403,13 +1414,13 @@ func _tick_event(delta: float) -> void:
 		"acid_rain":
 			var phase := fposmod(event_clock, 46)
 			if phase > 30 and phase - delta <= 30:
-				say("Acid rain is coming. Get under a roof", Color(0.6, 1, 0.3))
+				say("The pipes over the bazaar are bursting. Get out from under them", Color(0.6, 1, 0.3))
 			var raining := phase > 34
 			if raining != acid:
 				acid = raining
 			if acid:
 				for body in bodies.duplicate():
-					if body.alive and body is not Helper and not city.covered(body.place):
+					if body.alive and body is not Helper and city.leaks(body.place):
 						body.hurt((3.2 if body == player else 5.0) * delta, null)
 						if over:
 							return
@@ -1417,7 +1428,7 @@ func _tick_event(delta: float) -> void:
 			if fposmod(event_clock, 27) < fposmod(event_clock - delta, 27) and event_clock > 5:
 				var spot := _near(player.place, 9)
 				fx.ring(spot, 8, Color(1, 0.3, 0.2), 3)
-				say("It is coming down. Move", Color(1, 0.4, 0.3))
+				say("It is going to ram the hull. Move", Color(1, 0.4, 0.3))
 				Sfx.play("siren", spot)
 				bolts_from_above.append({at = spot, left = 3.0})
 	for strike in bolts_from_above.duplicate():

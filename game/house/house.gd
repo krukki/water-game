@@ -147,7 +147,7 @@ func step(delta: float) -> void:
 				break
 		if stepped > 2.2:
 			stepped = 0
-			Sfx.play("splash" if view.flood.visible else "step")
+			Sfx.play("step")
 	if scene:
 		scene_time += delta
 	if scene == "chair":
@@ -199,13 +199,15 @@ func _step_chair(delta: float) -> void:
 		if view.recline == 0:
 			view.recline = 1.0
 			Sfx.play("chair")
-		me.recline = minf(0.5, me.recline + delta * 1.1) if t < 50 else 0.5
+		me.recline = minf(0.4, me.recline + delta * 0.9) if t < 50 else 0.4
+		me.position = seat + SIT + Vector3(0, 0, -0.15 * me.recline)
 	if t > SEATED[3] and t - delta <= SEATED[3]:
 		view.work(1.0)
 	if t > SEATED[4] and menu == null:
 		_open_menu("chair")
 
-const SIT := Vector3(0, -0.02, 0.02)
+## Where the hips go, seen from the middle of the chair. They slide back a little as it leans.
+const SIT := Vector3(0, 0, -0.10)
 
 ## Straight to the menu, or straight back to your feet.
 func skip() -> void:
@@ -305,7 +307,7 @@ func _open_menu(id: String) -> void:
 	var data := save.data
 	if not _open(id):
 		var room: Dictionary = Data.ROOMS[id]
-		_show(room.name, "Flooded and broken. %s once repaired. You have %d salvage." % [room.about, data.salvage], [{text = "Pump it out and repair it", price = room.cost, off = data.salvage < room.cost, do = func():
+		_show(room.name, "Sealed and broken. %s once repaired. You have %d salvage." % [room.about, data.salvage], [{text = "Open it up and repair it", price = room.cost, off = data.salvage < room.cost, do = func():
 			if _pay(room.cost):
 				data.rooms.append(id)
 				_changed(id)}])

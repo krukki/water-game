@@ -69,7 +69,7 @@ func pace() -> float:
 	return now * (0.55 if run.water - place.y > 0.6 else 1.0)
 
 func settle(delta: float) -> void:
-	position = Vector3(place.x, maxf(place.y, run.water - 1.1), place.z)
+	position = place
 	rotation.y = lerp_angle(rotation.y, heading, minf(1, 12 * delta))
 	show_pose(delta)
 

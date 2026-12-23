@@ -114,6 +114,25 @@ def bubble(pitch):
     return np.sin(TAU * np.cumsum(pitch * (1 + 5 * time)) / R) * np.sin(np.pi * time / 0.12) ** 2
 
 
+def blub(pitch, seconds=0.2):
+    """A big slow bubble. Small quick ones sound like birds when they are alone."""
+    time = t(seconds)
+    return np.sin(TAU * np.cumsum(pitch * (1 + 0.35 * time / seconds)) / R) * np.sin(np.pi * time / seconds) ** 2
+
+
+def blubs(count, seconds=1.0, low=90, high=260):
+    return mix(*[(rng.uniform(0, 1) * seconds, blub(rng.uniform(low, high), rng.uniform(0.10, 0.24)) * rng.uniform(0.4, 1)) for _ in range(count)])
+
+
+def groan(seconds, pitch):
+    """Metal and glass that bend under the weight of the sea."""
+    time = t(seconds)
+    line = pitch * (1 + 0.10 * np.sin(TAU * 0.7 * time + rng.uniform(0, 6)) + 0.04 * band(noise(seconds), None, 9) * 40)
+    grip = 0.5 + 0.5 * np.clip(band(noise(seconds), None, 14) * 60, -1, 1)
+    x = drive(np.sin(TAU * np.cumsum(line) / R) + 0.5 * np.sin(TAU * np.cumsum(line * 2.76) / R), 3) * grip
+    return room(band(x, 40, 520) * np.sin(np.pi * time / seconds) ** 0.7, 2.2, 1.3, 700)
+
+
 # ---- guns
 
 def shot(crack, crack_band, body, thump, thump_tau, metal, tail, wet, push):
@@ -155,7 +174,7 @@ def fights():
         v = rng.uniform(0.9, 1.1)
         save("hit_%d" % i, drive(mix(fade(sweep(0.12, 320 * v, 80, 0.015), 0.03), fade(band(noise(0.12), 500, 2800), 0.016) * 1.6, (0.012, fade(band(noise(0.1), 250, 900), 0.03) * 1.4)), 2))
         save("step_%d" % i, mix(fade(sweep(0.1, 150 * v, 70, 0.02), 0.025) * 0.8, fade(band(noise(0.1), 300, 1800), 0.018), (0.035, fade(band(noise(0.08), 1500, 5000), 0.012) * 0.35)))
-        save("splash_%d" % i, mix(fade(band(noise(0.35), 400, 3200), 0.08, 0.012), *[(rng.uniform(0.02, 0.25), bubble(rng.uniform(400, 1100)) * 0.45) for _ in range(6)]))
+        save("splash_%d" % i, mix(fade(band(noise(0.35), 400, 3200), 0.08, 0.012), *[(rng.uniform(0.02, 0.25), bubble(rng.uniform(220, 560)) * 0.5) for _ in range(6)]))
         save("hurt_%d" % i, mix(drive(fade(sweep(0.25, 170, 48, 0.03), 0.07) + fade(band(noise(0.25), 200, 1500), 0.035) * 1.5, 3), (0.02, voice(0.26, [190 * v, 235 * v, 150 * v], "ax", 0.5) * 0.55)))
     for i in range(1, 6):
         v = rng.uniform(0.62, 1.25)
@@ -179,7 +198,7 @@ def fights():
 
 
 def sum_bubbles(count):
-    return mix(*[(rng.uniform(0, 0.4), bubble(rng.uniform(300, 1300))) for _ in range(count)])
+    return mix(*[(rng.uniform(0, 0.4), bubble(rng.uniform(160, 520))) for _ in range(count)])
 
 
 def crackle(seconds, rate):
@@ -266,17 +285,50 @@ def whole_waves(pitch, seconds):
 
 
 def places():
-    s = 12.0
-    murmur = steady(s, lambda n: band(noise(n), 250, 1100) * (0.6 + 0.4 * np.interp(t(n), np.arange(0, n + 1, 0.23), rng.uniform(0, 1, len(np.arange(0, n + 1, 0.23))))))
-    air = steady(s, lambda n: band(noise(n), 40, 320))
-    neon = drive(whole_waves(100, s) + 0.5 * whole_waves(200, s), 5) * 0.05
-    far = [(rng.uniform(0, s - 1), band(room(voice(rng.uniform(0.3, 0.8), [rng.uniform(110, 260) for _ in range(4)], list(rng.choice(list("aouei"), 4)), 0.2), 1.2, 1.5), 250, 1500) * rng.uniform(0.05, 0.13)) for _ in range(16)]
-    drips = [(rng.uniform(0, s - 1), room(bubble(rng.uniform(900, 1900)), 1.2, 0.9) * rng.uniform(0.08, 0.2)) for _ in range(9)]
-    save("market", loop(mix(murmur * 0.35, air * 1.1, neon, *far, *drips), s), 0.5)
+    def swell(seconds, every, low=0.25):
+        """A line that rises and falls like small waves, and repeats."""
+        n = int(seconds / every)
+        dots = rng.uniform(low, 1, n)
+        return lambda count: np.interp(np.arange(count) / R / every % n, np.arange(n + 1), np.append(dots, dots[0]))
+
+    def lapping(seconds, every, low, high):
+        rise = swell(seconds, every, 0.05)
+        return steady(seconds, lambda n: band(noise(n), low, high)) * rise(int(seconds * R)) ** 2
+
+    def far_blubs(seconds, many, loud):
+        return [(rng.uniform(0, seconds - 1), room(blubs(rng.integers(3, 8), 0.9, 80, 230), 1.4, 0.8, 800) * rng.uniform(0.5, 1) * loud) for _ in range(many)]
+
+    # The market: people behind walls, and the sea against the glass.
+    s = 16.0
+    murmur = steady(s, lambda n: band(noise(n), 180, 620)) * swell(s, 0.25, 0.5)(int(s * R))
+    air = steady(s, lambda n: band(noise(n), 40, 260))
+    neon = drive(whole_waves(100, s) + 0.5 * whole_waves(200, s), 3) * 0.035
+    sea = steady(s, lambda n: band(noise(n), 25, 120)) * swell(s, 2.0, 0.5)(int(s * R))
+    bends = [(when, groan(rng.uniform(1.6, 2.6), rng.uniform(52, 84)) * 0.13) for when in (2.5, 11.0)]
+    save("market", loop(mix(murmur * 0.22, air * 0.9, neon, sea * 2.2, lapping(s, 0.8, 160, 620) * 0.75, *bends, *far_blubs(s, 7, 0.20)), s), 0.5)
+    # At the edge of a pool.
+    s = 9.0
+    save("pool", loop(mix(lapping(s, 0.45, 180, 760) * 1.3, lapping(s, 0.75, 120, 420) * 1.5, *far_blubs(s, 9, 0.26)), s), 0.55)
+    # Under water, inside your helmet: the deep, and your own breath.
+    s = 8.4
+    deep = steady(s, lambda n: band(noise(n), 25, 150)) * 2.0
+    breaths = []
+    for i in range(2):
+        long = 1.3
+        pull = band(noise(long), 260, 900) * np.sin(np.pi * t(long) / long) ** 1.2
+        breaths += [(i * s / 2, pull * 0.42), (i * s / 2 + 1.75, blubs(26, 1.5, 85, 300) * 0.30), (i * s / 2 + 1.7, band(noise(1.7), 90, 380) * np.sin(np.pi * t(1.7) / 1.7) * 0.5)]
+    save("under", loop(mix(deep, whole_waves(48, s) * 0.12, *breaths), s), 0.55)
+    # Home: the same sea, but calm.
     s = 14.0
     deep = steady(s, lambda n: band(noise(n), 30, 170)) * 2.2 * (0.8 + 0.2 * whole_waves(1 / 7, s))
-    creak = [(rng.uniform(0, s - 2), room(band(voice(rng.uniform(0.5, 1.1), [rng.uniform(60, 90), rng.uniform(75, 130), 60], "uo", 0.1, 0.6), 80, 700), 1.8, 1.2, 1200) * 0.10) for _ in range(4)]
-    save("house", loop(mix(deep, whole_waves(55, s) * 0.12, whole_waves(82.5, s) * 0.06, *creak, *[(rng.uniform(0, s - 1), sum_bubbles(8) * 0.10) for _ in range(5)]), s), 0.5)
+    save("house", loop(mix(deep, whole_waves(55, s) * 0.12, whole_waves(82.5, s) * 0.06, lapping(s, 0.7, 150, 520) * 0.7, (4.0, groan(2.0, 58) * 0.12), *far_blubs(s, 5, 0.20)), s), 0.5)
+    for i in range(1, 4):
+        save("creak_%d" % i, mix(groan(rng.uniform(1.2, 2.0), rng.uniform(56, 98)), (0.0, clank((180, 310), 0.05, 0.3) * 0.25)))
+        v = rng.uniform(0.9, 1.1)
+        save("swim_%d" % i, mix(fade(band(noise(0.5), 160, 900 * v), 0.13, 0.03) * 1.3, (0.05, blubs(8, 0.35, 120, 360) * 0.5)))
+    down = band(noise(0.30), 300, 2600) * np.minimum(1, t(0.30) / 0.02) * np.minimum(1, (0.30 - t(0.30)) / 0.05)
+    save("helmet_shut", mix((0.0, clank((420, 900), 0.02, 0.6) * 0.4), down * 0.45, (0.26, clank((240, 520, 1100), 0.045, 0.7, 2.2)), (0.36, fade(band(noise(0.5), 1200, 6000), 0.12, 0.01) * 0.5), (0.6, blubs(6, 0.4) * 0.4)))
+    save("helmet_open", mix(fade(band(noise(0.45), 900, 6000), 0.10, 0.004) * 0.8, (0.05, clank((300, 640, 1250), 0.035, 0.7, 1.8) * 0.9), (0.12, down * 0.35), (0.3, fade(band(noise(0.5), 300, 2200), 0.12, 0.02) * 0.5)))
     s = 8.0
     pulse = whole_waves(41, s) * (0.5 + 0.5 * whole_waves(2, s)) + 0.5 * whole_waves(61.5, s) * (0.5 + 0.5 * whole_waves(1, s)) + 0.25 * whole_waves(436, s) * (0.5 + 0.5 * whole_waves(0.5, s)) * 0.4 + 0.25 * whole_waves(463, s) * (0.5 - 0.5 * whole_waves(0.5, s)) * 0.4
     save("tension", drive(pulse, 1.6), 0.5)

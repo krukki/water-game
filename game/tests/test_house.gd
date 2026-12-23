@@ -43,6 +43,41 @@ func test_sitting_in_the_chair_shows_you_sitting() -> void:
 	check(house._stands(house.place), "on free floor")
 	_end(house)
 
+## How deep a spot is inside a box that is part of the chair. Below zero it is outside.
+func _inside(spot: Vector3, middle: Vector3, size: Vector3, tilt: float) -> float:
+	var at := (Basis(Vector3.RIGHT, tilt).inverse() * (spot - middle)).abs()
+	return minf(size.x / 2 - at.x, minf(size.y / 2 - at.y, size.z / 2 - at.z))
+
+func test_you_sit_on_the_chair_and_not_in_it() -> void:
+	var house := _house()
+	house.use("chair")
+	_wait(house, 4.0)
+	var chair: Node3D = house.view.chair.back.get_parent()
+	var lowest := {}
+	for joint in ["hips", "legR", "legL", "shinR", "shinL", "footR", "footL"]:
+		var part: MeshInstance3D = house.view.me.joints[joint]
+		lowest[joint] = 9.0
+		for i in part.mesh.get_surface_count():
+			for corner in part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				var spot: Vector3 = chair.global_transform.affine_inverse() * (part.global_transform * corner)
+				lowest[joint] = minf(lowest[joint], spot.y)
+				for each in SEAT:
+					var deep := _inside(spot, each[0], each[1], each[2])
+					if deep > 0.045:
+						problems.append("%s is %.0f cm inside the %s" % [joint, deep * 100, each[3]])
+						_end(house)
+						return
+	near(lowest.legR, 0.60, "thighs rest on the seat", 0.05)
+	near(lowest.footR, 0.235, "feet rest on the plate", 0.05)
+	_end(house)
+
+## The same boxes as in tools/models/things.py.
+const SEAT := [
+	[Vector3(0, 0.52, 0.065), Vector3(0.66, 0.16, 0.45), 0.0, "seat"],
+	[Vector3(0, 0.418, -0.228), Vector3(0.54, 0.36, 0.10), 0.5, "leg rest"],
+	[Vector3(0, 0.20, -0.53), Vector3(0.6, 0.07, 0.34), 0.0, "foot plate"],
+]
+
 func test_the_chair_can_be_skipped() -> void:
 	var house := _house()
 	house.use("chair")
@@ -144,4 +179,19 @@ func test_every_station_opens() -> void:
 			house.menu.close()
 			_wait(house, 2.0)
 			same(house.scene, "", "%s lets go" % id)
+		_end(house)
+
+func test_the_only_water_in_the_house_is_the_basin_of_the_submarine() -> void:
+	for rooms in [[], ["crew", "range"]]:
+		var house := _house(rooms)
+		var seen := 0
+		for one in house.view.find_children("*", "MeshInstance3D", true, false):
+			if one.mesh is PlaneMesh and one.material_override is ShaderMaterial and one.material_override.shader.code == CityView.WATER_SHADER:
+				seen += 1
+				var size: Vector2 = one.mesh.size
+				check(House.POOL.grow(0.01).encloses(Rect2(Vector2(one.global_position.x, one.global_position.z) - size / 2, size)), "water lies on the floor")
+				check(one.global_position.y < 0, "water stands above the floor")
+		same(seen, 1, "one sheet of water")
+		for label in house.view.find_children("*", "Label3D", true, false):
+			check("FLOOD" not in label.text, "a sign says %s" % label.text)
 		_end(house)

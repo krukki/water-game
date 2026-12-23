@@ -38,7 +38,7 @@ func test_enemies_have_a_light_of_their_own() -> void:
 	run.add_child(view)
 	var own := _all(run).filter(func(n): return n is DirectionalLight3D and n.light_cull_mask == Night.PEOPLE)
 	same(own.size(), 1, "one light only for people")
-	var enemy := run.spawn("scrapper", Vector3(24.5, 0, 23.5))
+	var enemy := run.spawn("scrapper", Vector3(44.5, 0, 40.5))
 	for part in enemy.look.meshes:
 		check(part.layers & Night.PEOPLE, "an enemy is lit by it")
 	for each in _all(view):

@@ -7,15 +7,16 @@ const SOUNDS := {
 	"pump": [1, 0.55], "mag_out": [1, 0.4], "mag_in": [1, 0.5], "rack": [1, 0.5], "shell_in": [3, 0.45], "casing": [3, 0.12], "dry": [1, 0.4], "draw": [1, 0.35],
 	"hit": [3, 0.45], "head": [1, 0.6], "kill": [1, 0.6], "hurt": [3, 0.6], "fall": [5, 0.6], "shout": [5, 0.45], "slash": [1, 0.55], "bolt": [1, 0.4],
 	"boom": [1, 0.95], "zap": [1, 0.45], "static": [1, 0.45], "dash": [1, 0.5], "jump": [1, 0.25], "land": [1, 0.4], "beat": [1, 0.7],
-	"step": [3, 0.2], "splash": [3, 0.28], "bubble": [3, 0.3], "whale": [1, 0.5],
+	"step": [3, 0.2], "splash": [3, 0.28], "swim": [3, 0.4], "helmet_shut": [1, 0.55], "helmet_open": [1, 0.5], "bubble": [3, 0.3], "whale": [1, 0.5],
 	"pickup": [1, 0.35], "chip": [1, 0.5], "level": [1, 0.5], "deal": [1, 0.55], "alarm": [1, 0.4], "siren": [1, 0.45], "boss": [1, 0.9], "charge": [1, 0.55],
 	"hack": [1, 0.35], "power": [1, 0.5], "place": [1, 0.5], "tick": [1, 0.3], "ui": [1, 0.35], "win": [1, 0.6], "lose": [1, 0.6],
 	"lift": [1, 0.6], "chair": [1, 0.5], "arm": [1, 0.5], "board": [1, 0.45],
-	"market": [1, 0.5], "house": [1, 0.55], "tension": [1, 0.5], "engine": [1, 0.5], "music_fight": [1, 0.42], "music_house": [1, 0.42],
+	"creak": [3, 0.5], "pool": [1, 0.6], "under": [1, 0.75],
+	"market": [1, 0.55], "house": [1, 0.55], "tension": [1, 0.5], "engine": [1, 0.5], "music_fight": [1, 0.42], "music_house": [1, 0.42],
 }
-const LOOPS := ["market", "house", "tension", "engine", "music_fight", "music_house"]
+const LOOPS := ["market", "pool", "under", "house", "tension", "engine", "music_fight", "music_house"]
 ## Repeats of these are left out when they come too close together.
-const APART := {"step": 90, "casing": 60, "fall": 60, "shout": 700, "hurt": 160, "bolt": 45, "splash": 110}
+const APART := {"step": 90, "casing": 60, "fall": 60, "shout": 700, "hurt": 160, "bolt": 45, "splash": 110, "swim": 200}
 
 var spare: Array[AudioStreamPlayer] = []
 var spare_3d: Array[AudioStreamPlayer3D] = []
@@ -105,12 +106,14 @@ func on_the_way() -> void:
 	loop("house", 0.5)
 	loop("engine", 0.9)
 
-## What to hear on a mission. All from 0 to 1, but danger starts at 1.
-func in_market(under_water: bool, danger: float, health: float, fighting: float) -> void:
+## What to hear on a mission. All from 0 to 1, but danger starts at 1. pool: how near the water is.
+func in_market(under_water: bool, danger: float, health: float, fighting: float, pool := 0.0) -> void:
 	loop("house", 0)
 	loop("music_house", 0)
 	loop("engine", 0)
-	loop("market", 0.8)
+	loop("market", 0.25 if under_water else 0.9)
+	loop("pool", 0.0 if under_water else pool)
+	loop("under", 1.0 if under_water else 0.0)
 	loop("tension", clampf((danger - 1.6) / 3, 0, 0.7))
 	loop("music_fight", 0.45 + 0.55 * fighting)
 	clear = 520.0 if under_water else lerpf(900, 20000, clampf(health * 3.4, 0, 1))

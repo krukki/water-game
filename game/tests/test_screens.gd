@@ -65,22 +65,48 @@ func test_crew_do_not_stand_in_your_face() -> void:
 			check(gap.normalized().dot(run.player.facing()) < 0.5, "map %d: %s blocks the view" % [number, friend.title])
 		run.free()
 
-func test_the_helmet_fills_with_water_as_you_are_hurt() -> void:
+func test_the_helmet_never_fills_with_water() -> void:
+	var visor := Visor.new()
+	check(not ("level" in visor), "there is no water inside the glass")
+	check(not ("uniform float level" in Visor.GLASS), "and none is drawn")
+	visor.free()
+
+func test_the_helmet_closes_under_water_and_opens_again() -> void:
 	var root := _screen()
 	var visor := Visor.new()
 	root.add_child(visor)
-	var high := []
-	for part in [1.0, 0.6, 0.15]:
-		for i in 120:
-			visor.live(1 / 30.0, part, 9.0)
-		high.append(visor.level)
-	near(high[0], 0.0, "dry at full health", 0.01)
-	check(high[2] > high[1] + 0.05 and high[1] > 0.05, "the water rises: %s" % str(high))
-	check(high[2] < 0.4, "but you can still see: %.2f" % high[2])
-	for i in 120:
-		visor.live(1 / 30.0, 1.0, 9.0)
-	near(visor.level, 0.0, "healing pumps it out", 0.01)
+	for i in 60:
+		visor.live(1 / 30.0, 0.1, 0.0)
+	near(visor.shut, 0.0, "being hurt does not close it", 0.01)
+	for i in 30:
+		visor.live(1 / 30.0, 1.0, 9.0, 0.0, true)
+	near(visor.shut, 1.0, "closed within a second", 0.01)
+	for i in 30:
+		visor.live(1 / 30.0, 1.0, 9.0, 0.0, false)
+	near(visor.shut, 0.0, "open within a second", 0.01)
+	check(visor.drops > 0, "the last drops run off")
 	root.free()
+
+func test_the_run_knows_when_your_head_is_under() -> void:
+	var run := Run.new()
+	run.manual = true
+	var save := Save.new("user://test_screens.json")
+	save.data = Save.DEFAULTS.duplicate(true)
+	run.setup(save, {number = 3, objective = "data", boss = "warden", event = "calm", rivals = []})
+	check(not run.under_water(), "the dock is dry")
+	run.player.place = Vector3(33.5, City.CANAL, 66.5)
+	run.player.position = run.player.place
+	for i in 60:
+		run.step(1 / 30.0)
+	check(run.under_water(), "you walk on the bottom of the pool, with the water over your head")
+	near(run.player.place.y, City.CANAL, "on the bottom", 0.05)
+	var highest := -9.0
+	for i in 90:
+		run.player.controls.jump = i % 12 == 0
+		run.step(1 / 30.0)
+		highest = maxf(highest, run.player.eyes().y)
+	check(highest > run.water + 0.2, "swimming up brings you to the air, at %.2f" % highest)
+	run.free()
 
 func test_the_glass_cracks_and_mends() -> void:
 	var root := _screen()

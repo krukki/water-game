@@ -3,13 +3,17 @@ extends Node3D
 ## godot --path game res://tests/fight.tscn -- <gun>[+gun] <name:moment[:look]> ...
 ## A moment is a number of steps of 1/60 s after everyone is in place. look is one of
 ## calm, shoot, reload, aim, dead. ENEMIES lists who is there, HP your health, BOSS a boss.
-const HERE := Vector3(24.5, 0, 23.5)
+## AT=x,y,z puts everyone somewhere else.
+var here := Vector3(44.5, 0, 40.5)
 
 func _ready() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
 	var words := OS.get_cmdline_user_args()
+	if OS.has_environment("AT"):
+		var at := OS.get_environment("AT").split_floats(",")
+		here = Vector3(at[0], at[1], at[2])
 	Sea.time = Sea.DAY * float(OS.get_environment("HOUR") if OS.has_environment("HOUR") else "0.4")
 	var save := Save.new("user://fight.json")
 	save.data = Save.DEFAULTS.duplicate(true)
@@ -35,15 +39,17 @@ func _go() -> void:
 	for body in run.bodies.duplicate():
 		if body is Enemy:
 			run.remove(body)
-	run.player.place = HERE
+	run.player.place = here
 	run.player.yaw = -PI / 2
+	if run.event == "acid_rain":
+		run.event_clock = 36
 	run.player.health = float(OS.get_environment("HP")) if OS.has_environment("HP") else run.player.max_health
 	var gun: Dictionary = Data.fuse(words[0].get_slice("+", 0), words[0].get_slice("+", 1)) if "+" in words[0] else Data.GUNS[words[0]]
 	run.player.guns = [Gun.new(gun)] as Array[Gun]
 	var kinds := OS.get_environment("ENEMIES").split(" ", false) if OS.has_environment("ENEMIES") else PackedStringArray(["scrapper", "gunner", "enforcer", "skimmer", "diver"])
 	var there: Array[Body] = []
 	for i in kinds.size():
-		var spot := run.city.walk(HERE, Vector3(5 + (i % 2) * 2.5, 0, (i - (kinds.size() - 1) / 2.0) * 1.7))
+		var spot := run.city.walk(here, Vector3(5 + (i % 2) * 2.5, 0, (i - (kinds.size() - 1) / 2.0) * 1.7))
 		if kinds[i] == "diver":
 			there.append(run._add_diver("vex", spot))
 			there[-1].team = "hunter"
@@ -51,7 +57,7 @@ func _go() -> void:
 			there.append(run.spawn(kinds[i], spot))
 	if OS.has_environment("BOSS"):
 		run.wake_boss()
-		run.boss.place = run.city.walk(HERE, Vector3(7, 0, 0))
+		run.boss.place = run.city.walk(here, Vector3(7, 0, 0))
 		run.boss.wait = 0.3
 		there.append(run.boss)
 	for each in there:

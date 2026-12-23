@@ -6,6 +6,9 @@ const EYES := 1.62
 const GRAVITY := 22.0
 const JUMP := 8.3
 const SPEED := 8.8
+## Under water you fall slowly, and swim up a stroke at a time.
+const WATER_GRAVITY := 7.0
+const STROKE := 4.6
 const SLIDE := 19.0
 
 var controls := {move = Vector2.ZERO, jump = false, fire = false, use = false, dash = false, aim = false}
@@ -187,18 +190,18 @@ func _walk(delta: float) -> void:
 	for i in pieces:
 		_slide(by / pieces)
 
-	# Deep water carries you, so that you can always reach a ramp.
-	var swim := run.water - 1.25
-	if on_floor or place.y <= swim + 0.05:
+	# You walk on the bottom of deep water, and every jump there is a stroke up.
+	var swimming := depth > 1.2
+	if on_floor or swimming:
 		jumps_left = int(build.of("jumps"))
 	if controls.jump and jumps_left > 0:
 		jumps_left -= 1
-		fall_speed = JUMP
-		Sfx.play("jump")
+		fall_speed = JUMP if on_floor or depth < 1.6 else STROKE
+		Sfx.play("swim" if swimming else "jump")
 		on_floor = false
-	fall_speed -= GRAVITY * delta
-	if place.y < swim:
-		fall_speed = maxf(fall_speed, 2.5)
+	fall_speed -= (WATER_GRAVITY if swimming else GRAVITY) * delta
+	if swimming:
+		fall_speed = clampf(fall_speed, -3.0, 5.5)
 	var up := place.y + fall_speed * delta
 	if fall_speed > 0 and run.city.blocks(place.x, place.z, up, tall) and not run.city.blocks(place.x, place.z, place.y, tall):
 		fall_speed = 0

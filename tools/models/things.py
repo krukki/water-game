@@ -5,6 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import Model
+from mathutils import Vector
 
 TAU = math.tau
 
@@ -487,23 +488,41 @@ def submarine():
         p.ring(r, 0.055, (0, 0, z), "8a93a3", "metal", turn=(90, 0, 0), sides=28, squash=0.95)
     p.ball(0.95, (0, 0.1, -2.7), "0b2a35", "glass", size=(1, 0.95, 0.9), detail=3)
     p.ring(0.95, 0.12, (0, 0.1, -2.55), "c9a24a", "metal", turn=(90, 0, 0), sides=24)
+    # Brass bars over the nose, bent like the glass under them.
     for a in range(0, 360, 60):
-        p.box((0.06, 0.95, 0.05), (math.sin(math.radians(a)) * 0.45, 0.1 + math.cos(math.radians(a)) * 0.45, -3.38 + 0.1), "c9a24a", "metal", turn=(0, 0, -a), bevel=0)
+        x, y = math.sin(math.radians(a)), math.cos(math.radians(a))
+        bend = [math.radians(d) for d in (14, 28, 42, 56, 70, 82)]
+        p.tube([(0.965 * math.sin(d) * x, 0.1 + 0.917 * math.sin(d) * y, -2.7 - 0.868 * math.cos(d)) for d in bend], 0.036, "c9a24a", "metal")
+    p.ring(0.235, 0.04, (0, 0.1, -3.542), "c9a24a", "metal", turn=(90, 0, 0), sides=16)
     p.box((1.0, 0.95, 1.9), (0, 1.65, 0.2), "ffffff", "tint", bevel=0.18, top=(0.8, 0.8))
     p.cyl(0.06, 1.1, (0.15, 2.5, 0.3), "5b6672", "metal", sides=8)
     p.box((0.22, 0.16, 0.3), (0.15, 3.05, 0.22), "5b6672", "metal", bevel=0.03)
     p.cyl(0.07, 0.03, (0.15, 3.05, 0.06), "ffffff", "glow", turn=(90, 0, 0), sides=8)
-    for i in range(4):
-        p.ring(0.24, 0.05, (1.33 - abs(i - 1.5) * 0.06, 0.25, -1.3 + i * 0.85), "c9a24a", "metal", turn=(0, 0, 90), sides=14, mirror=True)
-        p.cyl(0.21, 0.04, (1.34 - abs(i - 1.5) * 0.06, 0.25, -1.3 + i * 0.85), "ffe9a0", "lit", turn=(0, 0, 90), sides=12, mirror=True)
+    # One big round window between each two hoops, bulging out of the hull and turned the way the hull is there.
+    for z in (-1.05, 0.05, 1.15):
+        y = 0.30
+        x = 1.4 * math.sqrt(1 - (y / 1.33) ** 2 - (z / 3.5) ** 2)
+        out = Vector((x / 1.4 ** 2, y / 1.33 ** 2, z / 3.5 ** 2)).normalized()
+        turn = tuple(math.degrees(a) for a in Vector((0, 1, 0)).rotation_difference(out).to_euler("YXZ"))
+        at = Vector((x, y, z))
+        p.cyl(0.40, 0.10, tuple(at + out * 0.02), "5b6672", "metal", turn=turn, sides=24, bevel=0.02, mirror=True)
+        p.ring(0.33, 0.062, tuple(at + out * 0.075), "c9a24a", "metal", turn=turn, sides=24, mirror=True)
+        p.ball(0.30, tuple(at + out * 0.07), "ffd98a", "lit", size=(1, 0.34, 1), turn=turn, detail=4, mirror=True, keep=lambda c: c.y > 0)
+        for i in range(8):
+            a = math.tau * (i + 0.5) / 8
+            side = Vector((math.cos(a) * 0.33, 0, math.sin(a) * 0.33))
+            side.rotate(Vector((0, 1, 0)).rotation_difference(out))
+            p.ball(0.026, tuple(at + out * 0.135 + side), "f0d890", "metal", detail=0, mirror=True)
     p.box((1.5, 0.14, 0.9), (1.6, 0, 2.2), "5b6672", "metal", bevel=0.04, top=(0.8, 0.7), mirror=True)
     p.box((0.14, 1.5, 0.9), (0, 0.95, 2.7), "5b6672", "metal", bevel=0.04)
     p.ring(0.75, 0.1, (0, 0, 3.55), "c9a24a", "metal", turn=(90, 0, 0), sides=20)
-    p.box((0.05, 0.05, 4.4), (1.28, -0.45, 0), "ffffff", "glow", bevel=0.01, mirror=True)
+    p.tube([(1.4 * math.sqrt(1 - (0.45 / 1.33) ** 2 - (z / 3.5) ** 2) + 0.01, -0.45, z) for z in [i * 0.4 - 2.4 for i in range(13)]], 0.035, "ffffff", "glow", mirror=True)
     for x in (-0.55, 0.55):
         p.cyl(0.2, 0.3, (x, -0.95, -2.35), "5b6672", "metal", turn=(90, 0, 0), sides=10)
         p.cyl(0.16, 0.04, (x, -0.95, -2.51), "fff6d0", "lit", turn=(90, 0, 0), sides=10)
     p.tube([(-1.1, -1.2, -1.8), (-1.15, -1.45, 0), (-1.1, -1.2, 1.8)], 0.09, "5b6672", "metal", mirror=True)
+    for z in (-1.3, 0, 1.3):
+        p.tube([(0.62, -1.0, z), (1.12, -1.45 + abs(z) * 0.13, z)], 0.06, "5b6672", "metal", mirror=True)
     screw = m.part("screw", (0, 0, 3.55), p)
     for i in range(4):
         screw.box((0.2, 0.68, 0.05), (math.sin(i * TAU / 4) * 0.34, math.cos(i * TAU / 4) * 0.34, 0), "c9a24a", "metal", turn=(0, 30, -i * 90), bevel=0.01)
@@ -575,11 +594,14 @@ def chair():
     p = m.part("base", (0, 0, 0))
     p.cyl(0.6, 0.12, (0, 0.06, 0), "3b4452", "metal", sides=16, bevel=0.03)
     p.cyl(0.14, 0.42, (0, 0.3, 0), "8a93a3", "metal", sides=10)
-    p.box((0.66, 0.16, 0.62), (0, 0.52, 0), "8a1f34", "rubber", bevel=0.06)
-    p.box((0.10, 0.08, 0.60), (0.42, 0.78, -0.02), "3b4452", "metal", bevel=0.02, mirror=True)
-    p.box((0.07, 0.30, 0.07), (0.42, 0.64, 0.12), "8a93a3", "metal", mirror=True)
-    p.box((0.54, 0.12, 0.55), (0, 0.36, -0.5), "8a1f34", "rubber", turn=(-38, 0, 0), bevel=0.05)
-    p.box((0.6, 0.07, 0.3), (0, 0.13, -0.78), "3b4452", "metal", bevel=0.02)
+    # Cut to the size of a diver: tests/test_house.gd checks that nobody sinks into it.
+    p.box((0.66, 0.16, 0.45), (0, 0.52, 0.065), "8a1f34", "rubber", bevel=0.05)
+    p.box((0.11, 0.08, 0.50), (0.40, 0.83, 0.02), "3b4452", "metal", bevel=0.02, mirror=True)
+    p.box((0.09, 0.03, 0.46), (0.40, 0.875, 0.02), "8a1f34", "rubber", bevel=0.012, mirror=True)
+    p.box((0.07, 0.30, 0.07), (0.40, 0.66, 0.14), "8a93a3", "metal", mirror=True)
+    p.box((0.54, 0.36, 0.10), (0, 0.418, -0.228), "8a1f34", "rubber", turn=(28.6, 0, 0), bevel=0.04)
+    p.box((0.6, 0.07, 0.34), (0, 0.20, -0.53), "3b4452", "metal", bevel=0.02)
+    p.box((0.10, 0.07, 0.45), (0, 0.17, -0.25), "8a93a3", "metal", mirror=False)
     back = m.part("back", (0, 0.56, 0.28), p)
     back.box((0.62, 0.86, 0.15), (0, 0.42, 0.05), "8a1f34", "rubber", bevel=0.06)
     for i in range(4):

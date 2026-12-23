@@ -72,3 +72,35 @@ func test_the_engine_is_only_heard_on_the_way() -> void:
 	sounds.on_the_way()
 	sounds.in_market(false, 1.0, 1.0, 0.0)
 	same(sounds.goals.engine, 0.0, "engine in the market")
+
+## A short high whistle over a quiet place sounds like a bird, and there are none down here.
+func test_there_are_no_birds_in_the_sea() -> void:
+	var sounds: Node = tree.root.get_node("Sfx")
+	for name in ["market", "house", "pool", "under"]:
+		check(sounds.SOUNDS.has(name), "there is no %s" % name)
+		if not sounds.SOUNDS.has(name):
+			continue
+		var wave := _samples(sounds.files(name)[0])
+		var whole := 0.0
+		var sharp := []
+		var now := 0.0
+		for i in range(1, wave.size()):
+			whole += float(wave[i]) * wave[i]
+			now += pow(wave[i] - wave[i - 1], 2)
+			if i % 2205 == 0:
+				sharp.append(now / 2205)
+				now = 0.0
+		sharp.sort()
+		check(sharp[-1] < whole / wave.size() * 0.02, "something whistles in %s: %.3f" % [name, sharp[-1] / (whole / wave.size())])
+
+func test_you_hear_the_water_when_you_are_near_it() -> void:
+	var sounds: Node = tree.root.get_node("Sfx")
+	sounds.in_market(false, 1.0, 1.0, 0.0, 0.0)
+	var far: float = sounds.goals.pool
+	sounds.in_market(false, 1.0, 1.0, 0.0, 1.0)
+	check(sounds.goals.pool > far + 0.4, "louder at the pool")
+	same(sounds.goals.under, 0.0, "nothing from inside the helmet in the air")
+	sounds.in_market(true, 1.0, 1.0, 0.0, 1.0)
+	check(sounds.goals.under > 0.5, "your breath under water")
+	sounds.at_home()
+	same(sounds.goals.under + sounds.goals.pool, 0.0, "not at home")

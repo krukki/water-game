@@ -38,6 +38,8 @@ class Person(Model):
             self.hands[i].box((0.09 * t, 0.07, 0.05), (0, -0.10, -0.035), glove, "rubber", bevel=0.018, turn=(25, 0, 0))
             self.hands[i].box((0.035, 0.07, 0.04), (-0.055 * side * t, -0.05, -0.05), glove, "rubber", bevel=0.012, turn=(30, 0, 0))
             self.legs[i].box((0.18 * t, 0.42, 0.21 * t), (0, -0.19, 0), trousers, cloth, bevel=0.04, top=(1.1, 1.1))
+            # A knee, so that nothing opens when the leg bends.
+            self.shins[i].ball(0.10 * t, (0, 0.0, 0.0), trousers, cloth, detail=1)
             self.shins[i].box((0.15 * t, 0.36, 0.17 * t), (0, -0.19, 0.01), trousers, cloth, bevel=0.035, top=(1.05, 1.05))
             self.shins[i].cyl(0.10 * t, 0.16, (0, -0.33, 0.01), boot, "rubber", sides=8, bevel=0.015, top=0.115 * t)
             self.feet[i].box((0.15 * t, 0.10, 0.30 * t), (0, -0.02, -0.05), boot, "rubber", bevel=0.03, top=(0.85, 0.75), slide=(0, 0.03))
@@ -92,14 +94,19 @@ def diver():
     m.fores[1].box((0.012, 0.08, 0.06), (-0.095, -0.10, -0.03), "ffffff", "glow", bevel=0)
     h = m.head
     h.cyl(0.07, 0.10, (0, 0.03, 0.01), "23272e", "rubber", sides=8)
-    h.ball(0.165, (0, 0.18, 0), "8fa1ad", "plate", size=(0.95, 1.05, 1.05))
-    h.ring(0.115, 0.028, (0, 0.18, -0.115), "c9a24a", "metal", turn=(90, 0, 0), sides=14)
-    h.ball(0.118, (0, 0.18, -0.085), "0b2a35", "glass", size=(1, 1, 0.75))
-    h.box((0.13, 0.022, 0.012), (0, 0.205, -0.176), "ffffff", "glow", bevel=0)
+    # The skull is open in front, and the glass is a dome of its own that stands out of the ring.
+    h.ball(0.165, (0, 0.18, 0), "8fa1ad", "plate", size=(0.95, 1.05, 1.05), detail=4, keep=lambda c: c.z > -0.085 or math.hypot(c.x, c.y) > 0.125)
+    h.cyl(0.125, 0.02, (0, 0.18, -0.080), "10151d", "rubber", turn=(90, 0, 0), sides=18)
+    h.ball(0.119, (0, 0.18, -0.085), "0b2a35", "glass", size=(1, 1, 1.05), detail=4, keep=lambda c: c.z < 0.0)
+    h.ring(0.122, 0.030, (0, 0.18, -0.105), "c9a24a", "metal", turn=(90, 0, 0), sides=20)
+    h.box((0.12, 0.020, 0.012), (0, 0.205, -0.205), "ffffff", "glow", bevel=0)
     h.cyl(0.045, 0.06, (0.155, 0.17, 0.01), "23272e", "rubber", turn=(0, 0, 90), sides=8, mirror=True)
-    h.box((0.05, 0.05, 0.10), (0.10, 0.325, -0.05), "23272e", "metal")
-    h.cyl(0.024, 0.02, (0.10, 0.325, -0.105), "fff2c0", "lit", turn=(90, 0, 0), sides=8)
-    h.box((0.035, 0.05, 0.25), (0, 0.345, 0.01), "ffffff", "tint", bevel=0.012)
+    h.box((0.05, 0.08, 0.10), (0.10, 0.31, -0.03), "23272e", "metal")
+    h.cyl(0.021, 0.02, (0.10, 0.325, -0.085), "fff2c0", "lit", turn=(90, 0, 0), sides=8)
+    for i in range(5):
+        # The crest follows the skull.
+        a = math.radians(-46 + i * 23)
+        h.box((0.035, 0.05, 0.085), (0, 0.18 + math.cos(a) * 0.180, math.sin(a) * 0.180), "ffffff", "tint", turn=(math.degrees(a), 0, 0), bevel=0.01)
     m.save()
 
 

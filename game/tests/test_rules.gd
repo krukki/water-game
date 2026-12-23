@@ -11,7 +11,7 @@ func test_clock_raises_danger_and_water() -> void:
 		check(clock.water_goal() >= water, "water never falls")
 		danger = clock.danger()
 		water = clock.water_goal()
-	check(clock.broken(), "dome breaks at zero")
+	check(clock.broken(), "the glass breaks at zero")
 	near(clock.water_goal(), Clock.WATER.max(), "highest water")
 	clock.tick(30)
 	check(clock.danger() > danger, "danger keeps rising in overtime")

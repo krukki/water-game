@@ -14,7 +14,6 @@ render_mode unshaded, cull_front, fog_disabled, shadows_disabled;
 uniform vec4 deep : source_color;
 uniform vec4 high : source_color;
 uniform float sun = 1.0;
-uniform float ribs = 0.0;
 varying vec3 way;
 void vertex() { way = VERTEX; }
 void fragment() {
@@ -26,11 +25,8 @@ void fragment() {
 	colour += high.rgb * max(rays, 0.0) * smoothstep(0.05, 0.8, up) * 0.9 * sun;
 	float top = smoothstep(0.72, 1.0, up);
 	float ripple = sin(to.x * 34.0 + TIME * 0.8) * sin(to.z * 29.0 - TIME * 0.6) + sin((to.x + to.z) * 47.0 + TIME);
-	colour += vec3(0.8, 1.0, 0.9) * step(0.9, ripple) * top * 0.55 * sun;
-	vec2 grid = vec2(atan(to.z, to.x) * 9.0 / 3.14159, asin(clamp(to.y, -1.0, 1.0)) * 5.5);
-	vec2 edge = abs(fract(grid) - 0.5);
-	float line = step(0.478, max(edge.x, edge.y)) * ribs;
-	ALBEDO = mix(colour, vec3(0.03, 0.04, 0.10), line);
+	colour += vec3(0.8, 1.0, 0.9) * smoothstep(0.7, 1.9, ripple) * top * 0.3 * sun;
+	ALBEDO = colour;
 }"
 const FISH_SHADER := "
 shader_type spatial;
@@ -87,7 +83,8 @@ var keep_out := Rect2()
 var ground: FastNoiseLite
 ## How bright it gets, for places with their own lamps.
 var brightness := 1.0
-var ribs := 0.0
+## How far a spot on the floor is from the nearest wall, for buildings that are not a box.
+var nearest := Callable()
 ## The side that has the windows. Everyone who passes, passes there. Nowhere means all around.
 var front := Vector3.ZERO
 ## How far above the floor they go by.
@@ -106,7 +103,7 @@ func start(options := {}) -> void:
 	floor_at = options.get("floor", floor_at)
 	middle = options.get("middle", middle)
 	keep_out = options.get("keep_out", keep_out)
-	ribs = options.get("ribs", 0.0)
+	nearest = options.get("nearest", nearest)
 	front = options.get("front", front)
 	pass_high = options.get("pass_high", pass_high)
 	ground = FastNoiseLite.new()
@@ -118,6 +115,8 @@ func start(options := {}) -> void:
 	_add_floor(options.get("reach", 110.0))
 	_add_plants(options.get("reach", 110.0), options.get("plants", 130))
 	_add_fish(options.get("fish", 1.0))
+	for each in options.get("near_fish", []):
+		_add_near_fish(each[0], each[1])
 	_add_bubbles(options.get("bubbles", 7))
 	_add_shafts()
 	light()
@@ -128,6 +127,8 @@ func height_at(x: float, z: float) -> float:
 	return floor_at + rough * clampf((_outside(x, z) - 1) / 14, 0.05, 1) + maxf(0, out - 60) * 0.16
 
 func _outside(x: float, z: float) -> float:
+	if nearest.is_valid():
+		return nearest.call(x, z)
 	if keep_out.size == Vector2.ZERO:
 		return 99
 	var gap := Vector2(maxf(keep_out.position.x - x, x - keep_out.end.x), maxf(keep_out.position.y - z, z - keep_out.end.y))
@@ -160,7 +161,6 @@ func _add_sky() -> void:
 	dome.mesh = ball
 	dome.position = middle
 	sky = _shader(SKY_SHADER)
-	sky.set_shader_parameter("ribs", ribs)
 	dome.material_override = sky
 	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dome)
@@ -309,6 +309,18 @@ func _add_fish(share: float) -> void:
 	add_child(angler)
 	drifters.append({node = angler, at = middle, phase = 0.0, kind = "angler"})
 
+## A small school that keeps circling one place, right outside its windows.
+func _add_near_fish(around: Vector3, wide: float) -> void:
+	var paint := _shader(FISH_SHADER)
+	paint.set_shader_parameter("skin", Paint.picture("plain"))
+	var many := _many(_whole_fish(["fish_orange", "fish_blue", "fish_silver", "fish_pink"][rng.randi() % 4]), paint, 14)
+	many.custom_aabb = AABB(around - Vector3.ONE * (wide + 8), Vector3.ONE * (wide + 8) * 2)
+	var offsets := PackedVector3Array()
+	for k in 14:
+		offsets.append(Vector3(rng.randfn(0, 0.5), rng.randfn(0, 0.5), rng.randfn(0, 2.0)))
+		many.multimesh.set_instance_custom_data(k, Color(rng.randf(), rng.randf(), 0, 0))
+	schools.append({many = many, offsets = offsets, wide = wide, around = around, high = 0.0, speed = rng.randf_range(1.6, 2.8) * (1 if rng.randf() < 0.5 else -1), phase = rng.randf() * TAU, size = rng.randf_range(0.9, 1.4)})
+
 static var fish_meshes := {}
 
 ## Body and tail as one mesh, so that a whole school is one draw.
@@ -411,13 +423,16 @@ func _process(delta: float) -> void:
 		var turn: float = school.phase + time * school.speed / school.wide
 		var many: MultiMesh = school.many.multimesh
 		var way := signf(school.speed)
-		var spread: Vector2 = Vector2(keep_out.size.x, keep_out.size.y) / 2 + Vector2.ONE * school.wide
+		var close: bool = school.has("around")
+		var centre: Vector3 = school.around if close else middle + Vector3(0, floor_at - middle.y + school.high, 0)
+		var spread: Vector2 = Vector2.ONE * school.wide if close else Vector2(keep_out.size.x, keep_out.size.y) / 2 + Vector2.ONE * school.wide
+		var climb := 0.4 if close else 1.6
 		for i in many.instance_count:
 			var off: Vector3 = school.offsets[i]
 			var angle: float = turn + off.z / school.wide * way
 			var wobble := sin(time * 0.6 + i) * 0.4
-			var at := middle + Vector3(cos(angle) * (spread.x + off.x + wobble), floor_at - middle.y + school.high + off.y + sin(angle * 3) * 1.6, sin(angle) * (spread.y + off.x))
-			var along := Vector3(-sin(angle) * spread.x, cos(angle * 3) * 1.6, cos(angle) * spread.y) * way
+			var at := centre + Vector3(cos(angle) * (spread.x + off.x + wobble), off.y + sin(angle * 3) * climb, sin(angle) * (spread.y + off.x + wobble))
+			var along := Vector3(-sin(angle) * spread.x, cos(angle * 3) * 3 * climb * 0.4, cos(angle) * spread.y) * way
 			many.set_instance_transform(i, Transform3D(Basis.looking_at(along) * Basis.from_scale(Vector3.ONE * school.size), at))
 	for each in drifters:
 		var node: Node3D = each.node

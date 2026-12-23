@@ -69,7 +69,7 @@ func test_the_boss_falling_as_you_fall() -> void:
 	same(run.save.data.escapes, 0, "escapes")
 	run.free()
 
-func test_leaving_without_the_goal_is_allowed_once_the_dome_breaks() -> void:
+func test_leaving_without_the_goal_is_allowed_once_the_glass_breaks() -> void:
 	var run := _run()
 	run.pot = 40
 	run.player.controls.use = true

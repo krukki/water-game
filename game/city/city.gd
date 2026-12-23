@@ -1,38 +1,54 @@
 class_name City
-## The market: one hand-made building in a dome, with a sunken canal, a street and two upper floors.
+## The market: spheres and capsules of glass and metal on the sea floor, joined by tunnels.
+## There is a street and a gallery above it, and a few pools that go deeper.
 ## The number only decides where the loot, the objective and the people are.
 ##
-## The building is a grid of 1 m tiles. Each tile holds a list of solid pieces from bottom to top,
-## four numbers each: bottom, top, and how much the top rises along x and along z (for stairs).
+## Inside, everything stands on a grid of 1 m tiles. Each tile holds a list of solid pieces from
+## bottom to top, four numbers each: bottom, top, and how much the top rises along x and along z
+## (for stairs). The last piece is what lies above the glass. The glass itself is exactly round.
 ## Rails stand on the lines between tiles. They stop feet, but not bullets.
 
-const WIDE := 72
-const DEEP := 56
+const WIDE := 102
+const DEEP := 78
 const STEP := 0.6
 const SLAB := 0.3
 ## Height of one floor.
 const UP := 5.0
 const CANAL := -3.0
-const ROOF := 15.0
+const ROOF := 16.0
 const RAIL := 1.0
 const HEAD := 1.9
-const LIFT := Rect2i(54, 26, 4, 4)
+const FLOORS := 2
+const LIFT := Rect2i(62, 37, 4, 4)
 const LIFT_SPEED := 3.2
-const LIFT_FLOORS: Array[float] = [0.0, UP, UP * 2]
+const LIFT_FLOORS: Array[float] = [0.0, UP]
+## Where you call it from, on each floor.
+const LIFT_CALLS: Array[Vector3] = [Vector3(60.5, 0, 41.5), Vector3(67.5, UP, 41.5)]
+## The line through the middle of the big hall.
+const MIDDLE := 39.0
+const TUNNEL := 3.3
+## The middle of each pool, and how wide it is.
+const POOLS := [[Vector2(38, 66), 8.0], [Vector2(56, 65), 4.0]]
 
 var number: int
 var rng := RandomNumberGenerator.new()
+## Every room is a capsule: all that lies within r of the line from a to b.
+## {name, kind: hall or tunnel, a, b, r, floor, glass}
+var shells: Array[Dictionary] = []
+## Which of them reach into each tile.
+var near: Array[PackedByteArray] = []
 var solid: Array[PackedFloat32Array] = []
 ## The looks of each solid piece, in the same order, as a place in STYLES.
 var style: Array[PackedByteArray] = []
 ## One bit for each floor: a rail on the low x side, or on the low z side, of the tile.
 var rail_x := PackedInt32Array()
 var rail_z := PackedInt32Array()
-var dock := Vector3(5.5, UP, 27.5)
+var dock := Vector3(6.5, UP, 39.5)
 ## Places by use: main, extra, chest, bench, idol, creature, camera, rival, ghost.
 var spots := {}
 ## Furniture for the view: [kind, middle of its foot, quarter turns, variation]
 var props: Array[Array] = []
+## The shops: {box, level, wall, floor, south, index}
 var rooms: Array[Dictionary] = []
 
 var lift := 0.0
@@ -46,7 +62,7 @@ var many := PackedByteArray()
 ## Steps from every place to the dock, or -1 where you cannot walk.
 var home := PackedInt32Array()
 
-const STYLES := ["rock", "street", "grate", "octagon", "octagon_hot", "marble", "carpet", "wood", "lilac", "orange", "green", "brick", "lime", "scales", "flesh", "shutter", "concrete", "stairs", "counter", "awning", "awning_lime", "hidden", "canal", "roof", "glass"]
+const STYLES := ["rock", "street", "grate", "octagon", "octagon_hot", "marble", "carpet", "wood", "lilac", "orange", "green", "brick", "lime", "scales", "flesh", "shutter", "concrete", "stairs", "counter", "awning", "awning_lime", "hidden", "canal", "roof"]
 
 func _init(from: int) -> void:
 	number = from
@@ -54,6 +70,69 @@ func _init(from: int) -> void:
 	_build()
 	_link()
 	_choose_spots()
+
+# --- The capsules.
+
+func _ball(name: String, x: float, z: float, r: float, floor: String, glass := false) -> void:
+	shells.append({name = name, kind = "hall", a = Vector3(x, 1.5, z), b = Vector3(x, 1.5, z), r = r, floor = floor, glass = glass})
+
+func _tunnel(from: Vector2, to: Vector2, y := 1.4, r := TUNNEL) -> void:
+	shells.append({name = "tunnel %d" % shells.size(), kind = "tunnel", a = Vector3(from.x, y, from.y), b = Vector3(to.x, y, to.y), r = r, floor = "grate", glass = false})
+
+func _add_shells() -> void:
+	shells.append({name = "BAZAAR", kind = "hall", a = Vector3(44, 1.5, MIDDLE), b = Vector3(58, 1.5, MIDDLE), r = 14.0, floor = "street", glass = true})
+	_ball("DOCKS", 13, MIDDLE, 11, "octagon")
+	_ball("REACTOR", 88, MIDDLE, 12.5, "octagon_hot")
+	_ball("FOOD COURT", 38, 12, 10.5, "marble", true)
+	_ball("ARCADE", 64, 12, 10.5, "octagon_hot")
+	_ball("THE SINK", 38, 66, 10.5, "octagon", true)
+	_ball("CLINIC", 64, 66, 10.5, "octagon")
+	_ball("STORES", 13, 12, 6.5, "octagon")
+	_ball("COOLING", 88, 12, 6.5, "octagon")
+	_ball("PUMPS", 88, 66, 6.5, "octagon")
+	for x in [38.0, 64.0]:
+		_tunnel(Vector2(x, 20), Vector2(x, 29))
+		_tunnel(Vector2(x, 49), Vector2(x, 58))
+	_tunnel(Vector2(21, MIDDLE), Vector2(33, MIDDLE))
+	_tunnel(Vector2(69, MIDDLE), Vector2(79, MIDDLE))
+	_tunnel(Vector2(46, 12), Vector2(56, 12))
+	_tunnel(Vector2(18, 12), Vector2(30, 12))
+	_tunnel(Vector2(13, 17), Vector2(13, 31))
+	_tunnel(Vector2(72, 12), Vector2(83, 12))
+	_tunnel(Vector2(88, 17), Vector2(88, 30))
+	_tunnel(Vector2(72, 66), Vector2(83, 66))
+	_tunnel(Vector2(88, 48), Vector2(88, 61))
+	# A drain between two pools. The only way through is under water.
+	_tunnel(Vector2(45, 66), Vector2(57, 66), -2.0, 2.1)
+	shells[-1].name = "drain"
+	shells[-1].floor = "canal"
+
+## How deep inside one capsule a place is. Below zero it is outside.
+static func within(shell: Dictionary, place: Vector3) -> float:
+	var a: Vector3 = shell.a
+	var along: Vector3 = shell.b - a
+	var long := along.length_squared()
+	var spot := a if long == 0 else a + along * clampf((place - a).dot(along) / long, 0, 1)
+	return shell.r - place.distance_to(spot)
+
+## How far a place is from the nearest glass. Below zero it is out in the sea.
+func depth(place: Vector3) -> float:
+	var best := -1.0
+	if place.x < 0 or place.z < 0 or place.x >= WIDE or place.z >= DEEP:
+		return best
+	for i in near[int(place.z) * WIDE + int(place.x)]:
+		best = maxf(best, within(shells[i], place))
+	return best
+
+## How far away the nearest capsule is, seen from above. Below zero you are over or under one.
+func gap(x: float, z: float) -> float:
+	var best := INF
+	for shell in shells:
+		best = minf(best, -within(shell, Vector3(x, shell.a.y, z)))
+	return best
+
+func _roomy(x: float, z: float, feet: float, tall: float, room: float) -> bool:
+	return depth(Vector3(x, feet + 0.1, z)) > room and depth(Vector3(x, feet + tall, z)) > room
 
 # --- The building.
 
@@ -65,6 +144,8 @@ func _add(box: Rect2i, bottom: float, top: float, looks: String, rise := Vector2
 	for z in range(box.position.y, box.end.y):
 		for x in range(box.position.x, box.end.x):
 			var tile := z * WIDE + x
+			if near[tile].is_empty():
+				continue
 			var at := 0
 			var pieces := solid[tile]
 			while at < pieces.size() and pieces[at] < bottom:
@@ -105,210 +186,195 @@ func _stairs(box: Rect2i, from: float, way: Vector2i, looks := "stairs") -> void
 	for i in count:
 		var along := i if way.x + way.y > 0 else count - 1 - i
 		var strip := Rect2i(box.position + Vector2i(along, 0), Vector2i(1, box.size.y)) if way.x != 0 else Rect2i(box.position + Vector2i(0, along), Vector2i(box.size.x, 1))
-		_add(strip, from - (SLAB if from > 0 else 0.0), from + each * (i + 0.5), looks, Vector2(way) * each)
-
-func _rail(from: Vector2i, count: int, along_x: bool, level: int) -> void:
-	for i in count:
-		var tile := (from.y + (0 if along_x else i)) * WIDE + from.x + (i if along_x else 0)
-		if along_x:
-			rail_z[tile] |= 1 << level
-		else:
-			rail_x[tile] |= 1 << level
-
-func _unrail(from: Vector2i, count: int, along_x: bool, level: int) -> void:
-	for i in count:
-		var tile := (from.y + (0 if along_x else i)) * WIDE + from.x + (i if along_x else 0)
-		if along_x:
-			rail_z[tile] &= ~(1 << level)
-		else:
-			rail_x[tile] &= ~(1 << level)
-
-## The same box on the other side of the canal.
-static func _south(box: Rect2i) -> Rect2i:
-	return Rect2i(box.position.x, DEEP - box.end.y, box.size.x, box.size.y)
+		_add(strip, from, from + each * (i + 0.5), looks, Vector2(way) * each)
 
 func _build() -> void:
+	_add_shells()
 	solid.resize(WIDE * DEEP)
 	style.resize(WIDE * DEEP)
+	near.resize(WIDE * DEEP)
 	rail_x.resize(WIDE * DEEP)
 	rail_z.resize(WIDE * DEEP)
 	rail_x.fill(0)
 	rail_z.fill(0)
-	_build_street()
-	_build_side(false)
-	_build_side(true)
-	_build_ends()
-	_build_crossings()
-	_furnish()
-
-func _build_street() -> void:
-	# The canal runs down the middle, with stairs at both ends.
-	var canal := Rect2i(24, 25, 25, 6)
 	for z in DEEP:
 		for x in WIDE:
-			var at := Vector2i(x, z)
-			var edge := x == 0 or z == 0 or x == WIDE - 1 or z == DEEP - 1
-			if edge:
-				# Windows onto the sea at both ends of the hall, plain walls everywhere else.
-				var window := z > 17 and z < 38
-				_add(Rect2i(at, Vector2i.ONE), -10, 0, "rock")
-				for level in 3:
-					_add(Rect2i(at, Vector2i.ONE), UP * level, UP * (level + 1) + (1.0 if level == 2 else 0.0), "glass" if window and level > 0 else "scales")
-			elif canal.has_point(at):
-				_add(Rect2i(at, Vector2i.ONE), -10, CANAL, "canal")
-			elif LIFT.has_point(at):
-				_add(Rect2i(at, Vector2i.ONE), -10, -SLAB, "concrete")
-				_add(Rect2i(at, Vector2i.ONE), -SLAB, 0, "hidden")
-			else:
-				var walk := z < 17 or z > 38
-				_add(Rect2i(at, Vector2i.ONE), -10, 0, "octagon" if walk or x < 12 or x > 58 else "street")
-	_stairs(Rect2i(24, 26, 6, 4), CANAL, Vector2i(-1, 0), "stairs")
-	_stairs(Rect2i(43, 26, 6, 4), CANAL, Vector2i(1, 0), "stairs")
-	# Two street bridges over the water.
-	_add(Rect2i(32, 25, 3, 6), -SLAB, 0, "grate")
-	_add(Rect2i(39, 25, 3, 6), -SLAB, 0, "grate")
-	for x in [32, 35, 39, 42]:
-		_rail(Vector2i(x, 25), 6, false, 0)
+			_ground_tile(x, z)
+	_build_docks()
+	_build_bazaar()
+	_build_sides()
+	_build_pools()
+	_build_reactor()
+	_add_rails()
+	_furnish()
 
-const WALLS_NORTH := ["orange", "lime", "brick", "scales", "lilac", "green"]
-const WALLS_SOUTH := ["scales", "flesh", "orange", "lilac", "lime", "brick"]
-const FLOORS := ["wood", "octagon_hot", "carpet", "marble", "octagon", "wood"]
-const SPLITS := [0, 13, 25, 37, 49, 61, 71]
+## The floor of a tile, and whatever closes it from above. Out in the sea everything is solid.
+func _ground_tile(x: int, z: int) -> void:
+	var tile := z * WIDE + x
+	var reach := PackedByteArray()
+	var roof := -INF
+	var most := -INF
+	var base := "hidden"
+	var low := 0.0
+	for i in shells.size():
+		var shell := shells[i]
+		var middle := within(shell, Vector3(x + 0.5, shell.a.y, z + 0.5))
+		if middle < -0.71:
+			continue
+		reach.append(i)
+		var across: float = maxf(0, shell.r - middle - 0.71)
+		roof = maxf(roof, shell.a.y + sqrt(maxf(0, shell.r * shell.r - across * across)))
+		# Halls lay their floor over the ends of the tunnels.
+		var claim := middle + (100.0 if shell.kind == "hall" and middle > 0 else 0.0)
+		if claim > most:
+			most = claim
+			base = shell.floor
+			low = CANAL if shell.name == "drain" else 0.0
+	near[tile] = reach
+	if reach.is_empty():
+		solid[tile] = PackedFloat32Array([-12, 60, 0, 0])
+		style[tile] = PackedByteArray([look("hidden")])
+		return
+	solid[tile] = PackedFloat32Array([-12, low, 0, 0, roof, 60, 0, 0])
+	style[tile] = PackedByteArray([look(base), look("hidden")])
 
-## One long side: shops on the street, a balcony with rooms, and a narrower one above.
-func _build_side(south: bool) -> void:
-	var flip := func(box: Rect2i) -> Rect2i: return _south(box) if south else box
-	var walls: Array = WALLS_SOUTH if south else WALLS_NORTH
-	# Floors and the roof.
-	_add(flip.call(Rect2i(1, 1, 70, 16)), UP - SLAB, UP, "octagon_hot" if south else "octagon")
-	_add(flip.call(Rect2i(1, 1, 70, 14)), UP * 2 - SLAB, UP * 2, "marble" if south else "carpet")
-	_add(flip.call(Rect2i(1, 1, 70, 15)), ROOF - SLAB, ROOF, "roof")
-	for level in 3:
-		var from := UP * level
-		var front: int = [12, 11, 10][level]
-		var above := from + UP - SLAB
-		_add(flip.call(Rect2i(1, front, 70, 1)), from, above, "lilac")
-		for i in range(1, 6):
-			_add(flip.call(Rect2i(SPLITS[i], 1, 1, front - 1)), from, above, walls[i])
-		for i in 6:
-			var left: int = SPLITS[i] + 1
-			var size: int = SPLITS[i + 1] - left
-			var room: Rect2i = flip.call(Rect2i(left, 1, size, front - 1))
-			rooms.append({box = room, level = level, wall = walls[(i + level * 2) % 6], floor = FLOORS[(i + level) % 6], south = south, index = i})
-			var lined := []
-			for x in range(left, left + size):
-				lined.append(flip.call(Rect2i(x, front, 1, 1)))
-				lined.append(flip.call(Rect2i(x, 0, 1, 1)))
-			for z in range(1, front):
-				if i == 0:
-					lined.append(flip.call(Rect2i(0, z, 1, 1)))
-				if i == 5:
-					lined.append(flip.call(Rect2i(WIDE - 1, z, 1, 1)))
-			for tile: Rect2i in lined:
-				var place := tile.position.y * WIDE + tile.position.x
-				var skins := style[place]
-				var pieces := solid[place]
-				for k in skins.size():
-					if pieces[k * 4] == from and pieces[k * 4 + 1] >= above - 0.01:
-						skins[k] = look(rooms[-1].wall)
-				style[place] = skins
-			# A wide door, and an open window beside it that you can shoot through.
-			var door := left + (1 if (i + level) % 2 else size - 4)
-			_cut(flip.call(Rect2i(door, front, 3, 1)), from, from + 3.2)
-			var window := left + (5 if (i + level) % 2 else 1)
-			_cut(flip.call(Rect2i(window, front, size - 6, 1)), from + 1.1, from + 3)
-		# Back rooms join in pairs, so nobody gets cornered.
-		for i in [1, 3, 5] if level != 1 else [2, 4]:
-			_cut(flip.call(Rect2i(SPLITS[i], 5, 1, 3)), from, from + 3)
-	# Pillars under the balconies.
-	for x in [6, 14, 31, 42, 55, 66]:
-		_add(flip.call(Rect2i(x, 16, 1, 1)), 0, UP - SLAB, "scales")
-		if x != 14 and x != 55:
-			_add(flip.call(Rect2i(x, 14, 1, 1)), UP, UP * 2 - SLAB, "scales")
-			_add(flip.call(Rect2i(x, 14, 1, 1)), UP * 2, ROOF - SLAB, "scales")
-	# Rails along the balcony edges.
-	_rail(Vector2i(1, 39 if south else 17), 70, true, 1)
-	_rail(Vector2i(1, 41 if south else 15), 70, true, 2)
+func _dig(box: Rect2i, looks := "canal") -> void:
+	_cut(box, CANAL, 0)
+	for z in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			var tile := z * WIDE + x
+			if not near[tile].is_empty():
+				style[tile][0] = look(looks)
 
-	# Stairs from the street to the balcony, standing in the hall.
-	var climb := Rect2i(47, 17, 10, 2) if not south else Rect2i(16, 37, 10, 2)
-	var way := Vector2i(1, 0) if not south else Vector2i(-1, 0)
-	_stairs(climb, 0, way)
-	var landing := Rect2i(57, 17, 3, 2) if not south else Rect2i(13, 37, 3, 2)
-	_add(landing, UP - SLAB, UP, "grate")
-	_unrail(Vector2i(landing.position.x, 39 if south else 17), 3, true, 1)
-	_rail(Vector2i(landing.position.x, 37 if south else 19), 3, true, 1)
-	_rail(Vector2i(13 if south else 60, landing.position.y), 2, false, 1)
-	# Stairs from the balcony to the top walkway.
-	var second := Rect2i(20, 15, 10, 2) if not south else Rect2i(42, 39, 10, 2)
-	_stairs(second, UP, -way)
-	var top := Rect2i(17, 15, 3, 2) if not south else Rect2i(52, 39, 3, 2)
-	_add(top, UP * 2 - SLAB, UP * 2, "grate")
-	_unrail(Vector2i(top.position.x, 41 if south else 15), 3, true, 2)
-	_rail(Vector2i(top.position.x, 39 if south else 17), 3, true, 2)
-	_rail(Vector2i(55 if south else 17, top.position.y), 2, false, 2)
-	# A back stair inside one shop on each side.
-	var inner: Rect2i = flip.call(Rect2i(50, 1, 10, 2) if south else Rect2i(26, 1, 10, 2))
-	_cut(Rect2i(inner.position.x + 4, inner.position.y, 6, 2), UP - SLAB, UP)
-	_stairs(inner, 0, Vector2i(1, 0))
-	_rail(Vector2i(inner.position.x + 4, 53 if south else 3), 6, true, 1)
-	_rail(Vector2i(inner.position.x + 4, inner.position.y), 2, false, 1)
+## You arrive high up, and look down over the crates.
+func _build_docks() -> void:
+	_add(Rect2i(1, 27, 9, 25), UP - SLAB, UP, "marble")
+	_stairs(Rect2i(10, 36, 10, 6), 0, Vector2i(-1, 0))
+	for z in [33, 45]:
+		_add(Rect2i(9, z, 1, 1), 0, UP - SLAB, "scales")
 
-func _build_ends() -> void:
-	# The west end: the dock, high above the street, with grand stairs down into the hall.
-	_add(Rect2i(1, 17, 11, 22), UP - SLAB, UP, "marble")
-	_unrail(Vector2i(1, 17), 11, true, 1)
-	_unrail(Vector2i(1, 39), 11, true, 1)
-	_stairs(Rect2i(12, 24, 10, 8), 0, Vector2i(-1, 0), "stairs")
-	_rail(Vector2i(12, 17), 7, false, 1)
-	_rail(Vector2i(12, 32), 7, false, 1)
-	_unrail(Vector2i(12, 37), 2, false, 1)
-	_add(Rect2i(12, 37, 1, 2), UP - SLAB, UP, "grate")
-	for spot in [Vector2i(11, 20), Vector2i(11, 35)]:
-		_add(Rect2i(spot, Vector2i.ONE), 0, UP - SLAB, "scales")
-	# The east end: two open floors above each other. The boss lives here.
-	_add(Rect2i(61, 17, 10, 22), UP - SLAB, UP, "octagon_hot")
-	_add(Rect2i(62, 15, 9, 26), UP * 2 - SLAB, UP * 2, "marble")
-	_add(Rect2i(62, 15, 9, 26), ROOF - SLAB, ROOF, "roof")
-	_unrail(Vector2i(61, 17), 10, true, 1)
-	_unrail(Vector2i(61, 39), 10, true, 1)
-	_unrail(Vector2i(62, 15), 9, true, 2)
-	_unrail(Vector2i(62, 41), 9, true, 2)
-	_rail(Vector2i(61, 17), 22, false, 1)
-	_rail(Vector2i(62, 15), 26, false, 2)
-	_unrail(Vector2i(60, 17), 2, false, 1)
-	_add(Rect2i(60, 17, 1, 2), UP - SLAB, UP, "grate")
-	_unrail(Vector2i(61, 17), 2, false, 1)
-	_rail(Vector2i(60, 19), 1, true, 1)
-	for spot in [Vector2i(62, 19), Vector2i(62, 36)]:
-		_add(Rect2i(spot, Vector2i.ONE), 0, UP - SLAB, "scales")
-		_add(Rect2i(spot, Vector2i.ONE), UP, UP * 2 - SLAB, "scales")
-		_add(Rect2i(spot, Vector2i.ONE), UP * 2, ROOF - SLAB, "scales")
+const WALLS := ["orange", "lime", "brick", "scales", "lilac", "flesh", "green"]
+const INSIDES := ["wood", "octagon_hot", "carpet", "marble"]
 
-func _build_crossings() -> void:
-	# A wide bridge on the first floor and a thin one above it.
-	_add(Rect2i(28, 17, 4, 22), UP - SLAB, UP, "grate")
-	_unrail(Vector2i(28, 17), 4, true, 1)
-	_unrail(Vector2i(28, 39), 4, true, 1)
-	_rail(Vector2i(28, 17), 22, false, 1)
-	_rail(Vector2i(32, 17), 22, false, 1)
-	_add(Rect2i(38, 15, 3, 26), UP * 2 - SLAB, UP * 2, "grate")
-	_unrail(Vector2i(38, 15), 3, true, 2)
-	_unrail(Vector2i(38, 41), 3, true, 2)
-	_rail(Vector2i(38, 15), 26, false, 2)
-	_rail(Vector2i(41, 15), 26, false, 2)
-	# The lift tower stands at the end of the canal. You enter from the west and leave to the east.
-	_add(Rect2i(58, 26, 3, 4), UP - SLAB, UP, "grate")
-	_add(Rect2i(58, 26, 4, 4), UP * 2 - SLAB, UP * 2, "grate")
-	_unrail(Vector2i(61, 26), 4, false, 1)
-	_unrail(Vector2i(62, 26), 4, false, 2)
-	for level in [1, 2]:
-		_rail(Vector2i(58, 26), 3 if level == 1 else 4, true, level)
-		_rail(Vector2i(58, 30), 3 if level == 1 else 4, true, level)
-	for corner in [Vector2i(53, 25), Vector2i(58, 25), Vector2i(53, 30), Vector2i(58, 30)]:
-		_add(Rect2i(corner, Vector2i.ONE), 0, ROOF, "scales")
+## A shop under a gallery. The box has its walls in it, and the front looks at the street.
+func _shop(box: Rect2i, south: bool) -> void:
+	var i := rooms.size()
+	var wall: String = WALLS[i % WALLS.size()]
+	var top := UP - SLAB
+	var front := box.position.y if south else box.end.y - 1
+	var back := box.end.y - 1 if south else box.position.y
+	_add(Rect2i(box.position.x, front, box.size.x, 1), 0, top, "lilac")
+	_add(Rect2i(box.position.x, back, box.size.x, 1), 0, top, wall)
+	for x in [box.position.x, box.end.x - 1]:
+		_add(Rect2i(x, box.position.y + 1, 1, box.size.y - 2), 0, top, wall)
+	var room := Rect2i(box.position + Vector2i.ONE, box.size - Vector2i(2, 2))
+	for z in range(room.position.y, room.end.y):
+		for x in range(room.position.x, room.end.x):
+			style[z * WIDE + x][0] = look(INSIDES[i % INSIDES.size()])
+	# A wide door, and an open window beside it that you can shoot through.
+	_cut(Rect2i(room.position.x + (0 if i % 2 else room.size.x - 3), front, 3, 1), 0, 3.2)
+	_cut(Rect2i(room.position.x + (4 if i % 2 else 0), front, room.size.x - 4, 1), 1.1, 3)
+	rooms.append({box = room, level = 0, wall = wall, floor = INSIDES[i % INSIDES.size()], south = south, index = i})
 
-const STALLS := [Vector2i(14, 20), Vector2i(23, 21), Vector2i(33, 20), Vector2i(41, 21), Vector2i(26, 34), Vector2i(35, 33), Vector2i(43, 34), Vector2i(50, 33)]
+func _build_bazaar() -> void:
+	for x in [42, 52]:
+		_shop(Rect2i(x, 27, 8, 5), false)
+		_shop(Rect2i(x, 46, 8, 5), true)
+	# A gallery on both sides, open to the hall, and one across the east end where the lift stops.
+	_add(Rect2i(30, 25, 42, 9), UP - SLAB, UP, "octagon")
+	_add(Rect2i(30, 44, 42, 9), UP - SLAB, UP, "octagon_hot")
+	_add(Rect2i(66, 34, 6, 10), UP - SLAB, UP, "grate")
+	_add(Rect2i(49, 34, 4, 10), UP - SLAB, UP, "grate")
+	_stairs(Rect2i(42, 34, 10, 2), 0, Vector2i(-1, 0))
+	_add(Rect2i(39, 34, 3, 2), UP - SLAB, UP, "grate")
+	_stairs(Rect2i(50, 42, 10, 2), 0, Vector2i(1, 0))
+	_add(Rect2i(60, 42, 3, 2), UP - SLAB, UP, "grate")
+	for x in [33, 42, 51, 60, 67]:
+		for z in [33, 44]:
+			_add(Rect2i(x, z, 1, 1), 0, UP - SLAB, "scales")
+	for z in [36, 41]:
+		_add(Rect2i(61, z, 1, 1), 0, UP + 4.4, "scales")
+		_add(Rect2i(66, z, 1, 1), 0, UP - SLAB, "scales")
+		_add(Rect2i(66, z, 1, 1), UP, UP + 4.4, "scales")
+	# The lift is a piece of its own, so that it can move.
+	_cut(LIFT, -SLAB, 0)
+	_add(LIFT, -SLAB, 0, "hidden")
+
+## The balls around the big hall. Each has half a floor above the street.
+func _build_sides() -> void:
+	_shop(Rect2i(34, 3, 8, 5), false)
+	_add(Rect2i(27, 1, 23, 9), UP - SLAB, UP, "wood")
+	_stairs(Rect2i(33, 10, 10, 2), 0, Vector2i(-1, 0))
+	_add(Rect2i(30, 10, 3, 2), UP - SLAB, UP, "grate")
+	_shop(Rect2i(60, 3, 8, 5), false)
+	_add(Rect2i(53, 1, 23, 9), UP - SLAB, UP, "carpet")
+	_stairs(Rect2i(59, 10, 10, 2), 0, Vector2i(1, 0))
+	_add(Rect2i(69, 10, 3, 2), UP - SLAB, UP, "grate")
+	_shop(Rect2i(60, 71, 8, 5), true)
+	_add(Rect2i(53, 69, 23, 9), UP - SLAB, UP, "marble")
+	_stairs(Rect2i(62, 67, 10, 2), 0, Vector2i(-1, 0))
+	_add(Rect2i(59, 67, 3, 2), UP - SLAB, UP, "grate")
+
+## Two pools with a drain between them. This is where you need your helmet.
+func _build_pools() -> void:
+	for z in range(55, 78):
+		for x in range(27, 50):
+			if Vector2(x + 0.5 - 38, z + 0.5 - 66).length() < 8.2:
+				_dig(Rect2i(x, z, 1, 1))
+	_stairs(Rect2i(36, 58, 4, 6), CANAL, Vector2i(0, -1))
+	_stairs(Rect2i(36, 68, 4, 6), CANAL, Vector2i(0, 1))
+	# The drain comes out here, and opens through the wall of the pool.
+	_dig(Rect2i(45, 64, 4, 4))
+	_add(Rect2i(45, 63, 4, 6), -SLAB, 0, "grate")
+	_dig(Rect2i(53, 61, 5, 9))
+	_dig(Rect2i(58, 62, 6, 4))
+	_stairs(Rect2i(58, 62, 6, 4), CANAL, Vector2i(1, 0))
+
+func _build_reactor() -> void:
+	_add(Rect2i(88, 26, 14, 26), UP - SLAB, UP, "octagon_hot")
+	_stairs(Rect2i(78, 32, 10, 2), 0, Vector2i(1, 0))
+	_stairs(Rect2i(78, 44, 10, 2), 0, Vector2i(1, 0))
+	for z in [34, 43]:
+		_add(Rect2i(88, z, 1, 1), 0, UP - SLAB, "scales")
+
+## The height of the top at this level on the side of a tile that looks one way, or far below.
+func _side(x: int, z: int, way: Vector2, level: float) -> float:
+	var pieces := solid[z * WIDE + x]
+	var best := NOWHERE
+	for i in range(0, pieces.size(), 4):
+		var height := pieces[i + 1] + (pieces[i + 2] * way.x + pieces[i + 3] * way.y) / 2
+		if absf(height - level) < STEP:
+			best = maxf(best, height)
+	return best
+
+## Rails along every edge that you could walk off.
+func _add_rails() -> void:
+	for level in FLOORS:
+		var height := UP * level
+		for z in range(1, DEEP):
+			for x in range(1, WIDE):
+				for way: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+					var before := Vector2i(x, z) - way
+					if near[z * WIDE + x].is_empty() or near[before.y * WIDE + before.x].is_empty() or LIFT.has_point(Vector2i(x, z)) or LIFT.has_point(before):
+						continue
+					var here := _side(x, z, -Vector2(way), height)
+					var there := _side(before.x, before.y, Vector2(way), height)
+					# One side is this floor, and the other is a drop.
+					if maxf(here, there) != height or minf(here, there) != NOWHERE or _wall_at(x, z, height) or _wall_at(before.x, before.y, height):
+						continue
+					if way.x:
+						rail_x[z * WIDE + x] |= 1 << level
+					else:
+						rail_z[z * WIDE + x] |= 1 << level
+
+func _wall_at(x: int, z: int, height: float) -> bool:
+	var pieces := solid[z * WIDE + x]
+	for i in range(0, pieces.size(), 4):
+		if pieces[i] < height + 0.5 and pieces[i + 1] > height + 0.5 and pieces[i + 2] == 0 and pieces[i + 3] == 0:
+			return true
+	return false
+
+const STALLS := [Vector2i(36, 38), Vector2i(45, 38), Vector2i(54, 39), Vector2i(36, 15), Vector2i(60, 16), Vector2i(66, 60)]
 
 func _furnish() -> void:
 	# Stalls: a counter you can hide behind and a roof you can stand on.
@@ -320,38 +386,36 @@ func _furnish() -> void:
 	var put := func(kind: String, x: int, y: float, z: int, size: Vector2i, tall: float, turn: int, extra := 0) -> void:
 		_add(Rect2i(Vector2i(x, z), size), y, y + tall, "hidden")
 		props.append([kind, Vector3(x + size.x / 2.0, y, z + size.y / 2.0), turn, extra])
-	for i in 6:
-		put.call("vending", [3, 22, 44, 9, 34, 61][i], 0, 13 if i < 3 else 42, Vector2i.ONE, 2.1, 2 if i < 3 else 0, i)
-	for each in [[20, 0, 23], [21, 0, 23], [51, 0, 22], [52, 0, 36], [30, 0, 36], [64, 0, 22], [65, 0, 22], [64, 0, 33], [4, 0, 22], [5, 0, 34], [66, UP, 33], [66, UP, 21], [65, UP * 2, 20], [66, UP * 2, 35], [8, UP, 19], [8, UP, 36], [40, UP, 13], [18, UP, 42], [46, UP * 2, 12], [25, UP * 2, 43]]:
+	for each in [[50, 28, 0], [51, 49, 2], [31, 5, 0], [44, 5, 0], [57, 5, 0], [70, 5, 0], [58, 72, 2], [69, 72, 2], [11, 8, 0], [86, 8, 0], [90, 69, 2]]:
+		put.call("vending", each[0], 0, each[1], Vector2i.ONE, 2.1, each[2], each[0])
+	for each in [[21, 0, 34], [20, 0, 34], [20, 0, 44], [5, 0, 36], [5, 0, 42], [6, 0, 42], [15, 0, 47], [8, UP, 32], [8, UP, 46], [16, 0, 9], [9, 0, 14], [34, 0, 35], [35, 0, 43], [59, 0, 35], [48, 0, 42], [38, UP, 29], [55, UP, 27], [46, UP, 50], [63, UP, 48], [69, UP, 36],
+			[41, UP, 6], [33, UP, 7], [60, UP, 7], [67, UP, 6], [67, UP, 73], [60, UP, 72], [84, 0, 10], [92, 0, 14], [85, 0, 69], [91, 0, 63], [81, 0, 36], [82, 0, 36], [81, 0, 42], [92, UP, 31], [96, UP, 35], [92, UP, 47], [97, UP, 43]]:
 		put.call("crate", each[0], each[1], each[2], Vector2i.ONE, 1.1, 0, each[0])
-	for each in [[38, 0, 18], [12, 0, 35], [9, 0, 28], [60, 0, 24], [60, 0, 31]]:
+	for each in [[18, 0, 31], [18, 0, 46], [46, 0, 43], [57, 0, 35], [31, 0, 16], [44, 0, 16], [71, 0, 16], [57, 0, 17], [70, 0, 61], [86, 0, 63]]:
 		put.call("planter", each[0], each[1], each[2], Vector2i.ONE, 0.9, 0, each[0])
-	put.call("fish_tank", 37, 0, 36, Vector2i(3, 1), 2.0, 0, 0)
-	put.call("fish_tank", 56, UP, 13, Vector2i(3, 1), 2.0, 0, 1)
-	put.call("noodle_bar", 65, 0, 26, Vector2i(2, 4), 1.15, 1, 0)
-	put.call("statue", 36, CANAL, 27, Vector2i(2, 2), 6.5, 0, 0)
-	put.call("reactor_core", 67, UP * 2, 27, Vector2i(2, 2), 3.4, 0, 0)
-	# Every room has its own things, along the back wall and out of the way of the doors.
+	put.call("fish_tank", 47, UP, 31, Vector2i(3, 1), 2.0, 0, 0)
+	put.call("fish_tank", 55, UP, 46, Vector2i(3, 1), 2.0, 0, 1)
+	put.call("noodle_bar", 37, UP, 3, Vector2i(2, 4), 1.15, 1, 0)
+	put.call("statue", 37, CANAL, 65, Vector2i(2, 2), 6.5, 0, 0)
+	put.call("reactor_core", 94, 0, 38, Vector2i(2, 2), 3.4, 0, 0)
+	for x in [62, 64, 66]:
+		put.call("arcade", x, UP, 4, Vector2i.ONE, 1.9, 0, x)
+	for x in [61, 63, 65, 67]:
+		put.call("tank_tall", x, UP, 72, Vector2i.ONE, 2.4, 2, x)
+	# Every shop has its own things, along the back wall and out of the way of the door.
 	for i in rooms.size():
 		var room: Dictionary = rooms[i]
 		var box: Rect2i = room.box
-		var y: float = room.level * UP
-		var stairwell: bool = (room.index == 4 and room.south or room.index == 2 and not room.south) and room.level < 2
-		if stairwell:
-			continue
 		var back: int = box.end.y - 1 if room.south else box.position.y
 		var turn := 2 if room.south else 0
-		var kinds: Array = [["arcade", "arcade", "arcade", "arcade"], ["shelf", "shelf", "fridge"], ["tank_tall", "shelf", "tank_tall"], ["washer", "washer", "washer", "washer"], ["shelf", "arcade", "vending"], ["bed", "fridge", "shelf"]][(i * 5 + 2) % 6]
-		var x := box.position.x + 1
+		var kinds: Array = [["shelf", "shelf", "fridge"], ["washer", "washer", "washer", "washer"], ["bed", "fridge", "shelf"], ["shelf", "arcade", "vending"], ["shelf", "fridge", "shelf"], ["arcade", "arcade", "arcade"], ["tank_tall", "bed", "tank_tall"]][i]
+		var x := box.position.x
 		for kind in kinds:
 			var size := 2 if kind in ["shelf", "bed"] else 1
-			if x + size > box.end.x - 1:
+			if x + size > box.end.x:
 				break
-			put.call(kind, x, y, back, Vector2i(size, 1), {arcade = 1.9, shelf = 2.2, fridge = 2.0, tank_tall = 2.4, washer = 1.1, vending = 2.1, bed = 0.7}[kind], turn, i + x)
-			x += size + (1 if kind != "washer" else 0)
-		# A low table in the middle to fight around.
-		var middle := Vector2i(box.get_center().x - 1, box.get_center().y)
-		put.call("table", middle.x, y, middle.y, Vector2i(2, 1), 0.95, 0, i)
+			put.call(kind, x, 0, back, Vector2i(size, 1), {arcade = 1.9, shelf = 2.2, fridge = 2.0, tank_tall = 2.4, washer = 1.1, vending = 2.1, bed = 0.7}[kind], turn, i + x)
+			x += size + (1 if kind in ["arcade", "tank_tall"] else 0)
 
 # --- Paths. A node is a place to stand: one top on one tile.
 
@@ -369,7 +433,7 @@ func _link() -> void:
 		var pieces := solid[tile]
 		for i in range(0, pieces.size(), 4):
 			var free := pieces[i + 4] - pieces[i + 1] if i + 4 < pieces.size() else 9.0
-			if free >= HEAD and pieces[i + 1] < ROOF - 1:
+			if free >= HEAD and pieces[i + 1] < ROOF and _roomy(tile % WIDE + 0.5, tile / WIDE + 0.5, pieces[i + 1], 1.8, 0.42):
 				nodes.append(Vector3(tile % WIDE + 0.5, pieces[i + 1], tile / WIDE + 0.5))
 				lean.append(Vector2(pieces[i + 2], pieces[i + 3]))
 		many[tile] = nodes.size() - first[tile]
@@ -406,7 +470,7 @@ func _railed(tile: int, other: int, height: float) -> bool:
 		bits = rail_z[tile]
 	if bits == 0:
 		return false
-	for level in 3:
+	for level in FLOORS:
 		if bits & (1 << level) and height > UP * level - 0.5 and height < UP * level + RAIL - 0.05:
 			return true
 	return false
@@ -519,7 +583,7 @@ func ground(x: float, z: float, from_height: float) -> float:
 		var top := pieces[i + 1] + pieces[i + 2] * (x - tx - 0.5) + pieces[i + 3] * (z - tz - 0.5)
 		if absf(top - from_height) <= STEP + 0.1 and (i + 4 >= pieces.size() or pieces[i + 4] - top >= HEAD - 0.1):
 			best = top
-	return best
+	return best if best == NOWHERE or _roomy(x, z, best, 1.8, 0.4) else NOWHERE
 
 func _crosses(from: Vector3, to: Vector3) -> bool:
 	var a := _tile(from.x, from.z)
@@ -545,9 +609,12 @@ func walk(place: Vector3, by: Vector3) -> Vector3:
 # --- Where things go.
 
 ## Hand-picked places. The number shuffles them.
-const MAINS := [Vector3(66.5, UP, 27.5), Vector3(65.5, UP * 2, 31.5), Vector3(66.5, UP * 2, 23.5)]
-const SECONDS := [Vector3(18.5, UP, 7.5), Vector3(43.5, UP, 8.5), Vector3(31.5, UP * 2, 7.5), Vector3(19.5, UP, 47.5), Vector3(43.5, UP, 48.5), Vector3(31.5, UP * 2, 48.5), Vector3(55.5, UP * 2, 7.5), Vector3(8.5, UP * 2, 7.5), Vector3(8.5, UP * 2, 48.5), Vector3(55.5, UP * 2, 48.5), Vector3(66.5, UP, 7.5), Vector3(66.5, UP, 47.5)]
-const CAMERAS := [Vector3(25.5, UP, 14.5), Vector3(48.5, UP * 2, 13.5), Vector3(35.5, UP, 40.5), Vector3(13.5, UP * 2, 42.5), Vector3(63.5, UP * 2, 17.5)]
+const MAINS := [Vector3(95.5, UP, 39.5), Vector3(93.5, UP, 46.5), Vector3(93.5, UP, 32.5)]
+const SECONDS := [Vector3(42.5, UP, 5.5), Vector3(33.5, UP, 5.5), Vector3(58.5, UP, 5.5), Vector3(69.5, UP, 7.5), Vector3(58.5, UP, 71.5), Vector3(69.5, UP, 71.5), Vector3(37.5, UP, 31.5), Vector3(53.5, UP, 30.5), Vector3(64.5, UP, 31.5), Vector3(37.5, UP, 46.5), Vector3(49.5, UP, 48.5), Vector3(65.5, UP, 46.5)]
+const CAMERAS := [Vector3(47.5, UP, 32.5), Vector3(58.5, UP, 45.5), Vector3(38.5, UP, 8.5), Vector3(65.5, UP, 70.5), Vector3(90.5, UP, 37.5)]
+## Where loot can lie, apart from the shops: a box and the height of its floor.
+const YARDS := [[Rect2i(30, 3, 16, 7), UP], [Rect2i(56, 3, 16, 7), UP], [Rect2i(56, 69, 16, 7), UP], [Rect2i(34, 27, 34, 6), UP], [Rect2i(34, 45, 34, 6), UP], [Rect2i(31, 60, 14, 12), CANAL], [Rect2i(53, 61, 5, 9), CANAL],
+	[Rect2i(30, 12, 16, 8), 0.0], [Rect2i(56, 12, 16, 8), 0.0], [Rect2i(60, 57, 12, 9), 0.0], [Rect2i(9, 8, 8, 8), 0.0], [Rect2i(84, 8, 8, 8), 0.0], [Rect2i(84, 62, 8, 8), 0.0], [Rect2i(28, 58, 20, 16), 0.0]]
 
 func _shuffled(list: Array) -> Array:
 	var result := list.duplicate()
@@ -569,7 +636,7 @@ func _choose_spots() -> void:
 		return taken
 	spots = {main = take.call(_shuffled(MAINS), 1, 0)}
 	spots.main += take.call(_shuffled(SECONDS), 2, 18)
-	spots.bench = [Vector3(9.5, UP, 24.5)]
+	spots.bench = [Vector3(7.5, UP, 34.5)]
 	used += spots.bench
 	spots.camera = take.call(CAMERAS, 5, 0)
 	var inside_rooms := []
@@ -578,16 +645,21 @@ func _choose_spots() -> void:
 			var spot := _free_in(room.box, room.level * UP)
 			if spot != Vector3.ZERO:
 				inside_rooms.append(spot)
+	for yard in YARDS:
+		for i in 2:
+			var spot := _free_in(yard[0], yard[1])
+			if spot != Vector3.ZERO:
+				inside_rooms.append(spot)
 	inside_rooms = _shuffled(inside_rooms)
 	var streets := []
 	for i in 40:
-		var spot := _free_in(Rect2i(13, 17, 56, 22), 0)
+		var spot := _free_in([Rect2i(32, 32, 38, 14), Rect2i(30, 12, 16, 8), Rect2i(56, 12, 16, 8), Rect2i(78, 34, 10, 10)][i % 4], 0)
 		if spot != Vector3.ZERO:
 			streets.append(spot)
 	spots.extra = take.call(inside_rooms, 4, 11)
 	spots.chest = take.call(inside_rooms, 9, 5)
 	spots.idol = take.call(inside_rooms + streets, 2, 4)
-	spots.creature = take.call([Vector3(37.5, CANAL, 26.5), Vector3(40.5, CANAL, 28.5)], 1, 2)
+	spots.creature = take.call([Vector3(33.5, CANAL, 68.5), Vector3(42.5, CANAL, 63.5)], 1, 2)
 	spots.ghost = take.call(streets, 1, 3)
 	spots.rival = streets.filter(func(spot: Vector3): return spot.distance_to(dock) > 32)
 
@@ -607,7 +679,7 @@ func _free_in(box: Rect2i, height: float) -> Vector3:
 # --- The lift.
 
 func send_lift(level: int) -> void:
-	lift_goal = clampi(level, 0, 2)
+	lift_goal = clampi(level, 0, FLOORS - 1)
 
 func lift_waits() -> bool:
 	return lift == LIFT_FLOORS[lift_goal]
@@ -647,15 +719,19 @@ func top_under(place: Vector3) -> float:
 			best = pieces[i + 1] + pieces[i + 2] * (place.x - tile % WIDE - 0.5) + pieces[i + 3] * (place.z - tile / WIDE - 0.5)
 	return best
 
+## Whether there is a floor or a roof overhead. The glass does not count.
+## The part of the bazaar under the pipes that burst.
+const LEAK := Rect2(37, 32, 28, 14)
+
+func leaks(place: Vector3) -> bool:
+	return LEAK.has_point(Vector2(place.x, place.z)) and not covered(place)
+
 func covered(place: Vector3) -> bool:
 	var pieces := solid[_tile(place.x, place.z)]
-	return pieces[pieces.size() - 4] > place.y + 1
-
-func in_hall(place: Vector3) -> bool:
-	return place.x > 0 and place.z > 0 and place.x < WIDE and place.z < DEEP
+	return pieces.size() >= 8 and pieces[pieces.size() - 8] > place.y + 1
 
 func inside(place: Vector3) -> bool:
-	if not in_hall(place):
+	if depth(place) < 0:
 		return true
 	var tile := _tile(place.x, place.z)
 	var pieces := solid[tile]
@@ -666,7 +742,7 @@ func inside(place: Vector3) -> bool:
 
 ## Whether a body of this height would be inside something solid.
 func blocks(x: float, z: float, feet: float, tall: float) -> bool:
-	if x < 0.1 or z < 0.1 or x > WIDE - 0.1 or z > DEEP - 0.1:
+	if not _roomy(x, z, feet, tall, 0.02):
 		return true
 	var tile := _tile(x, z)
 	var pieces := solid[tile]
@@ -695,13 +771,40 @@ func rail_top(x: float, z: float, wide: float, reach: float) -> float:
 	if bits == 0:
 		return -10
 	var best := -10.0
-	for level in 3:
+	for level in FLOORS:
 		if bits & (1 << level) and reach > UP * level - 0.1:
 			best = UP * level + RAIL
 	return best
 
 ## How far a straight line gets, and which way the thing it hit is facing.
 func ray(from: Vector3, way: Vector3, most: float) -> Dictionary:
+	var hit := _tile_ray(from, way, most)
+	if depth(from + way * hit.distance) >= 0:
+		return hit
+	# It left through the glass, somewhere on the way.
+	var inner := 0.0
+	var outer: float = hit.distance
+	for i in 14:
+		var half := (inner + outer) / 2
+		if depth(from + way * half) >= 0:
+			inner = half
+		else:
+			outer = half
+	var at := from + way * inner
+	var best := -INF
+	var normal := -way
+	for shell in shells:
+		var deep := within(shell, at)
+		if deep > best:
+			best = deep
+			var along: Vector3 = shell.b - shell.a
+			var long := along.length_squared()
+			var spot: Vector3 = shell.a if long == 0 else shell.a + along * clampf((at - shell.a).dot(along) / long, 0, 1)
+			normal = (spot - at).normalized()
+	return {distance = inner, normal = normal}
+
+## The same, for everything that stands on the grid.
+func _tile_ray(from: Vector3, way: Vector3, most: float) -> Dictionary:
 	var tx := clampi(int(from.x), 0, WIDE - 1)
 	var tz := clampi(int(from.z), 0, DEEP - 1)
 	var sx := 1 if way.x > 0 else -1
