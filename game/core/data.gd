@@ -9,6 +9,9 @@ const GUNS := {
 	"ak47": {name = "AK-47", damage = 25.0, rate = 10.0, magazine = 30, reload = 1.4, pellets = 1, spread = 1.3, kick = 0.95, range = 85.0, automatic = true},
 }
 
+## What lies in the weapon chests.
+const CRATE_GUNS := ["deagle", "ak47", "shotgun"]
+
 ## Two guns make a new one. Keys are both gun names in alphabetical order.
 const FUSIONS := {
 	"ak47+deagle": {name = "Needle Storm", quirk = "chain", about = "Hits jump to a second enemy"},
@@ -32,6 +35,7 @@ const CHIPS := {
 	"backdoor": {name = "Backdoor", about = "Hacked enemies take more damage", mods = {backdoor = 0.5}},
 	"contagion": {name = "Contagion", about = "A hack spreads when its target dies", mods = {contagion = 1}},
 	"adrenal_pump": {name = "Adrenal Pump", about = "Move faster after a kill", mods = {adrenal = 0.4}},
+	"holster": {name = "Back Holster", about = "One more weapon slot", mods = {gun_slots = 1}},
 }
 
 ## Your body is the skill tree. Each part is a path, bought from left to right.
@@ -41,8 +45,8 @@ const AUGMENTATIONS := {
 	"fast_hacks": {part = "eyes", name = "Cold Boot", cost = 120, about = "Hacks are ready 40% sooner", mods = {hack_rate = 0.4}},
 	"second_hack": {part = "eyes", name = "Split Mind", cost = 260, about = "Hacks hit two targets, and possession lasts longer", mods = {hack_count = 1, possess = 4}},
 	"quick_hands": {part = "arms", name = "Quick Hands", cost = 60, about = "Reload 35% faster", mods = {reload = 0.35}},
-	"steady": {part = "arms", name = "Steady Frame", cost = 120, about = "35% less recoil", mods = {recoil = -0.35}},
-	"third_gun": {part = "arms", name = "Third Arm", cost = 260, about = "Carry a third gun", mods = {gun_slots = 1, damage = 0.1}},
+	"third_gun": {part = "arms", name = "Third Arm", cost = 140, about = "One more weapon slot", mods = {gun_slots = 1}},
+	"steady": {part = "arms", name = "Steady Frame", cost = 240, about = "35% less recoil, and 10% more damage", mods = {recoil = -0.35, damage = 0.1}},
 	"tough_turret": {part = "spine", name = "Plated Turret", cost = 60, about = "Turrets are twice as tough", mods = {turret_health = 1.0}},
 	"second_turret": {part = "spine", name = "Twin Mount", cost = 140, about = "Place a second turret", mods = {turrets = 1}},
 	"seventh_chip": {part = "spine", name = "Spare Socket", cost = 280, about = "A seventh chip slot, and a second crew member", mods = {chip_slots = 1, crew_slots = 1}},
@@ -88,14 +92,38 @@ const CREW := {
 	"magpie": {name = "Magpie", cost = 80, cooldown = 30.0, about = "Finds extra salvage. Order: marks chests and secrets", glow = Color(0.5, 0.7, 1)},
 }
 
-## Stand-ins for the owner's friends. Change the names, lines and colours here.
+## Stand-ins for the owner's friends. You hire them at home, and one of them teaches you what they know.
+## Nobody you meet in a Breach is one of them. Change the names, lines and colours here.
 ## Only use nicknames of people who are happy to be in a public game.
 const PEOPLE := {
-	"moss": {name = "Moss", temper = "honest", gun = "glock", colour = Color(0.4, 0.9, 0.5), about = "Balanced, and salvage pays 15% more", mods = {salvage = 0.15}, line = "Split it fair and we both go home."},
-	"vex": {name = "Vex", temper = "hothead", gun = "shotgun", colour = Color(1, 0.35, 0.3), about = "More health, slower hacks", mods = {max_health = 30, hack_rate = -0.15}, line = "You talk a lot for someone in my way."},
-	"juno": {name = "Juno", temper = "greedy", gun = "ak47", colour = Color(1, 0.8, 0.3), about = "Faster on foot, less health", mods = {speed = 0.15, max_health = -15}, line = "What's my cut?"},
-	"pike": {name = "Pike", temper = "treacherous", gun = "deagle", colour = Color(0.65, 0.5, 1), about = "Headshots hit harder, less salvage", mods = {headshot = 0.5, salvage = -0.1}, line = "Trust me. Everybody does. Once."},
-	"tally": {name = "Tally", temper = "honest", gun = "glock", colour = Color(0.35, 0.85, 1), about = "Starts with a drone, does less damage", mods = {drones = 1, damage = -0.08}, line = "I counted the exits. Did you?"},
+	"moss": {name = "Moss", cost = 0, gun = "glock", colour = Color(0.4, 0.9, 0.5), about = "Balanced, and salvage pays 15% more", mods = {salvage = 0.15}},
+	"vex": {name = "Vex", cost = 60, gun = "shotgun", colour = Color(1, 0.35, 0.3), about = "More health, slower hacks", mods = {max_health = 30, hack_rate = -0.15}},
+	"juno": {name = "Juno", cost = 60, gun = "ak47", colour = Color(1, 0.8, 0.3), about = "Faster on foot, less health", mods = {speed = 0.15, max_health = -15}},
+	"pike": {name = "Pike", cost = 90, gun = "deagle", colour = Color(0.65, 0.5, 1), about = "Headshots hit harder, less salvage", mods = {headshot = 0.5, salvage = -0.1}},
+	"tally": {name = "Tally", cost = 90, gun = "glock", colour = Color(0.35, 0.85, 1), about = "Starts with a drone, does less damage", mods = {drones = 1, damage = -0.08}},
+}
+
+## The nameless divers who break into your Breach: what they are like decides what they say and whether they keep a deal.
+const INVADERS := {
+	"honest": {guns = ["glock", "ak47"], lines = ["Split it fair and we both go home.", "I only want my half.", "No reason to die for a bounty."]},
+	"greedy": {guns = ["ak47", "glock"], lines = ["What's my cut?", "Half. And I pick first.", "Everything has a price. So do you."]},
+	"hothead": {guns = ["shotgun", "ak47"], lines = ["You talk a lot for someone in my way.", "Wrong hall, wrong day.", "This one is mine. Swim home."]},
+	"treacherous": {guns = ["deagle", "shotgun"], lines = ["Trust me. Everybody does. Once.", "Sure. Partners. After you.", "I never shoot first. Much."]},
+}
+const INVADER_GLOW := Color(1, 0.22, 0.12)
+
+## What you can wear. The pieces are in tools/models/people.py, under hero().
+const LOOKS := {
+	helmet = {bubble = "Bubble", brass = "Old Brass", visor = "Night Visor", octopus = "Octopus", angler = "Anglerfish", catfish = "Catfish"},
+	suit = {jacket = "Jacket", armour = "Armour", poncho = "Poncho", vest = "Life Vest"},
+	back = {tanks = "Tanks", props = "Propellers", shell = "Nautilus", radio = "Radio"},
+	colour = {orange = "Orange", red = "Red", pink = "Pink", violet = "Violet", blue = "Blue", teal = "Teal", lime = "Lime", yellow = "Yellow", white = "White", black = "Black"},
+	light = {cyan = "Cyan", magenta = "Magenta", acid = "Acid", amber = "Amber", ruby = "Ruby", ice = "Ice"},
+}
+const COLOURS := {
+	orange = Color(1, 0.45, 0.12), red = Color(0.85, 0.14, 0.16), pink = Color(1, 0.42, 0.72), violet = Color(0.55, 0.3, 0.95), blue = Color(0.18, 0.4, 0.95),
+	teal = Color(0.1, 0.7, 0.68), lime = Color(0.6, 0.92, 0.2), yellow = Color(1, 0.82, 0.18), white = Color(0.92, 0.95, 1), black = Color(0.16, 0.17, 0.22),
+	cyan = Color(0.15, 0.95, 1), magenta = Color(1, 0.25, 0.85), acid = Color(0.55, 1, 0.2), amber = Color(1, 0.7, 0.2), ruby = Color(1, 0.25, 0.25), ice = Color(0.8, 0.92, 1),
 }
 
 const DEALS := {

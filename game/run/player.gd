@@ -10,8 +10,11 @@ const SPEED := 8.8
 const WATER_GRAVITY := 7.0
 const STROKE := 4.6
 const SLIDE := 19.0
+## Standing, and crouched or sliding.
+const TALL := 1.8
+const CROUCHED := 1.15
 
-var controls := {move = Vector2.ZERO, jump = false, fire = false, use = false, dash = false, aim = false}
+var controls := {move = Vector2.ZERO, jump = false, fire = false, use = false, dash = false, aim = false, crouch = false}
 var yaw := 0.0
 var pitch := 0.0
 var fall_speed := 0.0
@@ -33,6 +36,8 @@ var kick := Vector2.ZERO
 var slide := Vector3.ZERO
 ## How low the eyes are, from 0 to 1.
 var low := 0.0
+## How far you lean into a slide, from 0 to 1.
+var lean := 0.0
 var aiming := 0.0
 var dashes := 0
 ## Where the last footstep was, in metres walked.
@@ -91,6 +96,7 @@ func _read_held_keys() -> void:
 	controls.fire = ready and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	controls.aim = ready and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	controls.use = ready and Input.is_physical_key_pressed(KEY_E)
+	controls.crouch = ready and Input.is_physical_key_pressed(KEY_CTRL)
 
 func hold(slot: int) -> void:
 	if slot < guns.size() and slot != held:
@@ -135,7 +141,7 @@ func tick(delta: float) -> void:
 		beat_wait = lerpf(0.42, 0.85, clampf(health / max_health * 3, 0, 1))
 		Sfx.play("beat")
 	aiming = move_toward(aiming, 1.0 if controls.aim and gun().reloading <= 0 else 0.0, delta * 8)
-	low = move_toward(low, 1.0 if slide.length() > 4.5 and on_floor else 0.0, delta * 7)
+	_duck(delta)
 	dash_wait -= delta
 	if kick != Vector2.ZERO:
 		var part := kick * minf(1, 18 * delta)
@@ -149,13 +155,29 @@ func tick(delta: float) -> void:
 		_walk(delta)
 		if controls.fire and stun <= 0:
 			var before := gun().streak
-			kick += gun().pull(run, self, eyes(), aim_way(), run.build, clampf(moved / 9, 0, 1), aiming)
+			kick += gun().pull(run, self, eyes(), aim_way(), run.build, clampf(moved / 9, 0, 1) * (1 - 0.5 * low), aiming) * (1 - 0.25 * low)
 			if gun().streak != before:
 				run.fx.muzzle(self)
 		elif not controls.fire:
 			gun().let_go = true
 	controls.jump = false
 	controls.dash = false
+
+## Down in a tenth of a second, and up again as fast, if there is room.
+func _duck(delta: float) -> void:
+	var sliding := slide.length() > 4.5 and on_floor
+	lean = move_toward(lean, 1.0 if sliding else 0.0, delta * 7)
+	var bent: bool = (sliding or controls.crouch or not _room_to_stand()) and not puppet and not camera_spot
+	low = move_toward(low, 1.0 if bent else 0.0, delta * 11)
+	tall = lerpf(TALL, CROUCHED, low)
+
+func _room_to_stand() -> bool:
+	if low == 0:
+		return true
+	for corner in [Vector2(radius, radius), Vector2(-radius, radius), Vector2(radius, -radius), Vector2(-radius, -radius)]:
+		if run.city.blocks(place.x + corner.x, place.z + corner.y, place.y, TALL):
+			return false
+	return true
 
 func _wish() -> Vector3:
 	var ahead := facing()
@@ -181,7 +203,7 @@ func _walk(delta: float) -> void:
 	slide *= maxf(0, 1 - (3.6 if on_floor else 2.4) * delta)
 	if slide.length() < 1:
 		slide = Vector3.ZERO
-	var by := (_wish() * quick * (1 - 0.6 * low) + slide + push) * delta
+	var by := (_wish() * quick * (1 - 0.6 * lean) * (1 - 0.3 * maxf(0, low - lean)) + slide + push) * delta
 	push *= maxf(0, 1 - 6 * delta)
 	if not _fits(place.x, place.z):
 		# Should not happen, but nobody should ever be stuck in a wall.

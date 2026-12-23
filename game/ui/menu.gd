@@ -1,7 +1,7 @@
 class_name Menu
 extends Control
 ## One panel with a title and rows. Every menu in the game is this.
-## A row: {text, note, price, off, picked, look, do} or {text, slider: [low, high, value], do}.
+## A row: {text, note, price, off, picked, colour, look, do}, with turn(by) as well if left and right change it, or {text, slider: [low, high, value], do}.
 
 signal closed
 
@@ -11,6 +11,8 @@ static var font: Font
 var column: VBoxContainer
 var heading: Label
 var can_close := true
+## The row that was in focus before the menu was made again.
+var kept := -1
 
 static func open(parent: Node, title: String, about: String, rows: Array, close_text := "Close") -> Menu:
 	var menu := Menu.new()
@@ -94,7 +96,7 @@ func _row(row: Dictionary) -> Control:
 	return _button(row)
 
 func _button(row: Dictionary) -> Button:
-	var button := Button.new()
+	var button: Button = Turner.new() if row.has("turn") else Button.new()
 	var text: String = row.text
 	if row.get("picked", false):
 		text = "> " + text
@@ -103,13 +105,15 @@ func _button(row: Dictionary) -> Button:
 	if row.get("note", ""):
 		text += "\n" + row.note
 	button.text = text
+	if row.has("turn"):
+		button.turned = row.turn
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.custom_minimum_size = Vector2(620, 40)
 	button.disabled = row.get("off", false)
 	button.add_theme_font_override("font", the_font())
 	button.add_theme_font_size_override("font_size", 17)
-	button.add_theme_color_override("font_color", EDGE if row.get("picked", false) else Color(0.92, 0.96, 0.97))
+	button.add_theme_color_override("font_color", EDGE if row.get("picked", false) else (row.get("colour", Color.TRANSPARENT) if row.get("colour", Color.TRANSPARENT).a > 0 else Color(0.92, 0.96, 0.97)))
 	button.add_theme_color_override("font_disabled_color", Color(0.45, 0.52, 0.55))
 	button.add_theme_color_override("font_hover_color", Color(0.6, 1, 1))
 	button.add_theme_color_override("font_focus_color", Color(0.6, 1, 1) if not row.get("picked", false) else EDGE)
@@ -148,6 +152,18 @@ static func outlined(label: Label) -> Label:
 	label.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.1))
 	return label
 
+## Which row the keyboard is on, or -1.
+func row_in_focus() -> int:
+	for row in column.get_children():
+		if row.has_focus():
+			return row.get_index()
+	return -1
+
+func keep(row: int) -> void:
+	if row >= 0 and row < column.get_child_count() and column.get_child(row) is Button and not column.get_child(row).disabled:
+		kept = row
+		column.get_child(row).grab_focus.call_deferred()
+
 ## Makes room for what is behind the menu.
 func to_the_left() -> void:
 	get_child(0).color.a = 0
@@ -165,3 +181,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if can_close and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		close()
+
+## A row that left and right go through, one step at a time.
+class Turner extends Button:
+	var turned: Callable
+
+	func _gui_input(event: InputEvent) -> void:
+		for way in [["ui_left", -1], ["ui_right", 1]]:
+			if event.is_action_pressed(way[0], true):
+				accept_event()
+				turned.call(way[1])
+				return

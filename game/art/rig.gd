@@ -4,9 +4,8 @@ extends Node3D
 ## it is doing, then calls pose() once a moment.
 
 ## How each kind carries itself.
-const WAYS := {scrapper = "blade", gunner = "gun", enforcer = "gun", diver = "gun", skimmer = "ray", turret = "turret", drone = "drone",
+const WAYS := {scrapper = "blade", gunner = "gun", enforcer = "gun", diver = "gun", hero = "gun", raider = "gun", skimmer = "ray", turret = "turret", drone = "drone",
 	boss_warden = "staff", boss_anchor = "staff", boss_owner = "staff", boss_kingfisher = "gun", boss_static = "float"}
-const LIE := 7.0
 
 var kind := ""
 var way := ""
@@ -27,7 +26,6 @@ var recline := 0.0
 var lap := false
 ## An attack is about to come.
 var raising := false
-var tilt := 0.0
 var held: Node3D
 
 var phase := 0.0
@@ -39,11 +37,9 @@ var kick := 0.0
 var jolt := 0.0
 var flash := 0
 var edge: Material
-var since := 0.0
+## How it dies, once it does.
+var fall: Fall
 var fall_way := 1.0
-var fall_speed := 0.0
-var drop := 0.0
-var loose: Array[Dictionary] = []
 
 func setup(which: String, model: Node3D) -> void:
 	kind = which
@@ -199,7 +195,7 @@ func _pose_arms(go: float, run: float, swung: float, breath: float, bend: float,
 		right = Vector3(0.3, 0, 0.2)
 		left = Vector3(0.5, -0.5, -0.1)
 		elbow_l = 1.4
-	elif way == "gun" and (armed or held or kind != "diver"):
+	elif way == "gun" and (armed or held or kind not in ["diver", "hero"]):
 		# Both hands on the gun, pointing where they look, or held low while running.
 		var ready := 1.0 if armed else 0.35
 		right = Vector3(lerpf(0.05, 0.42, ready) - kick * 0.22, 0.12, 0.10)
@@ -258,62 +254,3 @@ func _pose_drone(delta: float) -> void:
 func _pose_turret() -> void:
 	joints.hips.rotation.x = pitch
 	joints.hips.position = rest.hips + Vector3(0, 0, kick * 0.09)
-
-## Falls over where it stands. Hit hard enough, it falls apart as well.
-func die(push: Vector3, hard: bool) -> void:
-	since = 0
-	raising = false
-	fall_way = 1.0 if push.dot(basis.z) >= 0 else -1.0
-	drop = 0.0
-	if hard and is_inside_tree():
-		var pieces := ["head", "armR", "armL"] if randf() < 0.5 else ["head", "armL", "legR"]
-		for joint in pieces:
-			if joints.has(joint):
-				var one: Node3D = joints[joint]
-				one.owner = null
-				one.reparent(self, true)
-				loose.append({node = one, way = basis.inverse() * (push * randf_range(0.3, 0.9)) / scale.x + Vector3(randf_range(-2, 2), randf_range(3, 6.5), randf_range(-2, 2)), spin = Vector3(randf_range(-9, 9), randf_range(-5, 5), randf_range(-9, 9))})
-
-## Returns false when it is time to take the body away.
-func lie(delta: float, ground: float) -> bool:
-	since += delta
-	if flash > 0:
-		flash -= 1
-		if flash == 0:
-			for each in meshes:
-				each.material_overlay = null
-	var flat := PI / 2 if joints.has("legR") else 0.5
-	if tilt < flat:
-		fall_speed += delta * 9
-		tilt = minf(flat, tilt + fall_speed * delta)
-		if tilt == flat and fall_speed > 1:
-			fall_speed = -fall_speed * 0.12
-			tilt += fall_speed * delta
-	rotation.x = tilt * fall_way
-	if position.y > ground:
-		drop += delta * 14
-		position.y = maxf(ground, position.y - drop * delta)
-	var quick := minf(1, 5 * delta)
-	var limpness := {armR = Vector3(1.2, 0, 0.9), armL = Vector3(0.4, 0, -1.2), foreR = Vector3(0.7, 0, 0), foreL = Vector3(0.5, 0, 0), handR = Vector3(-0.4, 0, 0),
-		legR = Vector3(0.35, 0, 0.2), legL = Vector3(-0.1, 0, -0.25), shinR = Vector3(-0.9, 0, 0), shinL = Vector3(-0.2, 0, 0), torso = Vector3(0.15 * fall_way, 0.2, 0), head = Vector3(0.35 * fall_way, 0.5, 0.2),
-		wingR = Vector3(0, 0, -0.5), wingL = Vector3(0, 0, 0.6)}
-	for joint in limpness:
-		if joints.has(joint) and not loose.any(func(l): return l.node == joints[joint]):
-			_turn(joint, limpness[joint], quick)
-	if joints.has("legR"):
-		# The hips are thick, so the body rests on the ground instead of in it.
-		joints.hips.position = joints.hips.position.lerp(rest.hips + Vector3(0, 0, 0.14 * -fall_way), quick)
-	for each in loose:
-		var one: Node3D = each.node
-		var up := (global_basis.inverse() * Vector3.UP).normalized()
-		each.way -= up * 16 * delta
-		one.position += each.way * delta
-		var height: float = (to_global(one.position).y - ground)
-		if height < 0.12:
-			one.position += up * (0.12 - height) / scale.x
-			each.way = each.way.slide(up) * 0.5
-			each.spin *= 0.6
-		one.rotation += each.spin * delta
-	if since > LIE:
-		position.y -= delta * 0.45
-	return since < LIE + 1.6

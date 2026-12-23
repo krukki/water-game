@@ -131,6 +131,16 @@ func gap(x: float, z: float) -> float:
 		best = minf(best, -within(shell, Vector3(x, shell.a.y, z)))
 	return best
 
+## The name of the hall around a place, or the nearest one.
+func room_at(place: Vector3) -> String:
+	var best := -INF
+	var name := ""
+	for shell in shells:
+		if shell.kind == "hall" and within(shell, place) > best:
+			best = within(shell, place)
+			name = shell.name
+	return name
+
 func _roomy(x: float, z: float, feet: float, tall: float, room: float) -> bool:
 	return depth(Vector3(x, feet + 0.1, z)) > room and depth(Vector3(x, feet + tall, z)) > room
 

@@ -176,7 +176,7 @@ func test_salvage_counts_once_when_dying() -> void:
 
 func test_deal_splits_and_betrayal_does_not() -> void:
 	var run := _run()
-	var rival := run.add_rival("moss", 0)
+	var rival := run.add_rival("honest", 0)
 	run.talk(rival, 0.0)
 	same(rival.team, "diver", "accepted")
 	run.pot = 100
@@ -186,19 +186,55 @@ func test_deal_splits_and_betrayal_does_not() -> void:
 	same(run.result.salvage, (100 + Run.BOUNTY) / 2, "even split")
 	run.free()
 	run = _run()
-	rival = run.add_rival("moss", 0)
+	rival = run.add_rival("honest", 0)
 	rival.hurt(5, run.player)
 	same(rival.team, "hunter", "shooting makes an enemy")
 	run.talk(rival, 0.0)
 	same(rival.team, "hunter", "no deal after that")
 	run.free()
 
+func test_the_people_in_a_dive_are_nobody_you_know() -> void:
+	var run := _run({breach = {elapsed = 480.0, rivals = ["honest", "hothead"]}})
+	run._free_prisoner(run.city.walk(run.player.place, Vector3(2, 0, 0)))
+	var heard := []
+	run.said.connect(func(words, _colour): heard.append(words))
+	run.rival_wait = 0
+	run.quiet = false
+	run._tick_spawns(0.01)
+	var met := run.bodies.filter(func(b): return b is Diver)
+	check(met.size() >= 4, "%d divers" % met.size())
+	var names := Data.PEOPLE.values().map(func(p): return p.name)
+	for one in met:
+		check(one.title not in names, "you hired %s, so they are not here" % one.title)
+		same(one.look.kind, "raider" if one.team == "rival" else "diver", "the model of %s" % one.title)
+	same(met.filter(func(b): return b.team == "rival" and b.title != "INVADER").size(), 0, "with a name")
+	check(heard.any(func(m): return "INVASION" in m), "it says so")
+	for one in met.filter(func(b): return b.team == "rival"):
+		one.refused = 0
+		run.talk(one, 0.0)
+		same(one.title, "ALLY", "once you have a deal")
+	run.done = true
+	run.escape()
+	same(run.save.data.people, ["moss"], "nobody moves in because you met them")
+	run.free()
+
+func test_freeing_someone_pays() -> void:
+	var run := _run()
+	run._free_prisoner(run.city.walk(run.player.place, Vector3(2, 0, 0)))
+	var before := run.pot
+	var liked: int = run.save.data.reputation
+	run.done = true
+	run.escape()
+	same(run.pot - before, Run.RESCUE, "paid for the rescue")
+	same(run.save.data.reputation, liked + 1, "and people hear about it")
+	run.free()
+
 func test_late_join_is_fair() -> void:
-	var run := _run({breach = {elapsed = 480.0, rivals = ["juno"]}})
+	var run := _run({breach = {elapsed = 480.0, rivals = ["greedy"]}})
 	near(run.clock.left, 240, "clock already ran")
 	same(run.level, 0, "no free levels")
 	check(run.items.filter(func(i): return i.kind == "chest").size() <= 4, "most chests are gone")
-	var rival: Diver = run.bodies.filter(func(b): return b is Diver and b.person == "juno")[0]
+	var rival: Diver = run.bodies.filter(func(b): return b is Diver and b.team == "rival")[0]
 	run.talk(rival, 0.0)
 	run.pot = 0
 	run.clock.tick(120)
@@ -343,7 +379,7 @@ func test_a_hostile_rival_counts_as_a_fight() -> void:
 		if body is Enemy:
 			run.remove(body)
 	check(not run.fighting(), "quiet")
-	var rival := run.add_rival("vex", 0.0)
+	var rival := run.add_rival("hothead", 0.0)
 	rival.position = run.player.place + Vector3(3, 0, 0)
 	rival.place = rival.position
 	rival.team = "hunter"
@@ -352,7 +388,7 @@ func test_a_hostile_rival_counts_as_a_fight() -> void:
 
 func test_nobody_stands_in_your_eyes() -> void:
 	var run := _run()
-	var friend := run.add_rival("juno", 0.0)
+	var friend := run.add_rival("greedy", 0.0)
 	friend.team = "diver"
 	var enemy := run.spawn("scrapper", run.player.place)
 	enemy.stun = 9
@@ -394,4 +430,118 @@ func test_the_leak_only_drips_where_you_see_it() -> void:
 			check(false, "it leaks through a roof at %s" % spot)
 			break
 	check(wet > 90, "a part worth walking around: %d" % wet)
+	run.free()
+
+func test_crouching_is_very_fast() -> void:
+	var run := _run()
+	_open(run)
+	run.player.yaw = -PI / 2
+	_step(run, 0.2)
+	var eyes := run.player.eyes().y
+	var tall := run.player.tall
+	run.player.controls.crouch = true
+	for i in 4:
+		run.step(DT)
+	check(run.player.eyes().y < eyes - 0.55, "down in an eighth of a second: %.2f" % run.player.eyes().y)
+	check(run.player.tall < 1.25, "a shot at the head goes over: %.2f" % run.player.tall)
+	var from := run.player.place
+	run.player.controls.move = Vector2(0, 1)
+	_step(run, 1.0)
+	check(run.player.place.x - from.x > 5, "still quick on the feet: %.1f m" % (run.player.place.x - from.x))
+	run.player.controls.move = Vector2.ZERO
+	run.player.controls.crouch = false
+	for i in 4:
+		run.step(DT)
+	near(run.player.eyes().y, eyes, "back up just as fast", 0.05)
+	near(run.player.tall, tall, "and as tall as before", 0.01)
+	run.free()
+
+func test_nobody_stands_up_into_a_ceiling() -> void:
+	var run := _run()
+	_open(run)
+	run.player.yaw = -PI / 2
+	_step(run, 0.2)
+	run.city._add(Rect2i(47, 37, 6, 7), 1.35, 2.2, "metal")
+	run.player.controls.move = Vector2(0, 1)
+	_step(run, 1.0)
+	check(run.player.place.x < 47, "too low to walk under: %.1f" % run.player.place.x)
+	run.player.controls.crouch = true
+	_step(run, 0.7)
+	check(run.player.place.x > 47.5, "crouched there is room: %.1f" % run.player.place.x)
+	run.player.controls.move = Vector2.ZERO
+	run.player.controls.crouch = false
+	_step(run, 0.5)
+	check(run.player.eyes().y < 1.35, "stays down under it")
+	run.player.controls.move = Vector2(0, -1)
+	_step(run, 1.0)
+	run.player.controls.move = Vector2.ZERO
+	_step(run, 0.3)
+	check(run.player.eyes().y > 1.55, "and gets up outside: %.2f" % run.player.eyes().y)
+	run.free()
+
+func test_two_gun_slots_and_upgrades_for_more() -> void:
+	var run := _run()
+	_open(run)
+	same(run.gun_slots(), 2, "slots at the start")
+	same(run.player.guns.size(), 1, "one gun, and one slot to fill")
+	for id in ["shotgun", "ak47"]:
+		run._take_gun(id)
+	same(run.player.guns.size(), 2, "the third gun takes the place of the one you hold")
+	same(run.player.gun().data.name, Data.GUNS.ak47.name, "held")
+	same(run.items.filter(func(i): return i.kind == "gun" and i.id == "shotgun").size(), 1, "and the old one lies on the ground")
+	run.take_chip("holster")
+	same(run.gun_slots(), 3, "slots with the chip")
+	run._take_gun("deagle")
+	same(run.player.guns.size(), 3, "three guns")
+	run.swap_chip(0, "ricochet")
+	same(run.player.guns.size(), 2, "no slot, no third gun")
+	check(run.player.held < 2, "still holding something")
+	same(run.items.filter(func(i): return i.kind == "gun" and i.id == "deagle").size(), 1, "it fell to the ground")
+	run.save.data.augmentations = ["quick_hands", "third_gun"]
+	run.refresh_build()
+	same(run.gun_slots(), 3, "slots with the Third Arm")
+	run.take_chip("holster")
+	same(run.gun_slots(), 4, "both together")
+	run.free()
+
+func test_holding_the_key_swaps_guns_only_once() -> void:
+	var run := _run()
+	_open(run)
+	run._take_gun("shotgun")
+	run.drop("gun", "ak47", run.player.place)
+	run.player.controls.use = true
+	var changes := 0
+	for i in 45:
+		var before := run.player.gun()
+		run.step(DT)
+		changes += int(before != run.player.gun())
+	same(changes, 1, "changes in a second and a half")
+	same(run.player.gun().data.name, Data.GUNS.ak47.name, "the new one")
+	run.player.controls.use = false
+	_step(run, 0.1)
+	run.player.controls.use = true
+	_step(run, 0.5)
+	same(run.player.gun().data.name, Data.GUNS.shotgun.name, "pressing again swaps back")
+	run.free()
+
+func test_guns_come_out_of_their_own_chests() -> void:
+	var run := _run()
+	var crates := run.items.filter(func(i): return i.kind == "crate")
+	check(crates.size() >= 1, "there are weapon chests")
+	check(crates[0].look.find_child("lid", true, false) != null, "with a lid")
+	var found := {}
+	for i in 60:
+		run.player.guns = [Gun.new(Data.GUNS.glock)] as Array[Gun]
+		var crate := run.add_item("crate", "", "Open", run.player.place, 1.0)
+		run._finish_item(crate, run.player)
+		var guns := run.items.filter(func(one): return one.kind == "gun")
+		same(guns.size(), 1, "one gun")
+		found[guns[0].id] = true
+		run.remove_item(guns[0])
+		var chest := run.add_item("chest", "", "Open", run.player.place, 1.0)
+		run._finish_item(chest, run.player)
+		check(not run.items.any(func(one): return one.kind == "gun"), "never in a common chest")
+	var ids := found.keys()
+	ids.sort()
+	same(ids, ["ak47", "deagle", "shotgun"], "these three")
 	run.free()

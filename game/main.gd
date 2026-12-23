@@ -61,7 +61,7 @@ func _help() -> void:
 		{text = "Take the submarine to a sunken city. Finish the objective, beat the boss, and get back to the dock."},
 		{text = "The clock makes everything harder: more enemies, and at the end the glass breaks and the sea comes in. Your helmet closes by itself under water. Kills heal you, most of all up close. Fighting raises your Surge, which makes you stronger until the Breach ends."},
 		{text = "Other divers may show up. Talk to them for a deal and split everything, or fight them for it."},
-		{text = "W A S D move    Space jump    Shift slide\nLeft mouse shoot    Right mouse aim    R reload    1 2 3 or wheel change gun\nE use, talk, pick up    Tab see your chips\nQ possess the enemy you aim at    F turret    G boss power\nC crew ability    X crew follow or stay    Esc pause", colour = Color(0.5, 1, 0.9)}])
+		{text = "W A S D move    Space jump    Shift slide    Ctrl crouch\nLeft mouse shoot    Right mouse aim    R reload    1 2 3 or wheel change gun\nE use, talk, pick up    Tab see your chips\nQ possess the enemy you aim at    F turret    G boss power\nC crew ability    X crew follow or stay    Esc pause", colour = Color(0.5, 1, 0.9)}])
 	menu.closed.connect(func(): title())
 
 func _settings(back: Callable) -> void:
@@ -146,8 +146,12 @@ func home() -> void:
 	add_child(house)
 	house.start(Game.save, root)
 	house.leave.connect(ride)
+	if not Game.save.data.looked:
+		# The first thing anyone does here is decide who they are.
+		Game.save.data.looked = 1
+		house.use("mirror")
 	Sfx.at_home()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if house.menu else Input.MOUSE_MODE_CAPTURED
 
 func ride(offer: Dictionary) -> void:
 	_clear()
@@ -189,7 +193,7 @@ func breach(offer: Dictionary) -> void:
 
 func _result() -> void:
 	stage = "result"
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(1.6 if run.player.alive else 3.0).timeout
 	if stage != "result":
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -197,7 +201,7 @@ func _result() -> void:
 	var rows := [{text = "Salvage brought home: %d%s" % [r.salvage, "" if r.shares < 2 else "   (%d shared between %d divers)" % [r.pot, r.shares]], colour = Color(1, 0.85, 0.4)},
 		{text = "Surge %d     %d kills     %d:%02d inside     Score %d" % [r.level, r.kills, int(r.time) / 60, int(r.time) % 60, r.score]}]
 	if r.left:
-		for pair in [[r.powers, Data.POWERS, "New boss power"], [r.pets, Data.PETS, "New creature"], [r.people, Data.PEOPLE, "Now playable"]]:
+		for pair in [[r.powers, Data.POWERS, "New boss power"], [r.pets, Data.PETS, "New creature"]]:
 			for id in pair[0]:
 				rows.append({text = "%s: %s" % [pair[2], pair[1][id].name], colour = Color(0.5, 1, 0.9)})
 	if not r.left and run.chips:

@@ -25,6 +25,8 @@ var turned := 0.0
 var marked := 0.0
 var slowed := 0.0
 var hacked := 0.0
+## What kind of hit this is: heavy, blast, head, shock, or nothing special. It decides how they fall.
+var blow := ""
 var puppet_of: Player
 var look: Rig
 var stride := 0.0
@@ -136,6 +138,7 @@ func hurt(amount: float, from: Body, head := false) -> void:
 	run.on_hurt(self, from, amount, head)
 	if health <= 0 and alive:
 		fall(from)
+	blow = ""
 
 func soften(amount: float, _from: Body, _head: bool) -> float:
 	return amount

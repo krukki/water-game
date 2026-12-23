@@ -19,7 +19,14 @@ func _ready() -> void:
 	var models := words.slice(2)
 	for i in models.size() * 2:
 		var bits := models[i % models.size()].split(":")
-		var one := Models.make(bits[0], Color(bits[1]) if bits.size() > 1 else Color(0.4, 1, 0.8))
+		var one: Node3D
+		if bits[0] == "hero":
+			# hero:helmet:suit:back:colour:light
+			one = Looks.hero({helmet = bits[1], suit = bits[2], back = bits[3], colour = bits[4], light = bits[5]})
+			for k in 20:
+				one.pose(0.1)
+		else:
+			one = Models.make(bits[0], Color(bits[1]) if bits.size() > 1 else Color(0.4, 1, 0.8))
 		var turn := 200.0 if i < models.size() else 30.0
 		one.rotation_degrees.y = turn
 		one.position = Vector3((i % models.size() - (models.size() - 1) / 2.0) * tall * 1.0, 0 if i < models.size() else tall * 1.25, 0)

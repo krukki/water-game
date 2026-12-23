@@ -512,9 +512,8 @@ func refresh(open: Callable) -> void:
 	sub = CityView.submarine(Data.SKINS[save.data.skin])
 	sub.position = Vector3(0, -0.2, -0.4)
 	add_child(sub)
-	var colour: Color = Data.PEOPLE[save.data.person].colour
 	var before := me
-	me = Looks.figure("diver", colour, colour, 1.0)
+	me = Looks.hero(save.data.look)
 	me.visible = false
 	if before:
 		for key in ["visible", "sitting", "recline", "position", "rotation"]:
@@ -525,8 +524,8 @@ func refresh(open: Callable) -> void:
 	me.pose(1.0)
 	if double:
 		double.queue_free()
-	double = Looks.figure("diver", colour, colour, 1.0)
-	double.hold(Models.make(save.data.gun if Models.has(save.data.gun) else "glock", colour))
+	double = Looks.hero(save.data.look)
+	double.hold(Models.make(save.data.gun if Models.has(save.data.gun) else "glock", Data.COLOURS[save.data.look.light]))
 	double.position = House.STATIONS.mirror.at + Vector3.UP * 0.1
 	double.rotation.y = PI
 	add_child(double)
@@ -540,7 +539,7 @@ func refresh(open: Callable) -> void:
 			_person(Data.CREW[save.data.crew[i]].glow, spots[i][0], spots[i][1])
 	var stand := 0
 	for id in save.data.people:
-		if id != save.data.person:
+		if stand < 4:
 			# The first two take the sofa, the others stand around.
 			var one := _person(Data.PEOPLE[id].colour, [Vector3(11.0, 0, -0.7), Vector3(11.0, 0, 0.72), Vector3(-10.2, 0, 6.2), Vector3(9.0, 0, 7.2)][stand], [PI / 2, PI / 2, -2.2, 0.4][stand])
 			one.sitting = stand < 2

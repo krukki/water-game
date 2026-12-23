@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import Model
 
-GLOVE, SKIN, CUFF, SLEEVE = "2a2f3a", "d99a72", "c4a27a", "33475c"
+GLOVE, SKIN, CUFF, SLEEVE = "2a2f3a", "d99a72", "ded2b8", "d8d8d8"
 
 
 def hand(m, body, name, pivot, side, turn_of_arm, wrap=0.026, reach=(0, 0, 0)):
@@ -38,9 +38,9 @@ def hand(m, body, name, pivot, side, turn_of_arm, wrap=0.026, reach=(0, 0, 0)):
     at = lambda d: tuple(start[k] + way[k] * d for k in range(3))
     h.tube([at(0), at(0.05)], 0.031, GLOVE, "rubber", sides=8, end=0.034)
     h.tube([at(0.045), at(0.075)], 0.041, CUFF, "cloth", sides=9, end=0.043)
-    h.tube([at(0.07), at(0.20), at(0.42)], 0.044, SLEEVE, "cloth", sides=9, end=0.062)
+    h.tube([at(0.07), at(0.20), at(0.42)], 0.044, SLEEVE, "tint", sides=9, end=0.062)
     c = at(0.125)
-    h.box((0.075, 0.03, 0.06), (c[0], c[1] + 0.046, c[2]), "e8c23a", "plate", bevel=0.008, turn=(turn_of_arm[0], turn_of_arm[1], 0))
+    h.box((0.075, 0.03, 0.06), (c[0], c[1] + 0.046, c[2]), "4a525e", "plate", bevel=0.008, turn=(turn_of_arm[0], turn_of_arm[1], 0))
     h.box((0.05, 0.006, 0.04), (c[0], c[1] + 0.063, c[2]), "ffffff", "glow", bevel=0, turn=(turn_of_arm[0], turn_of_arm[1], 0))
     return h
 

@@ -21,6 +21,9 @@ func test_every_offer_can_be_joined() -> void:
 		for offer in Board.offers(_save({pets = ["blackwater_eel"], bosses = ["warden", "static", "anchor", "kingfisher"]}), rng, "2026-12-22"):
 			check(Bargain.can_join(Clock.LENGTH - offer.elapsed), "too late to join")
 			check((offer.elapsed > 0) == (offer.rivals.size() > 0), "a hot breach has someone in it")
+			for person in Data.PEOPLE.values():
+				check(person.name not in Board.details(offer), "%s is at home, not in there" % person.name)
+			check(offer.rivals.is_empty() or "nvader" in Board.details(offer), "says who is there: %s" % Board.details(offer))
 			check(Board.title(offer) != "" and Board.details(offer) != "", "has words")
 
 func test_the_owner_waits_for_the_others() -> void:

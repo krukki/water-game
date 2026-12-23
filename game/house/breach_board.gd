@@ -118,9 +118,9 @@ func _card(offer: Dictionary) -> Node3D:
 		var lamp := Sheet.new()
 		lamp.box(Vector3(0.08 + i * 0.072, -0.475, 0.025), Vector3(0.05, 0.05, 0.03), Color.WHITE)
 		lamp.show(card, Paint.glow(Color(1, 0.3, 0.15), 1.6) if i < roundi(left.danger()) else Sea.painted("plate", Color(0.2, 0.16, 0.18)), false)
-	var note: String = ", ".join(offer.rivals.map(func(id): return Data.PEOPLE[id].name.to_upper()))
-	if note:
-		note = "INSIDE: " + note
+	var note := ""
+	if offer.rivals:
+		note = "INSIDE: AN INVADER" if offer.rivals.size() == 1 else "INSIDE: %d INVADERS" % offer.rivals.size()
 	elif offer.event != "calm":
 		note = Data.EVENTS[offer.event].name.to_upper()
 	else:

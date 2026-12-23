@@ -195,3 +195,56 @@ func test_the_only_water_in_the_house_is_the_basin_of_the_submarine() -> void:
 		for label in house.view.find_children("*", "Label3D", true, false):
 			check("FLOOD" not in label.text, "a sign says %s" % label.text)
 		_end(house)
+
+func _row(house: House, words: String) -> Button:
+	for button in house.menu.column.get_children():
+		if button is Button and words in button.text:
+			return button
+	return null
+
+func test_you_make_your_own_diver_at_the_mirror() -> void:
+	var house := _house()
+	house.use("mirror")
+	for part in [["Helmet", "helmet"], ["Suit", "suit"], ["Back", "back"], ["Colour", "colour"], ["Lights", "light"]]:
+		var row := _row(house, part[0])
+		check(row != null, "a row for the %s" % part[0])
+		if row == null:
+			continue
+		var before: String = house.save.data.look[part[1]]
+		row.pressed.emit()
+		check(house.save.data.look[part[1]] != before, "%s changes" % part[0])
+		house.menu.column.get_child(row.get_index()).turned.call(-1)
+		same(house.save.data.look[part[1]], before, "%s goes back" % part[0])
+	house.save.data.look.helmet = "brass"
+	house._refresh()
+	same(house.view.double.kind, "hero", "that is you")
+	check(house.view.double.joints.helmet_brass.visible, "with your helmet on")
+	_end(house)
+
+func test_friends_are_hired_at_home() -> void:
+	var house := _house()
+	house.use("mirror")
+	_row(house, "Friends").pressed.emit()
+	var row := _row(house, "Juno")
+	check(row != null and not row.disabled, "you can hire Juno")
+	if row:
+		var before: int = house.save.data.salvage
+		row.pressed.emit()
+		check("juno" in house.save.data.people, "hired")
+		check(house.save.data.salvage < before, "for a price")
+	house.save.data.salvage = 0
+	house._open_menu("friends")
+	check(_row(house, "Tally").disabled, "not without money")
+	_row(house, "Juno").pressed.emit()
+	same(house.save.data.person, "juno", "Juno teaches you")
+	_end(house)
+
+func test_the_menu_stays_on_the_row_you_were_on() -> void:
+	var house := _house()
+	house.use("mirror")
+	var row := _row(house, "Back")
+	var at := row.get_index()
+	row.grab_focus()
+	row.pressed.emit()
+	same(house.menu.kept, at, "the same row")
+	_end(house)

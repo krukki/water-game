@@ -86,7 +86,7 @@ func test_leaving_without_the_goal_is_allowed_once_the_glass_breaks() -> void:
 	run.free()
 
 func test_everyone_can_fall_while_in_use() -> void:
-	var run := _run({crew = ["breacher"], team = ["breacher"]}, {rivals = ["moss", "juno"]})
+	var run := _run({crew = ["breacher"], team = ["breacher"]}, {rivals = ["honest", "greedy"]})
 	var rivals := run.bodies.filter(func(b): return b.team == "rival")
 	run.talk(rivals[0], 0.0)
 	rivals[1].place = run.player.place + Vector3(0, 0, 1)

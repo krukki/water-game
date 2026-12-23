@@ -56,6 +56,16 @@ func _go() -> void:
 	await _wait(0.3)
 	_check(main.stage == "house", "Enter on the title goes home")
 	var house: House = main.world
+	_check(house.scene == "mirror" and house.menu != null, "the first visit starts at the mirror")
+	await _wait(0.2)
+	var worn: String = Game.save.data.look.helmet
+	await _press(KEY_RIGHT)
+	_check(Game.save.data.look.helmet != worn, "the right arrow changes the helmet")
+	await _wait(0.1)
+	await _press(KEY_LEFT)
+	_check(Game.save.data.look.helmet == worn, "and the left arrow changes it back")
+	await _press(KEY_ESCAPE)
+	_check(house.menu == null and house.scene == "", "Escape leaves the mirror")
 	_check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "the mouse steers at home")
 	var before := house.place
 	await _press(KEY_D, 0.5)
@@ -136,6 +146,13 @@ func _go() -> void:
 	var slow := me.place
 	await _press(KEY_SHIFT, 0.2)
 	_check(me.place.distance_to(slow) > 1.5, "Shift slides")
+	await _wait(0.8)
+	_key(KEY_CTRL, true)
+	await _wait(0.15)
+	_check(me.low > 0.95, "Ctrl crouches at once")
+	_key(KEY_CTRL, false)
+	await _wait(0.15)
+	_check(me.low < 0.05, "letting go of Ctrl stands up")
 	_button(MOUSE_BUTTON_RIGHT, true)
 	await _wait(0.2)
 	_check(me.aiming > 0.5, "the right button aims")

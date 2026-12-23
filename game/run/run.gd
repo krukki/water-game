@@ -3,8 +3,12 @@ extends Node3D
 ## One Breach, from the dock to the escape.
 
 signal said(text: String, colour: Color)
+## Something new is yours: chip, gun, deal, power, pet or fusion, and which one.
+signal got(kind: String, id: String)
 signal finished
 
+## What a rescued prisoner is worth.
+const RESCUE := 60
 const BOUNTY := 80
 const MOST_LEVELS := 14
 const MOST_BODIES := 52
@@ -50,7 +54,6 @@ var result := {}
 var new_powers: Array = []
 var new_bosses: Array = []
 var new_pets: Array = []
-var new_people: Array = []
 var ghost_chips: Array = []
 
 var guard_spot := Vector3.ZERO
@@ -69,12 +72,18 @@ var event_clock := 0.0
 var acid := false
 var focus: Node3D
 var used_last := false
+## The gun you just put down lies at your feet, so taking it back needs a new press.
+var wait_for_release := false
 var offered_chip: Item
 var prisoners: Array[Diver] = []
 var paths := {}
 var path_budget := 2
 var growth := 0.0
 var shake := 0.0
+## Seconds left in slow motion.
+var slow := 0.0
+var last_eye := Transform3D.IDENTITY
+var gone := 0.0
 
 func setup(from: Save, what: Dictionary) -> void:
 	save = from
@@ -91,7 +100,7 @@ func setup(from: Save, what: Dictionary) -> void:
 	refresh_build()
 
 	player = Player.new()
-	player.title = Data.PEOPLE[save.data.person].name
+	player.title = "You"
 	player.guns.append(Gun.new(Data.GUNS[save.data.gun]))
 	_admit(player, city.dock + Vector3(-0.6, 0, 0))
 	player.max_health = build.of("max_health")
@@ -115,7 +124,6 @@ func setup(from: Save, what: Dictionary) -> void:
 		view.build(self)
 		add_child(view)
 	_remember()
-	say("%s. %s" % [Data.OBJECTIVES[breach.objective].name, Data.OBJECTIVES[breach.objective].about], Color(0.6, 1, 0.95))
 	if event != "calm":
 		say("%s. %s" % [Data.EVENTS[event].name, Data.EVENTS[event].about], Color(1, 0.8, 0.3))
 
@@ -138,11 +146,12 @@ func scatter(size: float) -> Vector3:
 
 func _process(delta: float) -> void:
 	if not manual:
-		step(minf(delta, 0.05))
+		slow = maxf(0, slow - delta)
+		step(minf(delta, 0.05) * (0.35 if slow > 0 else 1.0))
 
 func step(delta: float) -> void:
 	if over:
-		fx.step(delta, bolts)
+		_after(delta)
 		return
 	path_budget = 1
 	clock.tick(delta)
@@ -167,6 +176,29 @@ func step(delta: float) -> void:
 	_tick_fallen(delta)
 	_move_things(delta)
 	_move_eye(delta)
+	fx.step(delta, bolts)
+
+## It is over, but what was falling still falls, and so do you.
+func _after(delta: float) -> void:
+	_tick_fallen(delta)
+	for body in bodies:
+		if body != player and body.alive and body.look:
+			body.moved = lerpf(body.moved, 0, minf(1, 4 * delta))
+			body.show_pose(delta)
+	if not player.alive:
+		if gone == 0:
+			last_eye = eye.transform
+		gone += delta
+		var ground := maxf(city.top_under(player.place + Vector3.UP * 0.4), player.place.y - 6) + 0.28
+		var from := last_eye.origin
+		# To the knees, a moment there, and over to the side.
+		var knees := smoothstep(0, 1, clampf(gone / 0.35, 0, 1))
+		var down := clampf((gone - 0.75) / 0.5, 0, 1)
+		down = down * down
+		var after := clampf((gone - 1.25) / 0.35, 0, 1)
+		eye.position = Vector3(from.x, lerpf(lerpf(from.y, ground + 0.75, knees), ground, down) + 0.07 * sin(after * PI), from.z) + player.facing().cross(Vector3.UP) * 0.35 * down
+		var turned := last_eye.basis.get_euler()
+		eye.rotation = Vector3(lerpf(turned.x, -0.25, knees) + 0.4 * down + 0.05 * sin(gone * 9) * (1 - down), turned.y, turned.z + 0.12 * sin(gone * 5) * knees * (1 - down) - 1.25 * down)
 	fx.step(delta, bolts)
 
 ## Nobody stands so close that you see nothing else.
@@ -235,10 +267,10 @@ func _move_eye(delta: float) -> void:
 	shake = maxf(0, shake - delta * 2.5)
 	var jolt: float = shake * shake * 0.12 * save.data.settings.shake
 	eye.position = view_from() + Vector3(0, sin(player.stride * 2.4) * 0.035, 0)
-	eye.fov = save.data.settings.view * (1 - 0.24 * smoothstep(0, 1, player.aiming)) + 7 * player.low
+	eye.fov = save.data.settings.view * (1 - 0.24 * smoothstep(0, 1, player.aiming)) + 7 * player.lean
 	eye.rotation = Vector3(player.pitch + rng.randf_range(-jolt, jolt), player.yaw + rng.randf_range(-jolt, jolt), 0)
 	if not player.puppet and not player.camera_spot:
-		eye.rotation.z = -player.controls.move.x * 0.022 - 0.06 * player.low
+		eye.rotation.z = -player.controls.move.x * 0.022 - 0.06 * player.lean
 
 func steps_to(node: int, _who: Body) -> PackedInt32Array:
 	if paths.has(node):
@@ -319,12 +351,10 @@ func _place_people() -> void:
 			for i in rng.randi_range(1, 2) + (1 if kind == "main" else 0):
 				spawn(_pick_kind(), _near(spot, 4))
 	if ghost_chips and not breach.get("daily", ""):
-		var ghost := _add_diver(save.data.person, city.spots.ghost[0])
-		ghost.title = "Your ghost"
+		var ghost := _add_diver("Your ghost", Color(0.6, 0.9, 1), Data.PEOPLE[save.data.person].gun, city.spots.ghost[0], Looks.hero(save.data.look, Color(0.6, 0.9, 1)))
 		ghost.team = "hunter"
 		ghost.ghost = true
 		ghost.chips = ghost_chips
-		ghost.glow = Color(0.6, 0.9, 1)
 		say("Something that looks like you is here", Color(0.6, 0.9, 1))
 	for id in save.data.team.slice(0, int(build.of("crew_slots"))):
 		if id in save.data.crew and id not in save.data.hurt:
@@ -337,30 +367,34 @@ func _place_people() -> void:
 			# Beside and behind you, never in front of your eyes.
 			_admit(friend, city.walk(city.walk(player.place, Vector3(-0.6, 0, 0)), Vector3(0, 0, -1.4 if crew.is_empty() else 1.4)))
 			crew.append(friend)
-	for person in breach.get("rivals", []):
-		add_rival(person, 0.0)
+	for temper in breach.get("rivals", []):
+		add_rival(temper, 0.0)
 	if joined_at == 0:
 		rival_wait = rng.randf_range(80, 230)
 
-func _dress(diver: Diver, at_level: int, gun_id: String) -> void:
+func _dress(diver: Diver, at_level: int, gun_id: String, look: Rig = null) -> void:
 	diver.run = self
 	diver.setup(at_level, gun_id)
-	diver.look = Looks.figure("diver", diver.glow, diver.glow, 1.0)
+	diver.look = look if look else Looks.figure("diver", diver.glow, diver.glow, 1.0)
+	diver.look.mark(diver.glow)
 	diver.look.hold(Models.make(gun_id, diver.glow, diver.glow, true))
 	diver.add_child(diver.look)
 
-func _add_diver(person: String, place: Vector3) -> Diver:
+func _add_diver(title: String, glow: Color, gun_id: String, place: Vector3, look: Rig = null) -> Diver:
 	var diver := Diver.new()
-	diver.person = person
-	diver.title = Data.PEOPLE[person].name
-	diver.glow = Data.PEOPLE[person].colour
-	_dress(diver, _level_since(0), Data.PEOPLE[person].gun)
+	diver.title = title
+	diver.glow = glow
+	_dress(diver, _level_since(0), gun_id, look)
 	_admit(diver, place)
 	return diver
 
-func add_rival(person: String, arrived: float) -> Diver:
+## Someone nobody knows, in a suit that you do know.
+func add_rival(temper: String, arrived: float) -> Diver:
 	var spots: Array = city.spots.rival
-	var rival := _add_diver(person, spots[rng.randi() % spots.size()])
+	var guns: Array = Data.INVADERS[temper].guns
+	var glow := Data.INVADER_GLOW
+	var rival := _add_diver("INVADER", glow, guns[rng.randi() % guns.size()], spots[rng.randi() % spots.size()], Looks.figure("raider", glow, glow, 1.0))
+	rival.temper = temper
 	rival.team = "rival"
 	rival.joined_at = arrived
 	rival.level = _level_since(arrived)
@@ -412,15 +446,10 @@ func _tick_spawns(delta: float) -> void:
 	rival_wait -= delta
 	if rival_wait <= 0:
 		rival_wait = INF
-		var known := bodies.filter(func(b): return b is Diver).map(func(b): return b.person)
-		var free := Data.PEOPLE.keys().filter(func(id): return id != save.data.person and id not in known)
-		var count := mini(rng.randi_range(1, 3), free.size())
-		var names := []
+		var count := rng.randi_range(1, 3)
 		for i in count:
-			var person: String = free.pop_at(rng.randi() % free.size())
-			add_rival(person, clock.elapsed())
-			names.append(Data.PEOPLE[person].name)
-		say("INVASION: %s docked in your Breach" % " and ".join(names), Color(1, 0.7, 1))
+			add_rival(Data.INVADERS.keys()[rng.randi() % Data.INVADERS.size()], clock.elapsed())
+		say("INVASION: %s" % ("a diver docked in your Breach" if count == 1 else "%d divers docked in your Breach" % count), Data.INVADER_GLOW)
 		Sfx.play("alarm")
 
 func call_group_in(size: int, hunting: bool, around := Vector3.ZERO) -> void:
@@ -515,6 +544,7 @@ func _bullet_hit(who: Body, body: Body, at: Vector3, damage: float, head: bool, 
 	fx.burst(at, body.glow, 5 if head else 3)
 	if who is Player:
 		who.last_hit = body
+	body.blow = "head" if head and gun.data.pellets < 4 else ("heavy" if gun.data.pellets > 3 or gun.data.damage > 40 else "")
 	body.hurt(amount, who, head)
 	match gun.quirk():
 		"hack":
@@ -579,6 +609,7 @@ func blast(place: Vector3, size: float, damage: float, who: Body) -> void:
 		var gap: float = body.place.distance_to(place)
 		if gap < size + body.radius and absf(body.place.y - place.y) < 4:
 			body.push = ((body.place - place) * Vector3(1, 0, 1)).normalized() * 11
+			body.blow = "blast"
 			body.hurt(damage * (1 - 0.5 * gap / (size + body.radius)), who)
 
 ## Electricity. In water it reaches everyone standing close, whoever they are.
@@ -611,6 +642,7 @@ func shock(target: Body, damage: float, who: Body, jumps: int) -> void:
 		body.stun = maxf(body.stun, 0.3 if body == player else 0.9)
 		body.hacked = 4
 		fx.burst(body.chest(), Color(0.5, 0.9, 1), 6)
+		body.blow = "shock"
 		body.hurt(power, who)
 
 func turn(body: Body, seconds: float) -> void:
@@ -648,6 +680,10 @@ func provoke(rival: Diver) -> void:
 		return
 	allies.erase(rival)
 	rival.team = "hunter"
+	if rival.temper:
+		rival.title = "INVADER"
+		rival.glow = Data.INVADER_GLOW
+		rival.look.mark(rival.glow)
 	rival.target = player
 	save.data.reputation = clampi(save.data.reputation - 1, -10, 10)
 	say("%s is now hunting you" % rival.title, Color(1, 0.3, 0.3))
@@ -684,18 +720,55 @@ func _leave_body(body: Body, from: Body) -> void:
 	body.look = null
 	add_child(rig)
 	rig.transform = stood
-	var way := (body.position - from.position).normalized() * 7 if from else body.push
-	rig.die(way, body.health < -body.max_health * 0.35)
+	var way := body.push if from == null or body.push.length() > 2 else body.position - from.position
+	rig.fall = Fall.new(rig, Fall.pick(rig.kind, body.blow), way, body.health < -body.max_health * 0.35)
+	rig.set_meta("glow", body.glow)
 	fallen.append(rig)
 	if fallen.size() > 16:
-		fallen.pop_front().queue_free()
+		_bury(fallen[0])
+
+func _bury(rig: Rig) -> void:
+	rig.fall.clear()
+	fallen.erase(rig)
+	rig.queue_free()
 
 func _tick_fallen(delta: float) -> void:
 	for rig in fallen.duplicate():
-		var ground := city.top_under(rig.position + Vector3.UP * 0.4)
-		if not rig.lie(delta, maxf(ground, water - 0.35) if rig.since < Rig.LIE else -INF):
-			fallen.erase(rig)
-			rig.queue_free()
+		if not rig.fall.step(delta, city, water):
+			_bury(rig)
+			continue
+		var fall: Fall = rig.fall
+		var glow: Color = rig.get_meta("glow")
+		var size: float = rig.scale.x
+		var middle: Vector3 = rig.transform * (rig.joints.hips.position + Vector3.UP * 0.35)
+		# Air and light leave the body.
+		if fall.since < 1.5 and rng.randf() < delta * 40:
+			fx.puff(middle, Color(0.75, 0.95, 1).lerp(glow, rng.randf() * 0.6), size)
+		for what in fall.news:
+			match what:
+				"spark": fx.burst(middle + scatter(0.4 * size), Color(0.5, 0.9, 1) if fall.how == "shock" else glow, 1)
+				"knees", "land":
+					fx.dust(rig.position, size)
+					Sfx.play("land", rig.position, 0.5)
+				"slam":
+					fx.burst(middle, glow, 10)
+					Sfx.play("land", rig.position, 0.9)
+				"pop":
+					var at := middle + scatter(0.55 * size)
+					fx.burst(at, Color(1, 0.75, 0.35), 12)
+					fx.burst(at, glow, 10)
+					Sfx.play("boom", at, 0.35)
+					if fall.how == "boss":
+						fx.rays(middle, glow, 5, 3.0 * size)
+						shake = maxf(shake, 0.45)
+				"end":
+					fx.ring(rig.position, 5 * size, glow, 0.7)
+					fx.ring(rig.position, 3 * size, Color(1, 0.8, 0.4), 0.45)
+					fx.burst(rig.position + Vector3.UP * 0.5, glow, 60)
+					fx.dust(rig.position, size * 2)
+					Sfx.play("boom", rig.position)
+					shake = 1.2
+		fall.news.clear()
 
 func _enemy_fell(enemy: Enemy, ours: bool) -> void:
 	if ours:
@@ -718,6 +791,7 @@ func _enemy_fell(enemy: Enemy, ours: bool) -> void:
 		if rng.randf() < 0.13:
 			drop("health", "", enemy.place)
 	if enemy is Boss:
+		slow = 1.8
 		_boss_fell(enemy)
 	elif enemy.kind == "enforcer":
 		drop("chip", _new_chip(), enemy.place)
@@ -763,8 +837,9 @@ func swap_chip(slot: int, id: String) -> void:
 
 func _chips_changed(id: String) -> void:
 	refresh_build()
+	_fit_guns()
 	_remember()
-	say("%s: %s" % [Data.CHIPS[id].name, Data.CHIPS[id].about], Color(0.5, 1, 0.9))
+	got.emit("chip", id)
 	Sfx.play("chip")
 
 func _remember() -> void:
@@ -774,7 +849,7 @@ func _remember() -> void:
 func accept_deal(id: String) -> void:
 	deals.append(id)
 	refresh_build()
-	say("%s. %s" % [Data.DEALS[id].name, Data.DEALS[id].about], Color(1, 0.4, 0.7))
+	got.emit("deal", id)
 	Sfx.play("deal")
 
 # --- Hacks, helpers and other abilities.
@@ -987,7 +1062,10 @@ func _place_items() -> void:
 	var chests: Array = spots.chest.duplicate()
 	chests.sort_custom(func(a, b): return a.distance_to(city.dock) < b.distance_to(city.dock))
 	for i in ceili(chests.size() * (1 - passed)):
-		add_item("chest", "gun" if i == 0 else "", "Open", chests[i], 1.0)
+		if i % 4 == 0:
+			add_item("crate", "", "Open the weapon chest", chests[i], 1.0)
+		else:
+			add_item("chest", "", "Open", chests[i], 1.0)
 	add_item("bench", "", "Join your two guns", spots.bench[0], 2.5)
 	for spot in spots.idol:
 		var deal: String = Data.DEALS.keys()[rng.randi() % Data.DEALS.size()]
@@ -1062,7 +1140,11 @@ func _tick_items(delta: float) -> void:
 	offered_chip = focus if focus is Item and focus.kind == "chip" and chips.size() >= int(build.of("chip_slots")) else null
 	var pressed: bool = player.controls.use and not used_last
 	used_last = player.controls.use
-	if player.puppet or player.camera_spot or not player.controls.use:
+	if not player.controls.use:
+		wait_for_release = false
+	elif wait_for_release:
+		pass
+	elif player.puppet or player.camera_spot:
 		pass
 	elif focus is Item:
 		work(focus, player, delta)
@@ -1128,9 +1210,13 @@ func _finish_item(item: Item, who: Body) -> void:
 			_clear_choice(item)
 		"gun":
 			_take_gun(item.id)
+			wait_for_release = true
 		"chest":
 			if mine:
 				_open_chest(item)
+		"crate":
+			if mine:
+				_open_crate(item)
 		"vault":
 			if mine:
 				for i in 3:
@@ -1152,15 +1238,18 @@ func _finish_item(item: Item, who: Body) -> void:
 			if mine:
 				accept_deal(item.id)
 		"bench":
-			var fused := Data.fuse(_gun_id(player.guns[0]), _gun_id(player.guns[1]))
+			var ids := [_gun_id(player.guns[0]), _gun_id(player.guns[1])]
+			ids.sort()
+			var pair := "+".join(ids)
+			var fused := Data.fuse(ids[0], ids[1])
 			player.guns.remove_at(1)
 			player.guns[0] = Gun.new(fused)
 			player.held = 0
-			say("%s. %s" % [fused.name, fused.about], Color(1, 0.8, 0.4))
+			got.emit("fusion", pair)
 		"creature":
 			if mine:
 				new_pets.append(item.id)
-				say("Caught a %s" % Data.PETS[item.id].name, Color(0.5, 1, 0.9))
+				got.emit("pet", item.id)
 		"camera":
 			item.worked = 0
 			if possess_wait <= 0:
@@ -1192,11 +1281,28 @@ func _finish_item(item: Item, who: Body) -> void:
 			gain_surge(30)
 			call_group_in(int(3 + 1.5 * clock.danger()), true, at)
 	var goal := item.goal
-	if item.kind in ["chest", "vault", "terminal", "valve", "reactor", "relay", "prisoner", "idol", "bench"]:
+	if item.kind in ["chest", "crate", "vault", "terminal", "valve", "reactor", "relay", "prisoner", "idol", "bench"]:
 		_leave_husk(item)
 	remove_item(item)
 	if goal and item.kind != "reactor" and goals_left() == 0:
 		wake_boss()
+
+## What to do now: {key, words, short, room, at, ready}. What is not ready yet comes after the rest.
+func goals() -> Array:
+	var one := func(key: String, words: String, short: String, at: Vector3) -> Array:
+		return [{key = key, words = words, short = short, room = city.room_at(at), at = at, ready = true}]
+	if can_leave():
+		return one.call("dock", "Get back to the submarine", "SUBMARINE", city.dock + Vector3(-2.2, 1.6, 0))
+	if guard_left > 0:
+		return one.call("hold", "Hold this place", "HOLD", guard_spot + Vector3.UP * 2)
+	if boss and boss.alive:
+		return one.call("boss", "Beat %s" % boss.title, boss.title.to_upper(), boss.position + Vector3.UP * (boss.tall + 0.6))
+	var list := []
+	for item in items:
+		if item.goal and not item.done:
+			list.append({key = "item %d" % item.get_instance_id(), words = item.label, short = {valve = "VALVE", reactor = "CHARGE", terminal = "DATA", seal = "SEAL"}[item.kind],
+				room = city.room_at(item.position), at = item.position + Vector3.UP * 1.6, ready = usable(item)})
+	return list
 
 func goals_left() -> int:
 	return items.filter(func(i): return i.goal and not i.done).size()
@@ -1220,9 +1326,20 @@ func _gun_id(gun: Gun) -> String:
 			return id
 	return "glock"
 
+func gun_slots() -> int:
+	return int(build.of("gun_slots"))
+
+## Without the slot for it, the last gun falls to the ground.
+func _fit_guns() -> void:
+	while player.guns.size() > gun_slots():
+		var gun: Gun = player.guns.pop_back()
+		if not gun.data.has("about"):
+			drop("gun", _gun_id(gun), player.place)
+	player.held = mini(player.held, player.guns.size() - 1)
+
 func _take_gun(id: String) -> void:
 	var gun := Gun.new(Data.GUNS[id])
-	if player.guns.size() < int(build.of("gun_slots")):
+	if player.guns.size() < gun_slots():
 		player.guns.append(gun)
 		player.held = player.guns.size() - 1
 	else:
@@ -1230,51 +1347,53 @@ func _take_gun(id: String) -> void:
 		player.guns[player.held] = gun
 		if not old.data.has("about"):
 			drop("gun", _gun_id(old), player.place)
-	say("%s" % gun.data.name, Color(1, 0.9, 0.6))
+	got.emit("gun", id)
 
 func _open_chest(item: Item) -> void:
 	gain_salvage(rng.randi_range(9, 15) * (1.4 if breach.get("district", "") == "blackwater" else 1.0))
 	gain_surge(12)
 	player.heal(15)
 	var here := item.position
-	var guns := Data.GUNS.keys().filter(func(id): return not player.guns.any(func(g): return g.data.name == Data.GUNS[id].name))
-	if item.id == "gun" or rng.randf() < 0.22:
-		drop("gun", guns[rng.randi() % guns.size()], _near(here, 1.4))
-	if item.id != "gun":
-		for i in 1 + (1 if rng.randf() < 0.3 * build.of("loot") else 0):
-			if rng.randf() < 0.7:
-				drop("chip", _new_chip(), _near(here, 1.4))
+	for i in 1 + (1 if rng.randf() < 0.3 * build.of("loot") else 0):
+		if rng.randf() < 0.7:
+			drop("chip", _new_chip(), _near(here, 1.4))
+
+## Guns only come out of these.
+func _open_crate(item: Item) -> void:
+	var fresh := Data.CRATE_GUNS.filter(func(id): return not player.guns.any(func(g): return g.data.name == Data.GUNS[id].name))
+	if fresh.is_empty():
+		fresh = Data.CRATE_GUNS
+	drop("gun", fresh[rng.randi() % fresh.size()], _near(item.position, 1.4))
 
 func _free_prisoner(at: Vector3) -> void:
-	var strangers := Data.PEOPLE.keys().filter(func(id): return id != save.data.person and not bodies.any(func(b): return b is Diver and b.person == id))
-	var locked := strangers.filter(func(id): return id not in save.data.people)
-	var pool: Array = locked if locked else strangers
-	if pool.is_empty():
-		gain_salvage(30)
-		return
-	var friend := _add_diver(pool[rng.randi() % pool.size()], at)
+	var friend := _add_diver("FREED DIVER", Color(1, 0.9, 0.4), ["glock", "shotgun"][rng.randi() % 2], at)
 	friend.team = "diver"
 	friend.joined_at = clock.elapsed()
 	prisoners.append(friend)
-	say("%s: \"%s\" Get them to the dock" % [friend.title, Data.PEOPLE[friend.person].line], friend.glow)
+	say("\"I thought nobody would come.\" Get them to the dock for %d salvage" % RESCUE, friend.glow)
 
 # --- Rival divers.
 
 func talk(rival: Diver, roll := -1.0) -> void:
 	if rival.team != "rival" or rival.refused > 0:
 		return
-	var temper: String = Data.PEOPLE[rival.person].temper
+	var temper := rival.temper
+	var lines: Array = Data.INVADERS[temper].lines
+	var line: String = lines[rng.randi() % lines.size()]
 	var odds := Bargain.chance(temper, save.data.reputation, false, level - rival.level)
 	if breach.get("elapsed", 0.0) > 0:
 		odds = minf(0.97, odds + 0.15)
 	if (roll if roll >= 0 else rng.randf()) < odds:
 		rival.team = "diver"
 		allies.append(rival)
-		say("%s: \"%s\" Deal. You split everything" % [rival.title, Data.PEOPLE[rival.person].line], rival.glow)
+		rival.title = "ALLY"
+		rival.glow = Color(0.45, 1, 0.55)
+		rival.look.mark(rival.glow)
+		say("\"%s\" Deal. You split everything" % line, rival.glow)
 		Sfx.play("deal")
 	else:
 		rival.refused = 40
-		say("%s: \"%s\"" % [rival.title, Data.PEOPLE[rival.person].line], rival.glow)
+		say("INVADER: \"%s\"" % line, rival.glow)
 		if temper == "hothead":
 			provoke(rival)
 
@@ -1326,7 +1445,8 @@ func _boss_fell(fallen: Boss) -> void:
 	new_bosses.append(fallen.id)
 	if Data.BOSSES[fallen.id].power not in new_powers:
 		new_powers.append(Data.BOSSES[fallen.id].power)
-	say("%s is down. You took %s" % [fallen.title, Data.POWERS[Data.BOSSES[fallen.id].power].name], fallen.glow)
+	say("%s is down" % fallen.title, fallen.glow)
+	got.emit("power", Data.BOSSES[fallen.id].power)
 	for i in 2:
 		drop("chip", _new_chip(), _near(fallen.place, 2))
 	complete()
@@ -1343,7 +1463,7 @@ func complete() -> void:
 	say("Done. Get back to the submarine", Color(0.5, 1, 0.7))
 	Sfx.play("alarm")
 	for ally in allies.duplicate():
-		if Data.PEOPLE[ally.person].temper == "treacherous" and save.data.reputation < 3 and rng.randf() < 0.5:
+		if ally.temper == "treacherous" and save.data.reputation < 3 and rng.randf() < 0.5:
 			provoke(ally)
 			say("%s: \"Nothing personal.\"" % ally.title, Color(1, 0.3, 0.3))
 	if not quiet:
@@ -1365,15 +1485,12 @@ func escape() -> void:
 	data.reputation = clampi(data.reputation + allies.size(), -10, 10)
 	for friend in prisoners:
 		if friend.alive and friend.place.distance_to(player.place) < 40:
-			pot += 35
-			new_people.append(friend.person)
-	if won:
-		for ally in allies:
-			new_people.append(ally.person)
+			pot += RESCUE
+			data.reputation = mini(10, data.reputation + 1)
 	var share: int = Bargain.split(pot, _weights())[0]
 	if won:
 		data.escapes += 1
-	for pair in [[new_powers, data.powers], [new_bosses, data.bosses], [new_pets, data.pets], [new_people, data.people]]:
+	for pair in [[new_powers, data.powers], [new_bosses, data.bosses], [new_pets, data.pets]]:
 		for id in pair[0]:
 			if id not in pair[1]:
 				pair[1].append(id)
@@ -1396,7 +1513,7 @@ func _end(salvage: int) -> void:
 	over = true
 	var score := pot * 2 + kills * 3 + level * 25 + (maxi(0, int(clock.left)) if won else 0) + (300 if won else 0)
 	result = {won = won, left = can_leave() and player.alive, salvage = salvage, pot = pot, shares = _weights().size(), kills = kills, level = level,
-		time = clock.elapsed() - joined_at, score = score, powers = new_powers, pets = new_pets, people = new_people}
+		time = clock.elapsed() - joined_at, score = score, powers = new_powers, pets = new_pets}
 	save.data.salvage += salvage
 	if breach.get("daily", ""):
 		var before: Dictionary = save.data.daily.get(breach.daily, {})

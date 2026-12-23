@@ -2,7 +2,8 @@ class_name Diver
 extends Body
 ## Another diver played by the game: a rival, an ally, a prisoner, a ghost or one of your crew.
 
-var person := ""
+## For the nameless ones: what they are like, a key of Data.INVADERS.
+var temper := ""
 var crew_id := ""
 var level := 0
 var joined_at := 0.0
@@ -144,7 +145,7 @@ func order() -> bool:
 			run.lure(run.player.place + run.player.facing() * 14, 7)
 		"magpie":
 			for item in run.items:
-				if item.kind in ["chest", "creature", "idol", "bench", "chip"]:
+				if item.kind in ["chest", "crate", "creature", "idol", "bench", "chip"]:
 					item.marked = 60
 	run.say("%s: %s" % [title, ["On it.", "Watch this.", "Consider it done."][run.rng.randi() % 3]], glow)
 	return true

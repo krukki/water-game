@@ -281,6 +281,33 @@ def chest():
     m.save()
 
 
+def gun_chest():
+    """A long case for guns, with a red cross of light, so that nobody takes it for a common chest."""
+    m, p = one("gun_chest")
+    p.box((1.9, 0.5, 0.72), (0, 0.33, 0), "2b3a34", "metal", bevel=0.05)
+    p.box((1.94, 0.1, 0.76), (0, 0.13, 0), "15171b", "rubber", bevel=0.02)
+    lid = m.part("lid", (0, 0.58, -0.36), p)
+    lid.box((1.9, 0.2, 0.72), (0, 0.1, 0.36), "3a5046", "metal", bevel=0.06, top=(0.94, 0.8))
+    for x in (-0.95, 0.95):
+        for z in (-0.36, 0.36):
+            p.box((0.14, 0.6, 0.14), (x, 0.3, z), "8a929c", "metal", bevel=0.03)
+        p.tube([(x * 1.03, 0.4, -0.16), (x * 1.12, 0.36, -0.12), (x * 1.12, 0.36, 0.12), (x * 1.03, 0.4, 0.16)], 0.03, "15171b")
+    # A gun drawn in light on the lid and on both sides.
+    def gun(part, middle, up, flat):
+        for at, size in (((0.06, 0.06), (0.86, 0.12)), ((-0.36, -0.06), (0.2, 0.2)), ((0.02, -0.08), (0.1, 0.18)), ((0.56, 0.06), (0.16, 0.05))):
+            x, y, z = middle
+            if flat:
+                part.box((size[0], 0.03, size[1]), (x + at[0], y, z - at[1]), "ffffff", "glow", bevel=0)
+            else:
+                part.box((size[0], size[1], 0.03), (x + at[0], y + at[1], z), "ffffff", "glow", bevel=0)
+    gun(lid, (0, 0.205, 0.36), 0, True)
+    for z in (-0.365, 0.365):
+        gun(p, (0, 0.36, z), 0, False)
+    for x in (-0.62, 0.62):
+        lid.box((0.12, 0.12, 0.1), (x, 0.03, 0.74), "c8ccd4", "metal", bevel=0.02)
+    m.save()
+
+
 def terminal():
     m, p = one("terminal")
     p.box((1.3, 1.0, 0.7), (0, 0.5, 0), "46607a", "metal", bevel=0.05, top=(0.85, 0.8))
@@ -684,9 +711,14 @@ def spray():
     m.save()
 
 
+only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for name, make in list(globals().items()):
+    if only and name not in only:
+        continue
     if callable(make) and getattr(make, "__module__", "") == "__main__" and name not in ("one", "fish", "Model"):
         make()
+if only:
+    sys.exit()
 fish("fish_orange", "ff7a2a", "fff0d8", "ffd23a", stripes=(-0.08, 0.06))
 fish("fish_blue", "2a6af0", "9ad8ff", "f0e03a", size=(0.4, 1.0, 1.2))
 fish("fish_silver", "8aa0b0", "e8f0f4", "5a7080", size=(0.4, 0.6, 1.9))

@@ -63,6 +63,22 @@ func ring(at: Vector3, size: float, colour: Color, life: float) -> void:
 		var spot := at + Vector3(cos(angle) * size, 0.12, sin(angle) * size)
 		_add(Transform3D(Basis(Vector3.UP, -angle) * Basis.from_scale(Vector3(0.12, 0.1, size * 3.6 / count)), spot), colour, life)
 
+## Air that leaks out and rises.
+func puff(at: Vector3, colour: Color, size: float) -> void:
+	_add(Transform3D(Basis.from_scale(Vector3.ONE * randf_range(0.04, 0.10) * size), at), colour, randf_range(0.5, 1.1), Vector3(randf_range(-0.6, 0.6), randf_range(0.8, 2.0), randf_range(-0.6, 0.6)), -1.5)
+
+## A low ring of dust, where something heavy came down.
+func dust(at: Vector3, size: float) -> void:
+	for i in 12:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12 + randf() * 0.3)
+		_add(Transform3D(Basis.from_scale(Vector3.ONE * randf_range(0.05, 0.11) * size), at + out * 0.35 * size + Vector3.UP * 0.08), Color(0.45, 0.5, 0.75), randf_range(0.25, 0.5), out * randf_range(1.5, 3.2) * size + Vector3.UP * 0.7, 2.0)
+
+## Light that breaks out in straight lines.
+func rays(at: Vector3, colour: Color, count: int, far: float) -> void:
+	for i in count:
+		var out := Vector3(randf_range(-1, 1), randf_range(-0.3, 1), randf_range(-1, 1)).normalized()
+		tracer(at, at + out * far * randf_range(0.6, 1.2), colour.lightened(0.5), randf_range(0.12, 0.3), 0.09)
+
 func muzzle(_who: Player) -> void:
 	flash = 0.05
 

@@ -11,9 +11,8 @@ static func offers(save: Save, rng: RandomNumberGenerator, today: String) -> Arr
 		var offer := _offer(rng.randi() % 1000000, rng, pool)
 		offer.elapsed = elapsed
 		if elapsed > 0:
-			var others := Data.PEOPLE.keys().filter(func(id): return id != save.data.person)
 			for i in 1 + rng.randi() % 2:
-				offer.rivals.append(others.pop_at(rng.randi() % others.size()))
+				offer.rivals.append(Data.INVADERS.keys()[rng.randi() % Data.INVADERS.size()])
 		list.append(offer)
 	if "blackwater_eel" in save.data.pets:
 		list[1].district = "blackwater"
@@ -48,5 +47,5 @@ static func details(offer: Dictionary) -> String:
 	if offer.elapsed > 0:
 		var whole: float = 1.0 + offer.rivals.size()
 		var part := Bargain.weight(offer.elapsed, Clock.LENGTH)
-		words += "\nAlready there: %s.   Your share if you team up: up to %d%%" % [", ".join(offer.rivals.map(func(id): return Data.PEOPLE[id].name)), roundi(100 * part / (whole - 1 + part))]
+		words += "\nAlready there: %s.   Your share if you team up: up to %d%%" % ["an invader" if offer.rivals.size() == 1 else "%d invaders" % offer.rivals.size(), roundi(100 * part / (whole - 1 + part))]
 	return words

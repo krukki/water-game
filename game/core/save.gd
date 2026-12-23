@@ -5,6 +5,7 @@ const DEFAULTS := {
 	salvage = 0, augmentations = [], rooms = [], skins = ["rust"], skin = "rust",
 	person = "moss", people = ["moss"], gun = "glock", hack = "shock", helper = "turret",
 	crew = [], team = [], hurt = [], pets = [], powers = [], power = "", bosses = [],
+	look = {helmet = "bubble", suit = "jacket", back = "tanks", colour = "orange", light = "cyan"}, looked = 0,
 	reputation = 0, deaths = 0, escapes = 0, ghost = [], breach = {}, daily = {},
 	settings = {mouse = 1.0, view = 85.0, brightness = 1.0, shake = 1.0, volume = 0.7, music = 0.6, fullscreen = false},
 }
@@ -31,6 +32,9 @@ func _init(file := "user://save.json") -> void:
 			data[key] = data[key].filter(func(id): return id is String and KNOWN[key].has(id))
 		elif data[key] != "" and not KNOWN[key].has(data[key]):
 			data[key] = DEFAULTS[key]
+	for part in data.look:
+		if not Data.LOOKS[part].has(data.look[part]):
+			data.look[part] = DEFAULTS.look[part]
 
 func store() -> void:
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)

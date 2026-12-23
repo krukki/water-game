@@ -14,7 +14,7 @@ const POOL := Rect2(-3.4, -5.2, 6.8, 9.6)
 const STATIONS := {
 	"board": {at = Vector3(0, 0, 7.45), half = Vector2(2.9, 0.85), name = "Breach board", eye = Vector3(0, 2.3, -2.6), look = Vector3(0, 2.4, 0.4)},
 	"chair": {at = Vector3(-7.5, 0, -6), half = Vector2(1.25, 1.05), name = "Augmentation chair", eye = Vector3(2.0, 1.75, 2.9), look = Vector3(-0.15, 1.05, 0)},
-	"mirror": {at = Vector3(7.5, 0, -6), half = Vector2(0.9, 0.9), name = "Mirror", eye = Vector3(0.5, 1.45, 2.9), look = Vector3(0, 1.1, 0)},
+	"mirror": {at = Vector3(7.5, 0, -6), half = Vector2(0.9, 0.9), name = "Your diver", eye = Vector3(0.5, 1.45, 2.9), look = Vector3(0, 1.1, 0)},
 	"skins": {at = Vector3(5, 0, 0), half = Vector2(0.45, 0.75), name = "Submarine paint", eye = Vector3(1.9, 3.0, 5.6), look = Vector3(-4.8, 0.5, -0.6)},
 	"den": {at = Vector3(-15.4, 0, -4), half = Vector2(1.0, 1.0), name = "Hacker den", eye = Vector3(2.4, 1.9, 0.7), look = Vector3(-0.6, 1.35, 0)},
 	"workshop": {at = Vector3(-15.4, 0, 4), half = Vector2(1.1, 1.1), name = "Workshop", eye = Vector3(2.5, 1.9, 0.6), look = Vector3(-0.5, 1.2, -0.5)},
@@ -89,7 +89,7 @@ func _open(room: String) -> bool:
 
 func _refresh() -> void:
 	view.refresh(_open)
-	purse.text = "Salvage %d     %s\nEscapes %d     Deaths %d     Reputation %+d" % [save.data.salvage, Data.PEOPLE[save.data.person].name, save.data.escapes, save.data.deaths, save.data.reputation]
+	purse.text = "Salvage %d\nEscapes %d     Deaths %d     Reputation %+d" % [save.data.salvage, save.data.escapes, save.data.deaths, save.data.reputation]
 
 func _stands(at: Vector3) -> bool:
 	const R := 0.35
@@ -284,7 +284,10 @@ func _pay(cost: int) -> bool:
 func _changed(again: String) -> void:
 	save.store()
 	_refresh()
+	var at := menu.row_in_focus() if menu else -1
 	_open_menu(again)
+	if menu:
+		menu.keep(at)
 
 func use(id: String) -> void:
 	scene = id
@@ -343,7 +346,36 @@ func _open_menu(id: String) -> void:
 					before = owned
 			_show("Augmentation chair", "Yours forever. Each body part goes in order. You have %d salvage." % data.salvage, rows)
 		"mirror":
-			_choose("Who goes in", "Team up with a diver, or free one from a cage, to be able to play as them.", Data.PEOPLE, data.people, "person", id, func(p): return "%s. Starts with: %s" % [p.about, Data.GUNS[p.gun].name], "Not met yet")
+			var rows := []
+			for part in [["helmet", "Helmet"], ["suit", "Suit"], ["back", "Back"], ["colour", "Colour"], ["light", "Lights"]]:
+				var turn := func(by: int):
+					var all: Array = Data.LOOKS[part[0]].keys()
+					data.look[part[0]] = all[posmod(all.find(data.look[part[0]]) + by, all.size())]
+					_changed("mirror")
+				var now: String = data.look[part[0]]
+				rows.append({text = "%s:   < %s >" % [part[1], Data.LOOKS[part[0]][now]], colour = Data.COLOURS[now].lightened(0.3) if Data.COLOURS.has(now) else Color.TRANSPARENT, turn = turn, do = turn.bind(1)})
+			rows.append({text = "Surprise me", do = func():
+				for part in Data.LOOKS:
+					data.look[part] = Data.LOOKS[part].keys().pick_random()
+				_changed("mirror")})
+			rows.append({text = "Friends", note = "%s taught you: %s" % [Data.PEOPLE[data.person].name, Data.PEOPLE[data.person].about], do = func(): _open_menu("friends")})
+			_show("Your diver", "This is you, in the mirror and in the water. Enter or the arrow keys change a row.", rows)
+		"friends":
+			var rows := [{text = "Back to the mirror", do = func(): _open_menu("mirror")}]
+			for person in Data.PEOPLE:
+				var from: Dictionary = Data.PEOPLE[person]
+				if person in data.people:
+					rows.append({text = from.name, note = from.about, picked = data.person == person, do = func():
+						data.person = person
+						if "range" not in data.rooms:
+							data.gun = from.gun
+						_changed("friends")})
+				else:
+					rows.append({text = "Hire %s" % from.name, note = from.about, price = from.cost, off = data.salvage < from.cost, do = func():
+						if _pay(from.cost):
+							data.people.append(person)
+							_changed("friends")})
+			_show("Friends", "They live here once you hire them. The one you pick teaches you what they know. You have %d salvage." % data.salvage, rows)
 		"skins":
 			_choose("Submarine paint", "Only looks. Earned, never sold.", Data.SKINS, data.skins, "skin", id, func(s): return s.need, "")
 		"range":
@@ -390,7 +422,5 @@ func _choose(title: String, about: String, all: Dictionary, owned: Array, key: S
 		var mine: bool = id in owned
 		rows.append({text = all[id].name, note = note.call(all[id]) if mine or locked == "" else locked, picked = save.data[key] == id, off = not mine, do = func():
 			save.data[key] = id
-			if key == "person" and "range" not in save.data.rooms:
-				save.data.gun = Data.PEOPLE[id].gun
 			_changed(again)})
 	_show(title, about, rows)

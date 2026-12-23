@@ -64,7 +64,7 @@ def rifle(part, at, metal, dark, glow=True):
 
 
 def diver():
-    """You, the rivals and the crew: a patched wetsuit, a heavy jacket and a round visor."""
+    """Your friends, your crew and whoever sits in a cage: a patched wetsuit, a heavy jacket and a round visor."""
     m = Person("diver")
     m.limbs("33475c", "23272e", "2b3542", "1c2026", pad="6d7f8f")
     m.hips.box((0.36, 0.20, 0.25), (0, 0, 0), "2b3542", "cloth", bevel=0.05)
@@ -107,6 +107,212 @@ def diver():
         # The crest follows the skull.
         a = math.radians(-46 + i * 23)
         h.box((0.035, 0.05, 0.085), (0, 0.18 + math.cos(a) * 0.180, math.sin(a) * 0.180), "ffffff", "tint", turn=(math.degrees(a), 0, 0), bevel=0.01)
+    m.save()
+
+
+def hero():
+    """You. The suit, the helmet and the back are pieces of their own: the game shows the ones that were picked.
+    Everything painted "tint" takes the colour of the suit, and "glow" the colour of the lights."""
+    m = Person("hero", 1.06)
+    m.limbs("d8d8d8", "23272e", "8c8c8c", "1c2026", pad="4a525e", thick=1.08, cloth="tint")
+    m.hips.box((0.38, 0.20, 0.27), (0, 0, 0), "8c8c8c", "tint", bevel=0.05)
+    m.hips.box((0.42, 0.07, 0.30), (0, 0.07, 0), "23272e", "rubber", bevel=0.015)
+    m.hips.box((0.11, 0.06, 0.03), (0, 0.07, -0.155), "ffffff", "glow", bevel=0)
+    m.hips.box((0.10, 0.15, 0.09), (0.215, -0.02, -0.02), "3a2c22", "cloth", bevel=0.02, mirror=True)
+    t = m.torso
+    t.box((0.42, 0.44, 0.27), (0, 0.22, 0), "c8c8c8", "tint", bevel=0.07, top=(1.14, 0.95))
+    t.box((0.02, 0.36, 0.02), (0, 0.20, -0.137), "23272e", "metal", bevel=0)
+    for i, side in ((0, 1), (1, -1)):
+        # A stripe of light down each arm and leg.
+        m.arms[i].box((0.018, 0.20, 0.03), (0.082 * side, -0.14, 0), "ffffff", "glow", bevel=0)
+        m.legs[i].box((0.018, 0.22, 0.03), (0.132 * side, -0.17, 0), "ffffff", "glow", bevel=0)
+        m.fores[i].box((0.17, 0.07, 0.18), (0, -0.17, 0), "e8e8e8", "tint", bevel=0.02)
+    neck = m.head
+    neck.cyl(0.075, 0.10, (0, 0.03, 0.01), "23272e", "rubber", sides=8)
+
+    def worn(name, on):
+        return m.part(name, (0, 0, 0), on)
+
+    # --- Suits.
+    a = worn("suit_jacket", t)
+    a.box((0.17, 0.44, 0.05), (0.14, 0.20, -0.135), "f0f0f0", "tint", bevel=0.02, turn=(2, 0, 5), mirror=True)
+    a.box((0.50, 0.40, 0.10), (0, 0.22, 0.115), "e0e0e0", "tint", bevel=0.04, top=(1.05, 1))
+    a.ring(0.155, 0.060, (0, 0.455, 0.015), "ded2b8", "cloth", sides=14, squash=1.05)
+    a.box((0.46, 0.06, 0.31), (0, -0.01, 0), "ded2b8", "cloth", bevel=0.025)
+    a.box((0.09, 0.07, 0.03), (0.15, 0.12, -0.165), "23272e", "cloth", bevel=0.01, mirror=True)
+    a.box((0.07, 0.03, 0.02), (-0.15, 0.31, -0.168), "ffffff", "glow", bevel=0)
+    a = worn("suit_armour", t)
+    a.box((0.40, 0.27, 0.12), (0, 0.29, -0.115), "f0f0f0", "tint", bevel=0.05, top=(0.94, 0.7))
+    a.box((0.28, 0.07, 0.08), (0, 0.13, -0.125), "4a525e", "plate", bevel=0.02)
+    a.box((0.24, 0.07, 0.08), (0, 0.05, -0.12), "4a525e", "plate", bevel=0.02)
+    a.cyl(0.055, 0.03, (0, 0.30, -0.185), "ffffff", "glow", turn=(90, 0, 0), sides=6)
+    a.box((0.46, 0.09, 0.32), (0, 0.45, 0.01), "4a525e", "plate", bevel=0.035)
+    a.box((0.22, 0.17, 0.25), (0.335, 0.40, 0), "f0f0f0", "tint", bevel=0.05, top=(0.7, 0.8), turn=(0, 0, -10), mirror=True)
+    a.box((0.20, 0.025, 0.255), (0.355, 0.33, 0), "ffffff", "glow", bevel=0, turn=(0, 0, -10), mirror=True)
+    a = worn("suit_poncho", t)
+    a.cyl(0.46, 0.50, (0, 0.23, 0.0), "e4e4e4", "tint", sides=9, top=0.17, squash=0.78)
+    a.cyl(0.475, 0.05, (0, 0.03, 0.0), "23272e", "cloth", sides=9, top=0.45, squash=0.78)
+    a.cyl(0.40, 0.045, (0, 0.13, 0.0), "ffffff", "glow", sides=9, top=0.372, squash=0.78)
+    a.ring(0.150, 0.055, (0, 0.46, 0.01), "8c8c8c", "tint", sides=12)
+    a = worn("suit_vest", t)
+    for k in range(4):
+        a.box((0.17, 0.105, 0.13), (0.125, 0.06 + k * 0.108, -0.125), "f4f4f4" if k % 2 else "d8d8d8", "tint", bevel=0.045, mirror=True)
+        a.box((0.45, 0.105, 0.12), (0, 0.06 + k * 0.108, 0.125), "f4f4f4" if k % 2 else "d8d8d8", "tint", bevel=0.045)
+    a.box((0.10, 0.10, 0.30), (0.17, 0.46, 0), "d8d8d8", "tint", bevel=0.04, mirror=True)
+    a.box((0.50, 0.035, 0.40), (0, 0.17, 0), "23272e", "rubber", bevel=0.01)
+    a.box((0.06, 0.05, 0.03), (0, 0.17, -0.205), "e8c23a", "metal", bevel=0.005)
+    a.box((0.30, 0.03, 0.02), (0, 0.33, 0.19), "ffffff", "glow", bevel=0)
+
+    # --- Helmets.
+    def eyes_band(part, y, z, wide):
+        part.box((wide, 0.022, 0.012), (0, y, z), "ffffff", "glow", bevel=0)
+
+    a = worn("helmet_bubble", m.head)
+    a.ball(0.235, (0, 0.215, 0), "123a48", "glass", detail=4)
+    a.ring(0.19, 0.045, (0, 0.075, 0), "f0f0f0", "tint", sides=20)
+    a.ring(0.236, 0.016, (0, 0.215, 0), "f0f0f0", "tint", turn=(90, 90, 0), sides=26)
+    a.box((0.10, 0.015, 0.02), (-0.09, 0.31, -0.196), "ffffff", "lit", turn=(-28, 0, 14), bevel=0)
+    eyes_band(a, 0.215, -0.236, 0.15)
+    a.cyl(0.035, 0.07, (0.175, 0.08, -0.06), "ffffff", "glow", turn=(90, 0, 0), sides=8, mirror=True)
+    a = worn("helmet_brass", m.head)
+    a.ball(0.195, (0, 0.19, 0), "c98a3c", "metal", detail=4)
+    for turn, spot, r in (((90, 0, 0), (0, 0.19, -0.175), 0.095), ((90, 75, 0), (-0.175, 0.19, -0.045), 0.065), ((90, -75, 0), (0.175, 0.19, -0.045), 0.065), ((0, 0, 0), (0, 0.375, 0), 0.055)):
+        a.ring(r, 0.024, spot, "8a5a22", "metal", turn=turn, sides=16)
+        a.cyl(r - 0.012, 0.02, spot, "ffffff", "glow", turn=turn, sides=14)
+    for x in (-0.03, 0.03):
+        a.box((0.012, 0.17, 0.02), (x, 0.19, -0.197), "8a5a22", "metal", bevel=0)
+    a.box((0.17, 0.012, 0.02), (0, 0.19, -0.200), "8a5a22", "metal", bevel=0)
+    a.cyl(0.22, 0.05, (0, 0.03, 0), "c98a3c", "metal", sides=16, bevel=0.012)
+    for i in range(8):
+        b = math.tau * i / 8
+        a.ball(0.018, (math.sin(b) * 0.20, 0.06, math.cos(b) * 0.20), "f0f0f0", "tint", detail=0)
+    a = worn("helmet_visor", m.head)
+    a.box((0.27, 0.30, 0.33), (0, 0.19, 0.01), "f0f0f0", "tint", bevel=0.09, top=(0.8, 0.75), slide=(0, 0.02))
+    a.box((0.25, 0.115, 0.10), (0, 0.205, -0.125), "101318", "glass", bevel=0.03)
+    a.box((0.258, 0.075, 0.085), (0, 0.205, -0.137), "ffffff", "glow", bevel=0.02)
+    a.box((0.17, 0.10, 0.12), (0, 0.08, -0.12), "4a525e", "plate", bevel=0.03, top=(1.15, 1))
+    a.cut([(-0.02, -0.05), (0.06, -0.06), (0.24, 0.16), (0.09, 0.06)], 0.022, (0.145, 0.22, 0.0), "4a525e", "plate", mirror=True)
+    a.box((0.045, 0.05, 0.30), (0, 0.345, 0.04), "4a525e", "plate", bevel=0.015, turn=(-6, 0, 0))
+    a = worn("helmet_octopus", m.head)
+    a.ball(0.20, (0, 0.17, 0), "f0f0f0", "tint", detail=3)
+    a.ball(0.215, (0, 0.36, 0.09), "e0e0e0", "tint", size=(1, 1.05, 1.15), detail=3)
+    a.ball(0.075, (0.115, 0.215, -0.135), "f0f0f0", "tint", detail=2, mirror=True)
+    a.ball(0.060, (0.120, 0.220, -0.165), "ffffff", "glow", detail=2, mirror=True)
+    a.box((0.075, 0.018, 0.02), (0.120, 0.220, -0.222), "101318", "plain", bevel=0, mirror=True)
+    for i in range(7):
+        b = math.radians(-105 + i * 35)
+        out, side = -math.cos(b), math.sin(b)
+        a.tube([(side * 0.14, 0.08, out * 0.14), (side * 0.20, -0.03, out * 0.20), (side * 0.19, -0.14, out * 0.215), (side * 0.25, -0.20, out * 0.26)], 0.040, "d0d0d0", "tint", sides=6, end=0.012, shade=True)
+    for spot in ((0.09, 0.50, -0.05), (-0.12, 0.46, -0.03), (0.0, 0.55, 0.08), (0.17, 0.42, 0.08), (-0.18, 0.40, 0.12)):
+        a.ball(0.026, spot, "ffffff", "glow", detail=0)
+    a = worn("helmet_angler", m.head)
+    a.ball(0.215, (0, 0.18, 0.01), "e8e8e8", "tint", size=(1.05, 0.95, 1.05), detail=3)
+    a.ball(0.150, (0, 0.165, -0.105), "0b1a22", "glass", size=(1.15, 0.72, 0.9), detail=3)
+    a.ring(0.150, 0.022, (0, 0.165, -0.125), "4a525e", "metal", turn=(90, 0, 0), sides=18, squash=0.68)
+    a.ball(0.036, (0.075, 0.175, -0.215), "ffffff", "glow", detail=1, mirror=True)
+    a.tube([(0, 0.36, 0.02), (0, 0.52, -0.02), (0, 0.60, -0.15), (0, 0.55, -0.29), (0, 0.49, -0.33)], 0.016, "4a525e", "metal", end=0.009)
+    a.ball(0.058, (0, 0.455, -0.335), "ffffff", "glow", detail=2)
+    for i in range(4):
+        a.cut([(-0.05, 0), (0.07, 0), (0.05, 0.11), (0.02, 0.13)], 0.018, ((i - 1.5) * 0.05, 0.365 - abs(i - 1.5) * 0.02, 0.05), "c0c0c0", "tint", turn=(-12, 0, -(i - 1.5) * 14))
+    a = worn("helmet_catfish", m.head)
+    a.box((0.31, 0.27, 0.30), (0, 0.18, 0.01), "f0f0f0", "tint", bevel=0.10, top=(0.92, 0.9))
+    a.box((0.26, 0.15, 0.08), (0, 0.19, -0.125), "101318", "glass", bevel=0.05)
+    a.box((0.05, 0.075, 0.03), (0.065, 0.195, -0.158), "ffffff", "glow", bevel=0.012, mirror=True)
+    a.box((0.04, 0.012, 0.02), (0, 0.145, -0.165), "ffffff", "glow", bevel=0)
+    a.cut([(-0.05, 0), (0.05, 0), (0.0, 0.17)], 0.085, (0.105, 0.29, 0.0), "e0e0e0", "tint", turn=(0, 90, -12), mirror=True, bevel=0.012)
+    a.cut([(-0.03, 0), (0.03, 0), (0.0, 0.10)], 0.02, (0.105, 0.30, -0.044), "ffffff", "glow", turn=(0, 90, -12), mirror=True, bevel=0)
+    for y, down in ((0.12, -0.02), (0.09, -0.08)):
+        a.tube([(0.13, y, -0.12), (0.24, y + down * 0.4, -0.15), (0.34, y + down, -0.10)], 0.011, "23272e", "rubber", mirror=True, end=0.004)
+
+    # --- Backs.
+    a = worn("back_tanks", t)
+    a.cyl(0.085, 0.44, (0.095, 0.22, 0.235), "f0f0f0", "tint", sides=12, bevel=0.03, mirror=True)
+    a.cyl(0.035, 0.06, (0.095, 0.47, 0.235), "4a525e", "metal", sides=8, mirror=True)
+    a.box((0.36, 0.05, 0.19), (0, 0.12, 0.21), "23272e", "rubber", bevel=0.01)
+    a.box((0.36, 0.05, 0.19), (0, 0.33, 0.21), "23272e", "rubber", bevel=0.01)
+    a.box((0.045, 0.24, 0.025), (0, 0.22, 0.30), "ffffff", "glow", bevel=0)
+    a = worn("back_props", t)
+    a.box((0.20, 0.34, 0.14), (0, 0.24, 0.20), "f0f0f0", "tint", bevel=0.03)
+    a.tube([(0.08, 0.30, 0.20), (0.22, 0.34, 0.24)], 0.025, "4a525e", "metal", mirror=True)
+    a.ring(0.135, 0.026, (0.30, 0.34, 0.26), "e0e0e0", "tint", turn=(90, 0, 0), sides=18, mirror=True)
+    for k in range(3):
+        a.box((0.22, 0.045, 0.012), (0.30, 0.34, 0.26), "4a525e", "metal", turn=(0, 0, k * 60), bevel=0, mirror=True)
+    a.cyl(0.03, 0.06, (0.30, 0.34, 0.26), "ffffff", "glow", turn=(90, 0, 0), sides=8, mirror=True)
+    a.box((0.10, 0.05, 0.02), (0, 0.32, 0.275), "ffffff", "glow", bevel=0)
+    a = worn("back_shell", t)
+    a.cyl(0.20, 0.10, (0, 0.24, 0.19), "707070", "tint", turn=(90, 0, 0), sides=16, bevel=0.02)
+    for i in range(20):
+        # A nautilus seen from behind: chambers that shrink towards the middle.
+        b = math.radians(-50 + i * 30)
+        r = 0.20 * 0.915 ** i
+        a.ball(0.088 * 0.915 ** i, (math.cos(b) * r, 0.24 + math.sin(b) * r, 0.235 + i * 0.003), "ffffff" if i % 2 else "8c8c8c", "tint", size=(1, 1, 0.9), detail=2)
+    a.ball(0.038, (0, 0.24, 0.30), "ffffff", "glow", detail=1)
+    a.box((0.30, 0.05, 0.14), (0, 0.22, 0.12), "23272e", "rubber", bevel=0.01)
+    a = worn("back_radio", t)
+    a.box((0.34, 0.38, 0.17), (0, 0.23, 0.215), "4a525e", "plate", bevel=0.03)
+    a.box((0.28, 0.13, 0.03), (0, 0.33, 0.30), "f0f0f0", "tint", bevel=0.01)
+    a.box((0.20, 0.03, 0.02), (0, 0.33, 0.318), "ffffff", "glow", bevel=0)
+    for k in range(3):
+        a.box((0.06, 0.07, 0.03), (-0.09 + k * 0.09, 0.17, 0.30), ["e8c23a", "f0f0f0", "e0503a"][k], "plate", bevel=0.01)
+    a.cyl(0.010, 0.72, (0.13, 0.76, 0.24), "23272e", "metal", sides=5)
+    a.ball(0.026, (0.13, 1.13, 0.24), "ffffff", "glow", detail=1)
+    a.box((0.006, 0.13, 0.20), (0.13, 0.98, 0.345), "f0f0f0", "tint", bevel=0)
+    a.cyl(0.05, 0.36, (0, 0.49, 0.22), "ded2b8", "cloth", turn=(0, 0, 90), sides=9, bevel=0.01)
+    m.save()
+
+
+def raider():
+    """Someone who breaks into your dive: a hunter in a red shark suit, hood up, jaws open around the face."""
+    m = Person("raider", 0.96)
+    m.limbs("b3202c", "15171b", "5e1119", "15171b", thick=0.92)
+    m.hips.box((0.33, 0.20, 0.24), (0, 0, 0), "5e1119", "cloth", bevel=0.05)
+    m.hips.box((0.37, 0.06, 0.27), (0, 0.07, 0), "15171b", "rubber", bevel=0.015)
+    # The tail of the suit hangs behind, with its fin.
+    m.hips.tube([(0, 0.04, 0.10), (0, -0.10, 0.24), (0, -0.22, 0.42)], 0.095, "b3202c", "cloth", sides=8, end=0.035, shade=True)
+    m.hips.cut([(0.0, 0.0), (0.20, 0.24), (0.13, 0.02), (0.18, -0.17)], 0.03, (0, -0.22, 0.38), "8e1822", "cloth", bevel=0.008)
+    for k in range(4):
+        m.hips.cyl(0.018, 0.07, (-0.12 + k * 0.08, 0.02, -0.145), "ece4d0", "plain", sides=5, top=0.002, turn=(180, 0, 0))
+    t = m.torso
+    t.box((0.38, 0.45, 0.25), (0, 0.22, 0), "b3202c", "cloth", bevel=0.07, top=(1.18, 1))
+    # A pale belly, as sharks have.
+    t.box((0.23, 0.40, 0.04), (0, 0.20, -0.118), "ece4d0", "cloth", bevel=0.03, top=(1.25, 1))
+    for k in range(3):
+        t.box((0.10, 0.016, 0.02), (0.15, 0.30 - k * 0.045, -0.128), "ffffff", "glow", bevel=0, turn=(0, 0, -24), mirror=True)
+    t.box((0.06, 0.50, 0.03), (0.02, 0.22, -0.145), "15171b", "rubber", bevel=0.008, turn=(0, 0, 38))
+    # The big fin on the back.
+    t.cut([(0.08, 0.02), (0.13, 0.46), (0.42, 0.62), (0.31, 0.36), (0.27, 0.04)], 0.045, (0, 0.03, 0.0), "8e1822", "cloth", bevel=0.012)
+    t.box((0.050, 0.26, 0.018), (0, 0.30, 0.215), "ffffff", "glow", bevel=0, turn=(-14, 0, 0))
+    for i, side in ((0, 1), (1, -1)):
+        m.arms[i].box((0.17, 0.12, 0.19), (0.02 * side, 0.0, 0), "8e1822", "cloth", bevel=0.05, top=(0.8, 0.8))
+        # Fins on the forearms and the calves.
+        m.fores[i].cut([(0.04, 0.02), (0.20, 0.10), (0.14, -0.06), (0.05, -0.18)], 0.022, (0.02 * side, -0.02, 0.0), "8e1822", "cloth", bevel=0.006)
+        m.fores[i].box((0.145, 0.03, 0.155), (0, -0.19, 0), "ffffff", "glow", bevel=0)
+        m.shins[i].cut([(0.05, -0.04), (0.19, 0.02), (0.13, -0.12), (0.06, -0.25)], 0.022, (0, 0, 0.02), "8e1822", "cloth", bevel=0.006)
+        # Flippers.
+        m.feet[i].box((0.20, 0.03, 0.24), (0.01 * side, -0.055, -0.27), "15171b", "rubber", bevel=0.01, top=(1.0, 1.0))
+    h = m.head
+    h.cyl(0.07, 0.10, (0, 0.03, 0.01), "15171b", "rubber", sides=8)
+    # The face: black glass deep inside, and two narrow eyes.
+    h.ball(0.135, (0, 0.155, -0.02), "0b0d12", "glass", detail=3)
+    h.box((0.075, 0.020, 0.02), (0.052, 0.170, -0.150), "ffffff", "glow", bevel=0, turn=(0, 0, 16), mirror=True)
+    h.box((0.10, 0.06, 0.05), (0, 0.075, -0.13), "2b2f36", "metal", bevel=0.02)
+    # The hood is the upper jaw: a long nose that reaches out over the face.
+    h.ball(0.175, (0, 0.20, 0.035), "b3202c", "cloth", size=(0.98, 1.0, 1.1), detail=4, keep=lambda c: c.z > -0.03 or c.y > 0.085)
+    h.box((0.27, 0.12, 0.38), (0, 0.315, -0.135), "b3202c", "cloth", bevel=0.05, top=(0.55, 0.62), slide=(0, 0.09), turn=(7, 0, 0))
+    h.box((0.21, 0.03, 0.30), (0, 0.252, -0.165), "ece4d0", "cloth", bevel=0.01, turn=(7, 0, 0))
+    h.ball(0.020, (0.105, 0.325, -0.13), "ffffff", "glow", detail=1, mirror=True)
+    for k in range(5):
+        # Teeth down each side of the jaw, and across the front.
+        h.cyl(0.018, 0.060, (0.100, 0.222 - k * 0.004, -0.09 - k * 0.048), "ffffff", "plain", sides=4, top=0.002, turn=(180, 0, 0), mirror=True, shade=False)
+    for x in (-0.055, 0.0, 0.055):
+        h.cyl(0.018, 0.060, (x, 0.200, -0.310), "ffffff", "plain", sides=4, top=0.002, turn=(180, 0, 0), shade=False)
+    # The lower jaw is a collar with teeth that point up.
+    h.ring(0.150, 0.036, (0, 0.045, -0.01), "ece4d0", "cloth", sides=16)
+    for k in range(7):
+        b = math.radians(-66 + k * 22)
+        h.cyl(0.018, 0.065, (math.sin(b) * 0.155, 0.095, -0.01 - math.cos(b) * 0.155), "ffffff", "plain", sides=4, top=0.002, shade=False)
+    for k in range(3):
+        h.box((0.012, 0.085, 0.02), (0.165, 0.19, 0.03 + k * 0.045), "ffffff", "glow", bevel=0, turn=(12, 0, 0), mirror=True)
     m.save()
 
 
@@ -505,5 +711,7 @@ def owner():
     m.save()
 
 
-for make in (diver, scrapper, gunner, enforcer, skimmer, turret, drone, warden, static, anchor, kingfisher, owner):
-    make()
+only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+for make in (diver, hero, raider, scrapper, gunner, enforcer, skimmer, turret, drone, warden, static, anchor, kingfisher, owner):
+    if not only or make.__name__ in only:
+        make()

@@ -50,3 +50,9 @@ func test_leaving_a_breach_counts_as_dying() -> void:
 	check(again.settle_abandoned(), "noticed")
 	check(not again.settle_abandoned(), "only once")
 	same(again.data.deaths, 1, "counted")
+
+func test_an_odd_look_becomes_a_plain_one() -> void:
+	_clean()
+	_write('{"look": {"helmet": "crown", "colour": 4, "suit": "poncho"}}')
+	var save := Save.new(PATH)
+	same(save.data.look, Save.DEFAULTS.look.merged({suit = "poncho"}, true), "only what exists")

@@ -91,6 +91,8 @@ func _build() -> void:
 	add_child(shown)
 	var model := Models.make(kind, glow, glow)
 	shown.add_child(model)
+	for name in ["handR", "handL"]:
+		Models.dress(model.find_child(name, true, false), Data.COLOURS[run.save.data.look.light], Data.COLOURS[run.save.data.look.colour])
 	Night.stand_out(model)
 	parts = {}
 	rest = {}
@@ -181,8 +183,8 @@ func move(delta: float) -> void:
 	var place: Vector3 = hold.at.lerp(hold.sights, smoothstep(0, 1, aim)) + sway * steady + Vector3(lag.x * 0.35, -lag.y * 0.35, 0) * steady
 	var turn: Vector3 = (hold.turn as Vector3).lerp(Vector3.ZERO, aim)
 	turn += Vector3(-lag.y * 0.9, lag.x * 0.9 - player.controls.move.x * 0.02, lag.x * 0.8 - player.controls.move.x * 0.05) * steady
-	turn.z += 0.45 * player.low
-	place += Vector3(-0.04, 0.02, 0) * player.low
+	turn.z += 0.45 * player.lean + 0.10 * player.low
+	place += Vector3(-0.04, 0.02, 0) * player.lean
 	place += Vector3(0, 0.010 * punch, 0.045 * punch)
 	turn += Vector3(0.11 * punch * (1 - 0.6 * aim), 0.02 * spin * punch, 0.05 * spin * punch)
 	place.y -= 0.35 * pow(1 - drawn, 2)

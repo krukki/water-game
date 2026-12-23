@@ -131,3 +131,142 @@ func test_the_middle_of_the_glass_stays_clear() -> void:
 		for point in crack:
 			check(Vector2((point.x - 0.5) * 1.6, point.y - 0.5).length() > 0.3, "a crack where you aim: %s" % point)
 	visor.free()
+
+func _breach(options := {}) -> Run:
+	var run := Run.new()
+	run.manual = true
+	var save := Save.new("user://test_screens.json")
+	save.data = Save.DEFAULTS.duplicate(true)
+	save.data.merge(options.get("save", {}), true)
+	run.setup(save, {number = 7, objective = options.get("objective", "reactor"), boss = "warden", event = "calm", rivals = []})
+	run.quiet = true
+	Engine.get_main_loop().root.add_child(run)
+	return run
+
+func test_the_display_shows_every_gun_slot() -> void:
+	var run := _breach()
+	same(Hud.slots(run).map(func(s): return s.state), ["held", "empty", "locked"], "at the start")
+	run._take_gun("shotgun")
+	same(Hud.slots(run).map(func(s): return s.state), ["full", "held", "locked"], "two guns")
+	same(Hud.slots(run)[1].name, Data.GUNS.shotgun.name, "with its name")
+	run.save.data.augmentations = ["third_gun"]
+	run.refresh_build()
+	same(Hud.slots(run).map(func(s): return s.state), ["full", "held", "empty"], "with the Third Arm")
+	run.free()
+
+func test_the_run_lists_what_to_do_and_where() -> void:
+	var run := _breach()
+	var list := run.goals()
+	same(list.size(), 3, "two valves and the charge")
+	same(list.map(func(g): return g.ready), [true, true, false], "the charge comes after the valves")
+	for goal in list:
+		check(goal.words != "" and goal.short != "" and goal.room != "", "says what and where: %s" % goal)
+	for item in run.items.duplicate():
+		if item.kind == "valve":
+			run._finish_item(item, run.player)
+	same(run.goals().map(func(g): return g.ready), [true], "now the charge")
+	run._finish_item(run.items.filter(func(i): return i.kind == "reactor")[0], run.player)
+	same(run.goals()[0].short, "HOLD", "hold the place")
+	run.guard_left = 0
+	run.wake_boss()
+	same(run.goals()[0].short, run.boss.title.to_upper(), "beat the boss")
+	run.complete()
+	run.remove(run.boss)
+	same(run.goals()[0].short, "SUBMARINE", "and leave")
+	run.free()
+
+func test_goals_start_as_a_list_and_fly_to_their_places() -> void:
+	var run := _breach()
+	var goals := Goals.new()
+	goals.step(0.01, run.goals())
+	same(goals.entries.size(), 3, "all in the list")
+	check(goals.listing(), "the list shows")
+	for each in goals.entries:
+		same(goals.flown(each), 0.0, "no sign on the map yet")
+	var before := 0.0
+	var flew := false
+	for i in 80:
+		goals.step(0.1, run.goals())
+		var part: float = goals.flown(goals.entries[0])
+		check(part >= before, "never flies back")
+		flew = flew or (part > 0 and part < 1)
+		before = part
+	check(flew, "seen on the way")
+	for each in goals.entries:
+		same(goals.flown(each), 1.0, "every sign is in its place")
+	check(not goals.listing(), "the list is gone")
+	# One done: it gets a tick. Then something new: only that is announced.
+	run._finish_item(run.items.filter(func(i): return i.kind == "valve")[0], run.player)
+	goals.step(0.1, run.goals())
+	same(goals.entries.filter(func(e): return e.done).size(), 1, "ticked off")
+	for i in 60:
+		goals.step(0.1, run.goals())
+	same(goals.entries.size(), 2, "and then it goes away")
+	check(not goals.listing(), "nothing new to show")
+	run.done = true
+	goals.step(0.1, run.goals())
+	check(goals.listing(), "the way back is announced")
+	run.free()
+
+func test_everything_you_can_pick_up_has_its_own_picture() -> void:
+	var seen := {}
+	for pair in [["chip", Data.CHIPS], ["deal", Data.DEALS], ["power", Data.POWERS], ["gun", Data.GUNS]]:
+		for id in pair[1]:
+			var facts := Card.facts(pair[0], id)
+			check(facts.name != "" and facts.about != "", "%s says what it does" % id)
+			var picture: Array = facts.picture
+			check(picture.size() >= 7 and picture.all(func(row): return row.length() == picture[0].length()), "%s has a straight picture" % id)
+			check("\n".join(picture).count("#") > 14, "%s has a picture with something on it" % id)
+			check(not seen.has("\n".join(picture)), "%s looks like %s" % [id, seen.get("\n".join(picture), "")])
+			seen["\n".join(picture)] = id
+
+func test_a_card_says_what_you_picked_up() -> void:
+	var root := _screen()
+	var run := _breach()
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.watch(run)
+	hud.card.step(0.1)
+	check(hud.card.entry.is_empty(), "nothing at first")
+	var chip := run.drop("chip", "ricochet", run.player.place + Vector3(1, 0, 0))
+	run.step(0.03)
+	hud.card.step(0.1)
+	same([hud.card.entry.get("id"), hud.card.taken], ["ricochet", false], "a chip at your feet")
+	run._finish_item(chip, run.player)
+	hud.card.step(0.1)
+	same([hud.card.entry.get("id"), hud.card.taken], ["ricochet", true], "taken")
+	run.take_chip("contagion")
+	for i in 15:
+		run.step(0.1)
+		hud.card.step(0.1)
+	same(hud.card.entry.get("id"), "contagion", "the next one waits its turn, but not for long")
+	for i in 60:
+		hud.card.step(0.1)
+	check(hud.card.entry.is_empty(), "and it goes away by itself")
+	run._take_gun("shotgun")
+	hud.card.step(0.1)
+	same(hud.card.entry.get("kind"), "gun", "guns too")
+	root.free()
+	run.free()
+
+func test_the_card_turns_like_a_coin_and_stays_out_of_the_way() -> void:
+	var root := _screen()
+	var run := _breach()
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.watch(run)
+	run.take_chip("ricochet")
+	var faces := []
+	for i in 40:
+		hud.card.step(0.05)
+		faces.append(hud.card.face())
+	check(faces.max() > 0.95 and faces.min() < -0.5, "it shows both sides: %.2f to %.2f" % [faces.min(), faces.max()])
+	var box := hud.card.box()
+	check(box.size.x > root.size.x * 0.3 and box.size.y > root.size.y * 0.18, "big: %s" % box.size)
+	check(box.end.y < root.size.y * 0.47, "above the aim")
+	for kind in [["chip", Data.CHIPS], ["deal", Data.DEALS], ["power", Data.POWERS], ["gun", Data.GUNS]]:
+		for id in kind[1]:
+			var lines := hud.card.lines(Card.facts(kind[0], id).about)
+			check(lines.size() <= 3, "%s fits: %s" % [id, lines])
+	root.free()
+	run.free()

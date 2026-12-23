@@ -11,7 +11,7 @@ func test_whole_breaches_can_be_finished() -> void:
 		var run := Run.new()
 		run.manual = true
 		run.setup(save, {number = first + i, objective = Data.OBJECTIVES.keys()[i % 3], boss = ["warden", "static", "anchor", "kingfisher"][(first + i) % 4],
-			event = Data.EVENTS.keys()[(first + i) % 5], rivals = ["moss"] if i == 1 else []})
+			event = Data.EVENTS.keys()[(first + i) % 5], rivals = ["honest"] if i == 1 else []})
 		tree.root.add_child(run)
 		run.player.bot = Bot.new(run)
 		run.player.bot.tough = true

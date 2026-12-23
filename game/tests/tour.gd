@@ -30,7 +30,7 @@ func _line_up() -> void:
 	main.world = stage
 	main.add_child(stage)
 	var x := -9.0
-	for kind in ["scrapper", "gunner", "skimmer", "enforcer", "turret", "drone", "diver"]:
+	for kind in ["scrapper", "gunner", "skimmer", "enforcer", "turret", "drone", "diver", "raider"]:
 		var glow: Color = Data.ENEMIES[kind].get("glow", Color(1, 0.4, 0.3)) if Data.ENEMIES.has(kind) else Color(0.4, 1, 0.8)
 		var one := Looks.figure(kind, glow, glow, 1.0)
 		one.position = Vector3(x, 0, 0)
@@ -75,6 +75,7 @@ func _go() -> void:
 		main.title()
 		await _wait(0.8)
 		await _picture("title")
+		Game.save.data.looked = 1
 		main.home()
 		main.world.place = Vector3(-6, 0, 6.8)
 		main.world.yaw = -0.75
@@ -93,7 +94,7 @@ func _go() -> void:
 		await _wait(3.8)
 		await _picture("chair")
 		await _line_up()
-	var offer := {number = number, objective = "reactor", boss = "anchor", event = event, rivals = ["juno"], elapsed = 0.0, district = "blackwater" if event == "gang_war" else "market"}
+	var offer := {number = number, objective = "reactor", boss = "anchor", event = event, rivals = ["greedy"], elapsed = 0.0, district = "blackwater" if event == "gang_war" else "market"}
 	main.ride(offer)
 	await _wait(1.6)
 	if event == "calm":
