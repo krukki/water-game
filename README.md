@@ -1,10 +1,29 @@
-# water-game
+# Water Game
 
-A fast first-person roguelike shooter in a cyberpunk market of glass and metal capsules on the sea floor, where it is always night, with neon and 8-bit textures. Made with Godot 4.8.
+**Sunken cities. Bad chips. One submarine.**
 
-You live in an ocean house. You take your submarine to the market, which is different every time: halls and tunnels are drawn from 30 kinds of hall and 27 kinds of tunnel, turned and mirrored, with stairs, wells, lifts and an aquarium. Finish the objective, beat the boss in its arena and get out before the glass breaks. The objective, enemies, boss and events change too. The clock makes the enemies stronger. The halls are dry, apart from the pools and wells you can dive in, until the clock runs out and the sea comes in. Invaders without a name may break into your Dive, to help you or to rob you. The crew you hire at home are other people.
+A fast first-person roguelike shooter in a neon market of glass and metal on the sea floor, where it is always night. Made with Godot 4.8.
 
-You carry two guns. The Desert Eagle, the AK-47 and the shotgun lie in gun chests, and a third slot can be bought at home. You put your own diver together at the mirror.
+![The Warden and other enemies in a neon hall, seen through the diving helmet](docs/pictures/warden.jpg)
+
+You live in an ocean house. You take your submarine to the market, finish the objective, beat the boss in its arena, and get out before the glass breaks and the sea comes in. You have twelve minutes, and every one of them makes the enemies stronger.
+
+| | |
+|---|---|
+| ![The ocean house, with the submarine in its pool](docs/pictures/house.jpg) | ![The submarine on its way to the market](docs/pictures/ride.jpg) |
+| ![The boss Anchor in a hall of the market](docs/pictures/anchor.jpg) | ![A gunfight on a metal grate](docs/pictures/shooting.jpg) |
+
+## What is in it
+
+- **A market that is never the same.** It is put together from 30 kinds of hall and 27 kinds of tunnel, turned and mirrored, with stairs, wells, lifts and an aquarium.
+- **Three jobs.** Blow the reactor, steal the data or hunt the boss. On the way you can crack a vault, defuse a bomb, free a prisoner or cut the alarm.
+- **Bosses with powers worth stealing.** The Warden, Mother Static, Anchor and Kingfisher each fight in their own way, and you can take what they do home with you.
+- **Guns, hacks and chips.** You carry two guns, and a third slot can be bought at home. The Desert Eagle, the AK-47 and the shotgun lie in gun chests. Possess your enemies, place turrets, and put chips together into a build.
+- **Other divers.** Invaders without a name may break into your Dive, to help you or to rob you. Make a deal or fight them for it.
+- **Nights that go wrong.** Power cuts, toxic leaks, gang wars, and something huge that rams the capsules.
+- **A home that grows.** Hire a crew, open new rooms, keep sea creatures, and put your own diver together at the mirror.
+
+You look out of a diving helmet. Hits crack the glass and healing mends it. The halls are dry, apart from the pools and wells you can dive in, until the clock runs out. The helmet closes by itself when you go under water, and opens again when you come up.
 
 ## Play
 
@@ -22,8 +41,6 @@ Open `game/project.godot` in Godot 4.8 and press F5. To make a Windows program, 
 | F, G | Place a turret, use a boss power |
 | C, X | Crew ability, crew follow or hold |
 | Tab, Esc | See your chips, pause |
-
-You look out of a diving helmet. Hits crack the glass and healing mends it. The helmet closes by itself when you go under water, and opens again when you come up.
 
 ## Change the people
 
