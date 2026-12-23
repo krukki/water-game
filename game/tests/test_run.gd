@@ -121,10 +121,62 @@ func test_a_jump_clears_a_rail() -> void:
 	check(run.player.place.y < 1, "a jump lands in the hall, at %s" % run.player.place)
 	run.free()
 
+## Nearly twice as many as there were, and together as strong, and worth as much, as before.
+func test_there_are_many_enemies_and_each_is_weak() -> void:
+	var run := _run()
+	check(Data.CROWD >= 1.6, "a crowd of %.1f" % Data.CROWD)
+	for group in [3, 5, 8]:
+		var total := 0
+		for i in 20:
+			var before := run.bodies.duplicate()
+			run.call_group_in(group, true)
+			var came: Array = run.bodies.filter(func(b): return b not in before)
+			total += came.size()
+			for enemy in came:
+				run.remove(enemy)
+		check(absf(total / 20.0 - group * Data.CROWD) < 0.6, "%.1f came where %d were called" % [total / 20.0, group])
+	for kind: String in Data.ENEMIES:
+		var enemy := run.spawn(kind, run.player.place)
+		var danger := run.clock.danger()
+		var from: Dictionary = Data.ENEMIES[kind]
+		check(absf(enemy.max_health * Data.CROWD - from.health * (0.7 + 0.3 * danger)) < 0.1, "%s has %.1f health" % [kind, enemy.max_health])
+		check(absf(enemy.damage * Data.CROWD - from.damage * (0.18 + 0.38 * danger)) < 0.1, "%s does %.1f damage" % [kind, enemy.damage])
+		check(absf(enemy.worth * Data.CROWD - from.surge) < 0.1, "%s is worth %.1f" % [kind, enemy.worth])
+	run.free()
+
+## They used to stop on the stairs, near enough to shoot, but with the floor in between.
+func test_a_gunner_comes_to_where_it_sees_you() -> void:
+	var run := _run({breach = {halls = []}})
+	var dock := run.player.place
+	var gunner := run.spawn("gunner", run.city.spots.main[7 % run.city.spots.main.size()])
+	gunner.hunting = true
+	gunner.health = 99999
+	var hidden := 0.0
+	for i in 60 * 30:
+		run.player.health = run.player.max_health
+		run.player.place = dock
+		var before := gunner.place
+		run.step(DT)
+		if gunner.stun <= 0 and not gunner.sees_target and gunner.place.distance_to(before) < 0.001:
+			hidden += DT
+	check(hidden < 5, "stood still for %.0f seconds without seeing anyone, at %s" % [hidden, gunner.place])
+	run.free()
+
+func test_small_pay_adds_up() -> void:
+	var run := _run()
+	run.pot = 0
+	for i in 100:
+		run.gain_salvage(0.55)
+	var due: float = 55 * run.build.of("salvage")
+	check(absf(run.pot - due) <= 1, "100 times 0.55 is %d, not %.1f" % [run.pot, due])
+	run.free()
+
 func test_enemies_reach_and_hurt_the_player() -> void:
 	var run := _run()
 	var enemy := run.spawn("scrapper", run.city.spots.main[0])
 	enemy.hunting = true
+	# It has to survive your hacks on its way.
+	enemy.health = 9999
 	_step(run, 45)
 	check(run.player.health < run.player.max_health, "player was hit; enemy is %.1f m away" % enemy.place.distance_to(run.player.place))
 	run.free()

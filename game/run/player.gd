@@ -174,10 +174,7 @@ func _duck(delta: float) -> void:
 func _room_to_stand() -> bool:
 	if low == 0:
 		return true
-	for corner in [Vector2(radius, radius), Vector2(-radius, radius), Vector2(radius, -radius), Vector2(-radius, -radius)]:
-		if run.city.blocks(place.x + corner.x, place.z + corner.y, place.y, TALL):
-			return false
-	return true
+	return _clear(place.x, place.z, place.y, TALL)
 
 func _wish() -> Vector3:
 	var ahead := facing()
@@ -205,7 +202,7 @@ func _walk(delta: float) -> void:
 		slide = Vector3.ZERO
 	var by := (_wish() * quick * (1 - 0.6 * lean) * (1 - 0.3 * maxf(0, low - lean)) + slide + push) * delta
 	push *= maxf(0, 1 - 6 * delta)
-	if not _fits(place.x, place.z):
+	if not _clear(place.x, place.z, place.y, tall) or run.city.fenced(place.x, place.z, place.y, radius):
 		# Should not happen, but nobody should ever be stuck in a wall.
 		place = place.move_toward(run.city.node_position(run.city.node_at(place)), 3 * delta)
 	var pieces := ceili(by.length() / 0.3)
@@ -225,9 +222,6 @@ func _walk(delta: float) -> void:
 	if swimming:
 		fall_speed = clampf(fall_speed, -3.0, 5.5)
 	var up := place.y + fall_speed * delta
-	if fall_speed > 0 and run.city.blocks(place.x, place.z, up, tall) and not run.city.blocks(place.x, place.z, place.y, tall):
-		fall_speed = 0
-		up = place.y
 	var ground := _floor(place.x, place.z, place.y)
 	if up <= ground or (on_floor and fall_speed <= 0 and up - ground < 0.45):
 		up = ground
@@ -237,6 +231,9 @@ func _walk(delta: float) -> void:
 		on_floor = true
 	else:
 		on_floor = false
+	if not _clear(place.x, place.z, up, tall) and _clear(place.x, place.z, place.y, tall) and not _give_way(up) and fall_speed > 0:
+		fall_speed = 0
+		up = place.y
 	place.y = up
 	if on_floor and slide == Vector3.ZERO and stride - stepped > 2.7:
 		stepped = stride
@@ -253,10 +250,28 @@ func _slide(by: Vector3) -> void:
 			return
 
 func _fits(x: float, z: float) -> bool:
+	if not _clear(x, z, place.y, tall) or run.city.fenced(x, z, place.y, radius):
+		return false
+	# What you step up on needs room over it too.
+	var ground := _floor(x, z, place.y)
+	return ground <= place.y + 0.01 or (_clear(x, z, ground, tall) and not run.city.fenced(x, z, ground, radius))
+
+## Whether nothing solid is where a body of this height would be, on any side of it.
+func _clear(x: float, z: float, feet: float, high: float) -> bool:
 	for corner in [Vector2(radius, radius), Vector2(-radius, radius), Vector2(radius, -radius), Vector2(-radius, -radius)]:
-		if run.city.blocks(x + corner.x, z + corner.y, place.y, tall):
+		if run.city.blocks(x + corner.x, z + corner.y, feet, high):
 			return false
-	return not run.city.fenced(x, z, place.y, radius)
+	return not run.city.squeezed(x, z, feet, radius, high)
+
+## A round wall leans over you as you jump, and under you as you fall: it pushes you aside.
+func _give_way(up: float) -> bool:
+	for far in [0.06, 0.12, 0.2, 0.3]:
+		for i in 8:
+			var by: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, i * PI / 4) * far
+			if _clear(place.x + by.x, place.z + by.z, up, tall) and _clear(place.x + by.x, place.z + by.z, place.y, tall) and not run.city.fenced(place.x + by.x, place.z + by.z, up, radius):
+				place += by
+				return true
+	return false
 
 func _floor(x: float, z: float, feet: float) -> float:
 	var highest := run.city.top_under(Vector3(x, feet + City.STEP, z))
@@ -264,8 +279,9 @@ func _floor(x: float, z: float, feet: float) -> float:
 		var top := run.city.top_under(Vector3(x + corner.x, feet + City.STEP, z + corner.y))
 		if top <= feet + City.STEP:
 			highest = maxf(highest, top)
+	highest = maxf(highest, run.city.slim_top(x, z, radius, feet))
 	var rail := run.city.rail_top(x, z, radius, feet + City.STEP)
-	return rail if rail > highest and rail <= feet + City.STEP else highest
+	return rail if rail > highest and rail <= feet + City.STEP and _clear(x, z, rail, tall) else highest
 
 func _play_puppet(delta: float) -> void:
 	puppet_left -= delta

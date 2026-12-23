@@ -15,16 +15,16 @@ var target: Body
 var think := 0.0
 var sees_target := false
 var strafe := 1.0
-var worth := 5
-var salvage := 1
+var worth := 5.0
+var salvage := 1.0
 
 func become(what: String, danger: float) -> void:
 	var from: Dictionary = Data.ENEMIES[what]
 	kind = what
 	title = from.name
-	max_health = from.health * (0.7 + 0.3 * danger)
+	max_health = from.health * (0.7 + 0.3 * danger) / Data.CROWD
 	health = max_health
-	damage = from.damage * (0.18 + 0.38 * danger)
+	damage = from.damage * (0.18 + 0.38 * danger) / Data.CROWD
 	speed = from.speed * run.rng.randf_range(0.92, 1.08)
 	reach = from.reach
 	every = from.every
@@ -33,8 +33,8 @@ func become(what: String, danger: float) -> void:
 	radius = 0.45 * from.size
 	tall = 1.8 * from.size if not flies else 0.9
 	glow = from.glow
-	worth = from.surge
-	salvage = from.salvage
+	worth = from.surge / Data.CROWD
+	salvage = from.salvage / Data.CROWD
 	think = run.rng.randf() * 0.4
 	strafe = -1.0 if run.rng.randf() < 0.5 else 1.0
 
@@ -99,7 +99,8 @@ func _fight(delta: float) -> void:
 			if before.distance_to(place) < 0.001:
 				strafe = -strafe
 	else:
-		go_to(target.place, delta, reach * 0.8)
+		# Near enough to shoot is not near enough when something is in between.
+		go_to(target.place, delta, reach * 0.8 if sees_target else 1.5)
 	_spread_out(delta)
 
 func _spread_out(delta: float) -> void:
