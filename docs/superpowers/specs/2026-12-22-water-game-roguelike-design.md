@@ -499,7 +499,15 @@ The owner played the capsules, liked the maps, and found the stairs a little str
 | Lifts | Two or three floors, with a call post on each |
 | Toxic Leak | Falls in a different hall each time, and says which |
 
-## Murky water
+## 20. Solid walls and more enemies
+
+| Topic | What was built |
+|---|---|
+| Walls | Walls, portals, columns, stall posts and tank glass stop you. No jump or slide gets you into a wall |
+| Things | No thing, chest, weapon chest or aim stands in a wall. They move to the nearest free place that can be walked to |
+| Enemies | 1.8 times as many, each weaker, for about the same difficulty. At most 80 bodies |
+
+## 21. Murky water
 
 The sea around the house and the market is thick. Rooms stay clear, because the fog is not in the air: each window measures the water between itself and what is behind it, and hides that by how far it is.
 
