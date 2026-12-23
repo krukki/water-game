@@ -3,20 +3,20 @@ class_name Data
 ## "mods" are added to the numbers in Build.BASE.
 
 const GUNS := {
-	"pistol": {name = "Harbour Pistol", damage = 26.0, rate = 4.5, magazine = 12, reload = 1.1, pellets = 1, spread = 0.6, kick = 1.1, range = 70.0, automatic = false},
-	"smg": {name = "Eel SMG", damage = 12.0, rate = 12.0, magazine = 32, reload = 1.7, pellets = 1, spread = 1.6, kick = 0.55, range = 50.0, automatic = true},
-	"shotgun": {name = "Depth Charger", damage = 10.0, rate = 1.3, magazine = 6, reload = 2.2, pellets = 9, spread = 5.0, kick = 3.2, range = 24.0, automatic = false},
-	"harpoon": {name = "Rail Harpoon", damage = 95.0, rate = 1.0, magazine = 4, reload = 2.0, pellets = 1, spread = 0.1, kick = 3.0, range = 120.0, automatic = false, quirk = "pierce"},
+	"glock": {name = "Glock", damage = 25.0, rate = 8.0, magazine = 17, reload = 0.85, pellets = 1, spread = 0.7, kick = 0.75, range = 70.0, automatic = false},
+	"deagle": {name = "Desert Eagle", damage = 78.0, rate = 2.9, magazine = 7, reload = 1.1, pellets = 1, spread = 0.35, kick = 3.4, range = 110.0, automatic = false},
+	"shotgun": {name = "Pump Shotgun", damage = 13.0, rate = 1.35, magazine = 7, reload = 1.6, pellets = 10, spread = 4.6, kick = 3.8, range = 28.0, automatic = false},
+	"ak47": {name = "AK-47", damage = 25.0, rate = 10.0, magazine = 30, reload = 1.4, pellets = 1, spread = 1.3, kick = 0.95, range = 85.0, automatic = true},
 }
 
 ## Two guns make a new one. Keys are both gun names in alphabetical order.
 const FUSIONS := {
-	"harpoon+pistol": {name = "Judge", quirk = "hack", about = "Every hit may hack the target"},
-	"harpoon+shotgun": {name = "Leviathan's Tooth", quirk = "pierce", about = "Each pellet goes through everyone"},
-	"harpoon+smg": {name = "Needle Storm", quirk = "chain", about = "Hits jump to a second enemy"},
-	"pistol+shotgun": {name = "Tin Nursery", quirk = "turretlet", about = "Shots grow tiny turrets"},
-	"pistol+smg": {name = "Pinball", quirk = "bounce", about = "Bullets bounce off walls"},
-	"shotgun+smg": {name = "Meat Grinder", quirk = "explode", about = "Kills explode"},
+	"ak47+deagle": {name = "Needle Storm", quirk = "chain", about = "Hits jump to a second enemy"},
+	"ak47+glock": {name = "Pinball", quirk = "bounce", about = "Bullets bounce off walls"},
+	"ak47+shotgun": {name = "Meat Grinder", quirk = "explode", about = "Kills explode"},
+	"deagle+glock": {name = "Judge", quirk = "hack", about = "Every hit may hack the target"},
+	"deagle+shotgun": {name = "Leviathan's Tooth", quirk = "pierce", about = "Each pellet goes through everyone"},
+	"glock+shotgun": {name = "Tin Nursery", quirk = "turretlet", about = "Shots grow tiny turrets"},
 }
 
 const CHIPS := {
@@ -46,7 +46,7 @@ const AUGMENTATIONS := {
 	"tough_turret": {part = "spine", name = "Plated Turret", cost = 60, about = "Turrets are twice as tough", mods = {turret_health = 1.0}},
 	"second_turret": {part = "spine", name = "Twin Mount", cost = 140, about = "Place a second turret", mods = {turrets = 1}},
 	"seventh_chip": {part = "spine", name = "Spare Socket", cost = 280, about = "A seventh chip slot, and a second crew member", mods = {chip_slots = 1, crew_slots = 1}},
-	"dash": {part = "legs", name = "Piston Dash", cost = 60, about = "Press Shift to dash", mods = {dash = 1}},
+	"dash": {part = "legs", name = "Piston Dash", cost = 60, about = "Slide twice in a row, also in the air", mods = {dash = 1}},
 	"double_jump": {part = "legs", name = "Bubble Jump", cost = 120, about = "Jump again in the air", mods = {jumps = 1}},
 	"sea_legs": {part = "legs", name = "Sea Legs", cost = 240, about = "Water hardly slows you, and you run faster", mods = {water_drag = -0.35, speed = 0.12}},
 }
@@ -58,18 +58,18 @@ const HACKS := {
 }
 
 const ENEMIES := {
-	"scrapper": {name = "Scrapper", health = 45.0, speed = 5.6, damage = 9.0, reach = 1.9, every = 0.9, size = 1.0, glow = Color(1, 0.25, 0.3), surge = 6, salvage = 1},
-	"gunner": {name = "Gunner", health = 60.0, speed = 3.6, damage = 7.0, reach = 26.0, every = 1.5, size = 1.0, glow = Color(1, 0.75, 0.2), surge = 9, salvage = 2},
-	"skimmer": {name = "Skimmer", health = 32.0, speed = 6.2, damage = 5.0, reach = 16.0, every = 1.1, size = 0.7, glow = Color(0.3, 0.95, 1), surge = 8, salvage = 2, flies = true},
-	"enforcer": {name = "Enforcer", health = 320.0, speed = 2.7, damage = 22.0, reach = 13.0, every = 2.2, size = 1.45, glow = Color(1, 0.3, 0.95), surge = 40, salvage = 10, shield = true},
+	"scrapper": {name = "Scrapper", health = 45.0, speed = 7.6, damage = 12.0, reach = 1.9, every = 0.9, size = 1.0, glow = Color(1, 0.25, 0.3), surge = 6, salvage = 1},
+	"gunner": {name = "Gunner", health = 60.0, speed = 5.0, damage = 9.0, reach = 26.0, every = 1.5, size = 1.0, glow = Color(1, 0.75, 0.2), surge = 9, salvage = 2},
+	"skimmer": {name = "Skimmer", health = 32.0, speed = 8.0, damage = 6.5, reach = 16.0, every = 1.1, size = 0.95, glow = Color(0.3, 0.95, 1), surge = 8, salvage = 2, flies = true},
+	"enforcer": {name = "Enforcer", health = 380.0, speed = 3.7, damage = 26.0, reach = 13.0, every = 2.2, size = 1.45, glow = Color(1, 0.3, 0.95), surge = 40, salvage = 10, shield = true},
 }
 
 const BOSSES := {
-	"warden": {name = "The Warden", health = 1500.0, speed = 3.4, size = 2.3, glow = Color(0.4, 0.8, 1), attacks = ["bolts", "surge_water", "slam"], power = "arc", line = "This city drowns when I say so."},
-	"static": {name = "Mother Static", health = 1250.0, speed = 3.0, size = 2.0, glow = Color(0.8, 0.4, 1), attacks = ["summon", "blind", "bolts"], power = "swarm", line = "I can hear your thoughts buffering."},
-	"anchor": {name = "Anchor", health = 1900.0, speed = 4.4, size = 2.7, glow = Color(1, 0.45, 0.2), attacks = ["charge", "slam", "charge"], power = "quake", line = "Everything sinks. You too."},
-	"kingfisher": {name = "Kingfisher", health = 1150.0, speed = 5.2, size = 1.8, glow = Color(0.35, 1, 0.6), attacks = ["snipe", "blink", "bolts"], power = "blink", line = "Run. It makes the shot prettier."},
-	"owner": {name = "The Owner", health = 2600.0, speed = 4.4, size = 2.2, glow = Color(1, 0.9, 0.4), attacks = ["bolts", "blink", "summon", "charge", "snipe", "surge_water"], power = "arc", line = "Nice house. I built it.", secret = true},
+	"warden": {name = "The Warden", health = 4600.0, speed = 4.6, size = 2.3, glow = Color(0.4, 0.8, 1), attacks = ["bolts", "surge_water", "slam"], power = "arc", line = "This city drowns when I say so."},
+	"static": {name = "Mother Static", health = 3900.0, speed = 4.0, size = 2.0, glow = Color(0.8, 0.4, 1), attacks = ["summon", "blind", "bolts"], power = "swarm", line = "I can hear your thoughts buffering."},
+	"anchor": {name = "Anchor", health = 5400.0, speed = 5.6, size = 2.7, glow = Color(1, 0.45, 0.2), attacks = ["charge", "slam", "charge"], power = "quake", line = "Everything sinks. You too."},
+	"kingfisher": {name = "Kingfisher", health = 3700.0, speed = 6.6, size = 1.8, glow = Color(0.35, 1, 0.6), attacks = ["snipe", "blink", "bolts"], power = "blink", line = "Run. It makes the shot prettier."},
+	"owner": {name = "The Owner", health = 7600.0, speed = 5.8, size = 2.2, glow = Color(1, 0.9, 0.4), attacks = ["bolts", "blink", "summon", "charge", "snipe", "surge_water"], power = "arc", line = "Nice house. I built it.", secret = true},
 }
 
 const POWERS := {
@@ -91,11 +91,11 @@ const CREW := {
 ## Stand-ins for the owner's friends. Change the names, lines and colours here.
 ## Only use nicknames of people who are happy to be in a public game.
 const PEOPLE := {
-	"moss": {name = "Moss", temper = "honest", gun = "pistol", colour = Color(0.4, 0.9, 0.5), about = "Balanced, and salvage pays 15% more", mods = {salvage = 0.15}, line = "Split it fair and we both go home."},
+	"moss": {name = "Moss", temper = "honest", gun = "glock", colour = Color(0.4, 0.9, 0.5), about = "Balanced, and salvage pays 15% more", mods = {salvage = 0.15}, line = "Split it fair and we both go home."},
 	"vex": {name = "Vex", temper = "hothead", gun = "shotgun", colour = Color(1, 0.35, 0.3), about = "More health, slower hacks", mods = {max_health = 30, hack_rate = -0.15}, line = "You talk a lot for someone in my way."},
-	"juno": {name = "Juno", temper = "greedy", gun = "smg", colour = Color(1, 0.8, 0.3), about = "Faster on foot, less health", mods = {speed = 0.15, max_health = -15}, line = "What's my cut?"},
-	"pike": {name = "Pike", temper = "treacherous", gun = "harpoon", colour = Color(0.65, 0.5, 1), about = "Headshots hit harder, less salvage", mods = {headshot = 0.5, salvage = -0.1}, line = "Trust me. Everybody does. Once."},
-	"tally": {name = "Tally", temper = "honest", gun = "smg", colour = Color(0.35, 0.85, 1), about = "Starts with a drone, does less damage", mods = {drones = 1, damage = -0.08}, line = "I counted the exits. Did you?"},
+	"juno": {name = "Juno", temper = "greedy", gun = "ak47", colour = Color(1, 0.8, 0.3), about = "Faster on foot, less health", mods = {speed = 0.15, max_health = -15}, line = "What's my cut?"},
+	"pike": {name = "Pike", temper = "treacherous", gun = "deagle", colour = Color(0.65, 0.5, 1), about = "Headshots hit harder, less salvage", mods = {headshot = 0.5, salvage = -0.1}, line = "Trust me. Everybody does. Once."},
+	"tally": {name = "Tally", temper = "honest", gun = "glock", colour = Color(0.35, 0.85, 1), about = "Starts with a drone, does less damage", mods = {drones = 1, damage = -0.08}, line = "I counted the exits. Did you?"},
 }
 
 const DEALS := {

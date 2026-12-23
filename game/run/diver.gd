@@ -25,7 +25,7 @@ func setup(level_now: int, gun_id: String) -> void:
 	build = Build.new([], [], [], [], level)
 	max_health = build.of("max_health") + (20 if crew_id else 45)
 	health = max_health
-	speed = 5.4
+	speed = 7.4
 	gun = Gun.new(Data.GUNS[gun_id])
 
 func pull() -> float:
@@ -70,7 +70,14 @@ func _shoot() -> void:
 		return
 	# Aim gets better with level, but is never perfect.
 	var off := run.scatter(maxf(0.25, 1.1 - 0.06 * level) + moved_by(target))
+	var before := gun.ammo
 	gun.pull(run, self, chest(), (target.chest() + off - chest()).normalized(), build, 0.3)
+	if gun.ammo != before:
+		look.recoil()
+		run.fx.burst(look.muzzle(), Color(1, 0.8, 0.35), 2)
+
+func aiming_at() -> Body:
+	return target if target and is_instance_valid(target) and target.alive else null
 
 func moved_by(other: Body) -> float:
 	return minf(other.moved, 8) * 0.07

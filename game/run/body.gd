@@ -26,11 +26,14 @@ var marked := 0.0
 var slowed := 0.0
 var hacked := 0.0
 var puppet_of: Player
-var look: Node3D
+var look: Rig
 var stride := 0.0
 ## Metres moved each second, smoothed.
 var moved := 0.0
 var last_place := Vector3.ZERO
+var waypoint := Vector3.ZERO
+var look_wait := 0.0
+var last_steps := PackedInt32Array()
 
 ## How strongly enemies are drawn to them.
 func pull() -> float:
@@ -68,8 +71,24 @@ func pace() -> float:
 func settle(delta: float) -> void:
 	position = Vector3(place.x, maxf(place.y, run.water - 1.1), place.z)
 	rotation.y = lerp_angle(rotation.y, heading, minf(1, 12 * delta))
-	if look:
-		Looks.animate(look, stride, stun > 0 or down)
+	show_pose(delta)
+
+func aiming_at() -> Body:
+	return null
+
+func show_pose(delta: float) -> void:
+	if look == null:
+		return
+	var other := aiming_at()
+	look.stride = stride
+	look.speed = moved
+	look.limp = stun > 0
+	look.down = down
+	look.armed = other != null
+	if other:
+		var gap := other.chest() - chest()
+		look.pitch = lerpf(look.pitch, clampf(atan2(gap.y, Vector2(gap.x, gap.z).length()), -0.9, 0.9), minf(1, 8 * delta))
+	look.pose(delta)
 
 func turn_to(point: Vector3) -> void:
 	heading = atan2(position.x - point.x, position.z - point.z)
@@ -79,15 +98,23 @@ func go_to(goal: Vector3, delta: float, near := 1.0) -> bool:
 	var gap := Vector2(goal.x - place.x, goal.z - place.z)
 	if gap.length() < near and absf(goal.y - place.y) < 2.5:
 		return true
-	var target := goal
-	var here := run.city.node_at(place)
-	var end := run.city.node_at(goal)
-	if here != end:
-		var steps := run.steps_to(end, self)
-		if steps.is_empty() or steps[here] < 0:
-			return false
-		target = run.city.node_position(run.city.next_step(steps, here))
-	var way := target - place
+	look_wait -= delta
+	if look_wait <= 0 or Vector2(waypoint.x - place.x, waypoint.z - place.z).length() < 0.2:
+		var here := run.city.node_at(place)
+		var end := run.goal_node(goal)
+		waypoint = goal
+		look_wait = 0.12
+		if here != end:
+			var steps := run.steps_to(end, self)
+			if steps.is_empty():
+				# Someone else is using this moment to think. Keep walking.
+				steps = last_steps
+			if steps.is_empty() or steps[here] < 0:
+				look_wait = 0
+				return false
+			last_steps = steps
+			waypoint = run.city.ahead(steps, here, place)
+	var way := waypoint - place
 	way.y = 0
 	if way.length() > 0.05:
 		step_along(way.normalized(), delta)
@@ -105,7 +132,7 @@ func hurt(amount: float, from: Body, head := false) -> void:
 	amount = soften(amount, from, head)
 	health -= amount
 	if look:
-		Looks.flash(look)
+		look.hurt(-1.0 if from and facing().dot(from.position - position) < 0 else 1.0)
 	run.on_hurt(self, from, amount, head)
 	if health <= 0 and alive:
 		fall(from)

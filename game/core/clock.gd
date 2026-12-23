@@ -4,7 +4,7 @@ class_name Clock
 const LENGTH := 720.0
 const WARNING := 20.0
 ## Water height in metres for each quarter, then for after the dome breaks.
-const WATER: Array[float] = [0.25, 1.1, 2.0, 3.0, 3.7]
+const WATER: Array[float] = [-1.2, 0.35, 1.3, 2.4, 3.4]
 
 var left := LENGTH
 

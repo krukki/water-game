@@ -18,7 +18,7 @@ func refresh_offers() -> void:
 
 func apply_settings() -> void:
 	var settings: Dictionary = save.data.settings
-	Sfx.set_volume(settings.volume)
+	Sfx.set_volume(settings.volume, settings.music)
 	if DisplayServer.get_name() == "headless":
 		return
 	var wanted := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED

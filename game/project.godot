@@ -25,6 +25,6 @@ common/physics_ticks_per_second=60
 
 [rendering]
 textures/canvas_textures/default_texture_filter=0
-scaling_3d/mode=5
-scaling_3d/scale=0.3333
+
+
 anti_aliasing/quality/msaa_3d=0

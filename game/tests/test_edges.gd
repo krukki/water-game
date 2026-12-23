@@ -115,7 +115,7 @@ func test_the_highest_water_covers_nothing_you_need() -> void:
 		for objective in Data.OBJECTIVES:
 			var run := _run({}, {number = number, objective = objective})
 			run.clock.left = 1.0
-			run.water = 3.7
+			run.water = Clock.WATER.max()
 			# Only the water is on trial here, not the bomb or the boss.
 			run.player.bot = Bot.new(run)
 			run.player.bot.tough = true
@@ -164,7 +164,7 @@ func test_enemies_start_softer_and_end_harder() -> void:
 
 func test_a_downed_friend_under_water_can_be_helped() -> void:
 	var run := _run({crew = ["breacher"], team = ["breacher"]})
-	run.water = 3.7
+	run.water = Clock.WATER.max()
 	var friend: Diver = run.crew[0]
 	friend.hurt(99999, null)
 	check(friend.down, "down, not gone")

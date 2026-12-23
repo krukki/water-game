@@ -3,10 +3,12 @@ extends Body
 ## You. This is the only place that reads the keyboard and mouse during a Breach.
 
 const EYES := 1.62
-const GRAVITY := 19.0
-const JUMP := 7.4
+const GRAVITY := 22.0
+const JUMP := 8.3
+const SPEED := 8.8
+const SLIDE := 19.0
 
-var controls := {move = Vector2.ZERO, jump = false, fire = false, use = false, dash = false}
+var controls := {move = Vector2.ZERO, jump = false, fire = false, use = false, dash = false, aim = false}
 var yaw := 0.0
 var pitch := 0.0
 var fall_speed := 0.0
@@ -26,6 +28,13 @@ var camera_spot: Item
 var bot: Bot
 var kick := Vector2.ZERO
 var slide := Vector3.ZERO
+## How low the eyes are, from 0 to 1.
+var low := 0.0
+var aiming := 0.0
+var dashes := 0
+## Where the last footstep was, in metres walked.
+var stepped := 0.0
+var beat_wait := 0.0
 
 func _init() -> void:
 	team = "diver"
@@ -77,6 +86,7 @@ func _read_held_keys() -> void:
 	var ready := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	controls.move = Vector2(on.call(KEY_D) - on.call(KEY_A), on.call(KEY_W) - on.call(KEY_S)) if ready else Vector2.ZERO
 	controls.fire = ready and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	controls.aim = ready and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	controls.use = ready and Input.is_physical_key_pressed(KEY_E)
 
 func hold(slot: int) -> void:
@@ -95,7 +105,7 @@ func facing() -> Vector3:
 	return Vector3(-sin(yaw), 0, -cos(yaw))
 
 func eyes() -> Vector3:
-	return position + Vector3.UP * EYES
+	return position + Vector3.UP * (EYES - 0.62 * low)
 
 func look_at_point(point: Vector3) -> void:
 	var way := (point - eyes()).normalized()
@@ -117,6 +127,12 @@ func tick(delta: float) -> void:
 	if since_hurt > 6 and health < max_health / 2:
 		health = minf(max_health / 2, health + 5 * delta)
 	rush = maxf(0, rush - delta)
+	beat_wait -= delta
+	if human and beat_wait <= 0 and health < max_health * 0.33:
+		beat_wait = lerpf(0.42, 0.85, clampf(health / max_health * 3, 0, 1))
+		Sfx.play("beat")
+	aiming = move_toward(aiming, 1.0 if controls.aim and gun().reloading <= 0 else 0.0, delta * 8)
+	low = move_toward(low, 1.0 if slide.length() > 4.5 and on_floor else 0.0, delta * 7)
 	dash_wait -= delta
 	if kick != Vector2.ZERO:
 		var part := kick * minf(1, 18 * delta)
@@ -130,7 +146,7 @@ func tick(delta: float) -> void:
 		_walk(delta)
 		if controls.fire and stun <= 0:
 			var before := gun().streak
-			kick += gun().pull(run, self, eyes(), aim_way(), run.build, clampf(moved / 6, 0, 1))
+			kick += gun().pull(run, self, eyes(), aim_way(), run.build, clampf(moved / 9, 0, 1), aiming)
 			if gun().streak != before:
 				run.fx.muzzle(self)
 		elif not controls.fire:
@@ -146,17 +162,23 @@ func _wish() -> Vector3:
 func _walk(delta: float) -> void:
 	var build := run.build
 	var depth := run.water - place.y
-	var quick := 6.4 * build.of("speed") * (1 + (build.of("adrenal") if rush > 0 else 0.0))
+	var quick := SPEED * (1 - 0.35 * aiming) * build.of("speed") * (1 + (build.of("adrenal") if rush > 0 else 0.0))
 	if depth > 0.4:
 		quick *= 1 - clampf(depth / 1.2, 0, 1) * clampf(build.of("water_drag"), 0, 0.8)
 	if stun > 0:
 		quick *= 0.4
-	if controls.dash and build.of("dash") > 0 and dash_wait <= 0:
-		dash_wait = 1.6
-		slide = (_wish() if controls.move != Vector2.ZERO else facing()) * 17
+	# Anyone can slide along the ground. Piston Dash adds a second one, also in the air.
+	if dash_wait <= 0:
+		dashes = 1 + int(build.of("dash"))
+	if controls.dash and dashes > 0 and (on_floor or build.of("dash") > 0) and slide.length() < 9:
+		dashes -= 1
+		dash_wait = 1.0
+		slide = (_wish().normalized() if controls.move != Vector2.ZERO else facing()) * SLIDE
 		Sfx.play("dash")
-	slide *= maxf(0, 1 - 5 * delta)
-	var by := (_wish() * quick + slide + push) * delta
+	slide *= maxf(0, 1 - (3.6 if on_floor else 2.4) * delta)
+	if slide.length() < 1:
+		slide = Vector3.ZERO
+	var by := (_wish() * quick * (1 - 0.6 * low) + slide + push) * delta
 	push *= maxf(0, 1 - 6 * delta)
 	if not _fits(place.x, place.z):
 		# Should not happen, but nobody should ever be stuck in a wall.
@@ -172,6 +194,7 @@ func _walk(delta: float) -> void:
 	if controls.jump and jumps_left > 0:
 		jumps_left -= 1
 		fall_speed = JUMP
+		Sfx.play("jump")
 		on_floor = false
 	fall_speed -= GRAVITY * delta
 	if place.y < swim:
@@ -190,6 +213,9 @@ func _walk(delta: float) -> void:
 	else:
 		on_floor = false
 	place.y = up
+	if on_floor and slide == Vector3.ZERO and stride - stepped > 2.7:
+		stepped = stride
+		Sfx.play("splash" if depth > 0.1 else "step")
 	position = place
 	heading = yaw
 	rotation.y = yaw
@@ -205,7 +231,7 @@ func _fits(x: float, z: float) -> bool:
 	for corner in [Vector2(radius, radius), Vector2(-radius, radius), Vector2(radius, -radius), Vector2(-radius, -radius)]:
 		if run.city.blocks(x + corner.x, z + corner.y, place.y, tall):
 			return false
-	return true
+	return not run.city.fenced(x, z, place.y, radius)
 
 func _floor(x: float, z: float, feet: float) -> float:
 	var highest := run.city.top_under(Vector3(x, feet + City.STEP, z))
@@ -213,7 +239,8 @@ func _floor(x: float, z: float, feet: float) -> float:
 		var top := run.city.top_under(Vector3(x + corner.x, feet + City.STEP, z + corner.y))
 		if top <= feet + City.STEP:
 			highest = maxf(highest, top)
-	return highest
+	var rail := run.city.rail_top(x, z, radius, feet + City.STEP)
+	return rail if rail > highest and rail <= feet + City.STEP else highest
 
 func _play_puppet(delta: float) -> void:
 	puppet_left -= delta
@@ -233,7 +260,7 @@ func _play_puppet(delta: float) -> void:
 			puppet.heading = yaw
 		if controls.fire and puppet_wait <= 0:
 			puppet_wait = 0.3 if puppet is Boss else 0.4
-			run.bolt(puppet, puppet.chest() + aim_way() * (puppet.radius + 0.4), puppet.chest() + aim_way() * 30, puppet.damage * 2.2, 40)
+			run.bolt(puppet, puppet.chest() + aim_way() * (puppet.radius + 0.4), puppet.chest() + aim_way() * 30, puppet.damage * 2.6, 44)
 			if puppet is Boss:
 				puppet.hurt(puppet.max_health * 0.008, self)
 	if puppet_left <= 0:

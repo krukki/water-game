@@ -24,7 +24,7 @@ func become(what: String, danger: float) -> void:
 	title = from.name
 	max_health = from.health * (0.7 + 0.3 * danger)
 	health = max_health
-	damage = from.damage * (0.35 + 0.35 * danger)
+	damage = from.damage * (0.18 + 0.38 * danger)
 	speed = from.speed * run.rng.randf_range(0.92, 1.08)
 	reach = from.reach
 	every = from.every
@@ -54,6 +54,9 @@ func tick(delta: float) -> void:
 			go_to(run.player.place, delta, 2)
 	settle(delta)
 
+func aiming_at() -> Body:
+	return target if awake and target and is_instance_valid(target) and target.alive else null
+
 func _notice() -> void:
 	var best := INF
 	target = null
@@ -72,12 +75,15 @@ func wake() -> void:
 	if awake:
 		return
 	awake = true
+	if not flies:
+		Sfx.play("shout", position)
 	for other in run.bodies:
 		if other is Enemy and not other.awake and other.team == team and other.place.distance_to(place) < 12:
 			other.awake = true
 
 func _fight(delta: float) -> void:
 	var gap := target.position.distance_to(position)
+	look.raising = gap < reach + 1 and wait < 0.3
 	if not hunting and gap > 60:
 		return
 	if gap < reach and (sees_target or reach < 3):
@@ -107,11 +113,15 @@ func _spread_out(delta: float) -> void:
 			return
 
 func _strike() -> void:
+	look.raising = false
 	if reach < 3:
+		look.strike()
 		if blind <= 0 or run.rng.randf() < 0.3:
 			target.hurt(damage, self)
 			Sfx.play("slash", position, 0.6)
 		return
+	look.recoil()
+	run.fx.burst(look.muzzle(), glow, 2)
 	var shots := 3 if kind == "enforcer" else 1
 	for i in shots:
 		run.bolt(self, chest(), target.chest() + run.scatter(0.35 + (3.0 if blind > 0 else 0.0) + i * 0.5), damage / shots, 24.0 if kind != "skimmer" else 19.0)

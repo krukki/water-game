@@ -47,6 +47,7 @@ func _fight(delta: float) -> void:
 		if before.distance_to(place) < 0.01 or place.distance_to(aim) < 1:
 			charge_left = 0
 		return
+	look.raising = windup > 0
 	if windup > 0:
 		windup -= delta
 		turn_to(aim if doing == "charge" else target.position)
@@ -74,6 +75,8 @@ func _fight(delta: float) -> void:
 		turn_to(target.position)
 
 func _let_go() -> void:
+	look.strike()
+	look.recoil()
 	wait = (2.0 if not rage else 1.1) * run.rng.randf_range(0.8, 1.2)
 	match doing:
 		"bolts":
@@ -99,7 +102,7 @@ func _let_go() -> void:
 		"snipe":
 			var way := (target.chest() - chest()).normalized()
 			run.fx.tracer(chest(), target.chest(), glow)
-			if sees_target and run.city.sees(chest(), target.chest()) and way.dot(facing()) > 0.5 and target.moved < 5.2:
+			if sees_target and run.city.sees(chest(), target.chest()) and way.dot(facing()) > 0.5 and target.moved < 7.5:
 				target.hurt(damage * 2.4, self)
 		"blink":
 			run.fx.burst(position, glow, 20)

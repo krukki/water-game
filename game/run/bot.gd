@@ -10,6 +10,8 @@ var idle := false
 var stuck := 0.0
 var last := Vector3.ZERO
 var wander := 0.0
+var pressed := false
+var careful := 0.0
 
 func _init(where: Run) -> void:
 	run = where
@@ -21,6 +23,7 @@ func play(delta: float) -> void:
 	me.controls.move = Vector2.ZERO
 	me.controls.fire = false
 	me.controls.use = false
+	me.controls.aim = false
 	if me.puppet or me.camera_spot:
 		me.controls.move = Vector2(0, 1)
 		return
@@ -28,7 +31,10 @@ func play(delta: float) -> void:
 	if foe:
 		var aim := foe.position + Vector3.UP * foe.tall * 0.65 + run.scatter(0.25)
 		me.look_at_point(aim)
-		me.controls.fire = Engine.get_process_frames() % 2 == 0 or me.gun().data.automatic or run.rng.randf() < 0.7
+		me.controls.aim = foe.place.distance_to(me.place) > 14
+		# Guns that are not automatic need the trigger let go between shots.
+		pressed = not pressed
+		me.controls.fire = pressed or me.gun().data.automatic
 		if me.health < me.max_health * 0.6 or run.enemies_near(me.place, 15).size() > 3:
 			run.order_crew()
 			run.use_power()
@@ -39,6 +45,7 @@ func play(delta: float) -> void:
 		if foe and foe.place.distance_to(me.place) < 9:
 			doing = "backing off"
 			me.controls.move = Vector2(1 if fmod(run.clock.elapsed(), 3) < 1.5 else -1, -1)
+			me.controls.dash = foe.place.distance_to(me.place) < 4
 			return
 		if foe == null and me.health < me.max_health * 0.48 and not run.clock.broken():
 			doing = "resting"
@@ -79,16 +86,22 @@ func _go(goal: Vector3, delta: float, near: float) -> bool:
 		var steps := run.steps_to(end, me)
 		if steps.is_empty():
 			return false
-		target = run.city.node_position(run.city.next_step(steps, here))
+		# After getting stuck, go from tile to tile instead of cutting corners.
+		target = run.city.ahead(steps, here, me.place) if careful <= 0 else run.city.node_position(run.city.next_step(steps, here))
 	var way := target - me.place
 	way.y = 0
 	way = way.normalized()
-	stuck = stuck + delta if me.place.distance_to(last) < 0.5 * delta else 0.0
-	last = me.place
-	if stuck > 0.7:
-		wander = 0.5
+	careful -= delta
+	stuck += delta
+	if me.place.distance_to(last) > 1.2:
+		last = me.place
 		stuck = 0
-		me.controls.jump = true
+	if stuck > 1:
+		stuck = 0
+		if careful > 0:
+			wander = 0.5
+			me.controls.jump = true
+		careful = 3
 	if wander > 0:
 		wander -= delta
 		way = way.rotated(Vector3.UP, 1.3)

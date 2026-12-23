@@ -30,6 +30,9 @@ var drones: Array[Helper] = []
 var items: Array[Item] = []
 var bolts: Array[Dictionary] = []
 var puddles: Array[Dictionary] = []
+## Bodies that are still lying around.
+var fallen: Array[Rig] = []
+var husks: Array[Node3D] = []
 var boss: Boss
 
 var water := 0.25
@@ -71,6 +74,7 @@ var prisoners: Array[Diver] = []
 var paths := {}
 var path_budget := 2
 var growth := 0.0
+var lift_way := 1
 var shake := 0.0
 
 func setup(from: Save, what: Dictionary) -> void:
@@ -98,6 +102,7 @@ func setup(from: Save, what: Dictionary) -> void:
 	eye.fov = save.data.settings.view
 	eye.near = 0.05
 	add_child(eye)
+	fx.eye = eye
 
 	ghost_chips = save.data.ghost.duplicate()
 	save.data.ghost = []
@@ -139,9 +144,10 @@ func step(delta: float) -> void:
 	if over:
 		fx.step(delta, bolts)
 		return
-	path_budget = 2
+	path_budget = 1
 	clock.tick(delta)
 	_tick_clock(delta)
+	_tick_lift(delta)
 	for body in bodies.duplicate():
 		if is_instance_valid(body) and body.alive:
 			body.tick(delta)
@@ -157,6 +163,8 @@ func step(delta: float) -> void:
 		_tick_spawns(delta)
 	puddles = puddles.filter(func(puddle): return puddle.until > clock.elapsed())
 	_grow_divers(delta)
+	_tick_fallen(delta)
+	_move_things(delta)
 	_move_eye(delta)
 	fx.step(delta, bolts)
 
@@ -172,6 +180,19 @@ func _tick_clock(delta: float) -> void:
 		say(["", "Danger rises. Elites are out", "Hunters are looking for you", "The city wants you dead", "THE DOME IS BREAKING. GET TO THE SUBMARINE"][stage], Color(1, 0.35, 0.3))
 		Sfx.play("alarm")
 
+func _tick_lift(delta: float) -> void:
+	var by := city.tick_lift(delta, bodies)
+	if by == 0:
+		return
+	for body in bodies:
+		if body is Helper and not body.drone and city.on_lift(body.place - Vector3.UP * by):
+			body.place.y = city.lift
+	for item in items:
+		if city.on_lift(item.position - Vector3.UP * by):
+			item.position.y = city.lift
+	if city.lift_waits():
+		Sfx.play("lift", player.place if city.on_lift(player.place) else Vector3(56, city.lift, 28))
+
 func view_from() -> Vector3:
 	if player.camera_spot:
 		return player.camera_spot.position + Vector3.UP * 4.5
@@ -183,9 +204,10 @@ func _move_eye(delta: float) -> void:
 	shake = maxf(0, shake - delta * 2.5)
 	var jolt: float = shake * shake * 0.12 * save.data.settings.shake
 	eye.position = view_from() + Vector3(0, sin(player.stride * 2.4) * 0.035, 0)
+	eye.fov = save.data.settings.view * (1 - 0.24 * smoothstep(0, 1, player.aiming)) + 7 * player.low
 	eye.rotation = Vector3(player.pitch + rng.randf_range(-jolt, jolt), player.yaw + rng.randf_range(-jolt, jolt), 0)
 	if not player.puppet and not player.camera_spot:
-		eye.rotation.z = -player.controls.move.x * 0.012
+		eye.rotation.z = -player.controls.move.x * 0.022 - 0.06 * player.low
 
 func steps_to(node: int, _who: Body) -> PackedInt32Array:
 	if paths.has(node):
@@ -193,7 +215,7 @@ func steps_to(node: int, _who: Body) -> PackedInt32Array:
 	if path_budget <= 0:
 		return PackedInt32Array()
 	path_budget -= 1
-	if paths.size() > 400:
+	if paths.size() > 200:
 		paths.erase(paths.keys()[0])
 	paths[node] = city.reach_from(node)
 	return paths[node]
@@ -246,8 +268,9 @@ func spawn(kind: String, place: Vector3) -> Enemy:
 	enemy.become(kind, clock.danger() * build.of("danger"))
 	if event == "gang_war" and rng.randf() < 0.5:
 		enemy.team = "gang"
-	var paint := Color(0.16, 0.17, 0.2) if enemy.team == "city" else Color(0.32, 0.12, 0.1)
-	enemy.look = Looks.figure(kind, paint, enemy.glow, Data.ENEMIES[kind].size)
+	if enemy.team == "gang":
+		enemy.glow = Color(0.65, 1, 0.15)
+	enemy.look = Looks.figure(kind, enemy.glow, enemy.glow, Data.ENEMIES[kind].size)
 	enemy.add_child(enemy.look)
 	_admit(enemy, place)
 	return enemy
@@ -274,7 +297,7 @@ func _place_people() -> void:
 			friend.team = "diver"
 			friend.title = Data.CREW[id].name
 			friend.glow = Data.CREW[id].glow
-			_dress(friend, 0, "smg" if id in ["breacher", "tinker"] else "pistol")
+			_dress(friend, 0, "shotgun" if id == "breacher" else ("ak47" if id == "tinker" else "glock"))
 			# Beside and behind you, never in front of your eyes.
 			_admit(friend, city.walk(city.walk(player.place, Vector3(-0.6, 0, 0)), Vector3(0, 0, -1.4 if crew.is_empty() else 1.4)))
 			crew.append(friend)
@@ -286,7 +309,8 @@ func _place_people() -> void:
 func _dress(diver: Diver, at_level: int, gun_id: String) -> void:
 	diver.run = self
 	diver.setup(at_level, gun_id)
-	diver.look = Looks.figure("diver", Color(0.2, 0.23, 0.27), diver.glow, 1.0)
+	diver.look = Looks.figure("diver", diver.glow, diver.glow, 1.0)
+	diver.look.hold(Models.make(gun_id, diver.glow, diver.glow, true))
 	diver.add_child(diver.look)
 
 func _add_diver(person: String, place: Vector3) -> Diver:
@@ -367,11 +391,11 @@ func call_group_in(size: int, hunting: bool, around := Vector3.ZERO) -> void:
 	var middle := around if around != Vector3.ZERO else player.place
 	var alive := bodies.filter(func(b): return b is Enemy).size()
 	var spot := Vector3.ZERO
-	for i in 30:
-		var node := city.rng.randi() % (City.WIDE * City.WIDE)
+	for i in 60:
+		var node := rng.randi() % city.count()
 		var place := city.node_position(node)
 		var gap := place.distance_to(middle)
-		if gap > 24 and gap < 48 and place.y < 1.3 and city.next_step(_dock_steps(), node) != node and not city.sees(place + Vector3.UP * 1.5, player.eyes()):
+		if gap > 14 and gap < 40 and city.home[node] > 6 and place.y > -0.1 and not city.sees(place + Vector3.UP * 1.5, player.eyes()):
 			spot = place
 			break
 	if spot == Vector3.ZERO:
@@ -381,11 +405,17 @@ func call_group_in(size: int, hunting: bool, around := Vector3.ZERO) -> void:
 		enemy.hunting = hunting
 		enemy.awake = hunting
 
-func _dock_steps() -> PackedInt32Array:
-	var node := city.node_at(city.dock)
-	if not paths.has(node):
-		paths[node] = city.reach_from(node)
-	return paths[node]
+## Where someone is, for finding a path. The player moves so fast that their spot is only refreshed now and then.
+func goal_node(place: Vector3) -> int:
+	if place != player.place:
+		return city.node_at(place)
+	if clock.left < player_node_until - 0.3 or player_node < 0:
+		player_node = city.node_at(place)
+		player_node_until = clock.left
+	return player_node
+
+var player_node := -1
+var player_node_until := 0.0
 
 # --- Hitting things.
 
@@ -479,7 +509,7 @@ func _tick_bolts(delta: float) -> void:
 		var to: Vector3 = shot.at + shot.way * delta
 		if shot.left <= 0 or to.y > 60:
 			continue
-		if city.top_under(to) > to.y or to.x < 0 or to.z < 0 or to.x > City.SPAN or to.z > City.SPAN:
+		if not city.sees(shot.at, to):
 			fx.burst(shot.at, shot.glow, 3)
 			continue
 		var from: Body = shot.who if is_instance_valid(shot.who) else null
@@ -493,7 +523,8 @@ func _tick_bolts(delta: float) -> void:
 				continue
 			if to.y > body.position.y - 0.1 and to.y < body.position.y + body.tall + 0.1:
 				body.hurt(shot.damage, from)
-				fx.burst(to, shot.glow, 4)
+				if body != player:
+					fx.burst(to, shot.glow, 4)
 				struck = true
 				break
 		if not struck:
@@ -605,14 +636,41 @@ func on_fall(body: Body, from: Body) -> void:
 				say("You took back what was yours", Color(0.6, 0.9, 1))
 	elif body is Enemy:
 		_enemy_fell(body, ours)
+	_leave_body(body, from)
 	remove(body)
+
+func _leave_body(body: Body, from: Body) -> void:
+	if body.look == null:
+		return
+	var rig := body.look
+	var stood := body.transform * rig.transform
+	body.remove_child(rig)
+	body.look = null
+	add_child(rig)
+	rig.transform = stood
+	var way := (body.position - from.position).normalized() * 7 if from else body.push
+	rig.die(way, body.health < -body.max_health * 0.35)
+	fallen.append(rig)
+	if fallen.size() > 16:
+		fallen.pop_front().queue_free()
+
+func _tick_fallen(delta: float) -> void:
+	for rig in fallen.duplicate():
+		var ground := city.top_under(rig.position + Vector3.UP * 0.4)
+		if not rig.lie(delta, maxf(ground, water - 0.35) if rig.since < Rig.LIE else -INF):
+			fallen.erase(rig)
+			rig.queue_free()
 
 func _enemy_fell(enemy: Enemy, ours: bool) -> void:
 	if ours:
 		kills += 1
+		fx.kill = 0.25
+		Sfx.play("kill")
 		gain_surge(enemy.worth)
 		gain_salvage(enemy.salvage)
 		player.rush = 3
+		# Staying close is dangerous, so it pays.
+		player.heal(9 if enemy.position.distance_to(player.position) < 9 else 3)
 		for turret in turrets:
 			turret.heal(build.of("scrap_feed"))
 		if build.of("puddles") > 0:
@@ -737,7 +795,7 @@ func place_turret(place: Vector3, extra := false) -> bool:
 func _add_helper(helper: Helper, place: Vector3, shape: String, size: float) -> void:
 	helper.team = "diver"
 	helper.health = helper.max_health
-	helper.look = Looks.figure(shape, Color(0.25, 0.27, 0.3), helper.glow, size)
+	helper.look = Looks.figure(shape, helper.glow, helper.glow, size)
 	helper.add_child(helper.look)
 	_admit(helper, place)
 
@@ -904,7 +962,10 @@ func _place_items() -> void:
 		add_item("creature", pet, "Catch the %s" % Data.PETS[pet].name, spots.creature[0], 2)
 	for spot in spots.camera:
 		add_item("camera", "", "Look through the camera", spot, 0.5)
-	add_item("dock", "", "Leave in the submarine", city.dock + Vector3(-1.2, 0, 0), 1.5).active = false
+	for level in 3:
+		add_item("lift", str(level), "Call the lift", Vector3(52.5, 0, 30.5) if level == 0 else Vector3(59.5, City.UP * level, 26.6), 0.1)
+	add_item("lift", "", "Ride the lift", Vector3(56, 0, 28), 0.1)
+	add_item("dock", "", "Leave in the submarine", city.dock + Vector3(-2.2, 0, 0), 1.5).active = false
 
 func remove_item(item: Item) -> void:
 	item.done = true
@@ -924,6 +985,7 @@ func usable(item: Item) -> bool:
 	match item.kind:
 		"dock": return can_leave()
 		"reactor": return goals_left() == 1
+		"lift": return city.lift_waits() and (item.id == "" or absf(city.lift - item.position.y) > 1)
 		"bench": return player.guns.size() >= 2 and not player.guns[0].data.has("about") and not player.guns[1].data.has("about")
 	return true
 
@@ -977,6 +1039,23 @@ func _tick_items(delta: float) -> void:
 		talk(focus)
 	if guard_left > 0:
 		_tick_guard(delta)
+
+## Loose things turn slowly, so that they catch the eye.
+func _move_things(delta: float) -> void:
+	for item in items:
+		if item.kind in ["chip", "gun", "health", "creature", "dock"]:
+			item.look.rotation.y += delta * 1.8
+			item.look.position.y = 0.1 + 0.08 * sin(clock.left * 3 + item.position.x)
+			item.look.visible = item.kind != "dock" or can_leave()
+
+## What is left of something after it was used.
+func _leave_husk(item: Item) -> void:
+	var look := item.look
+	look.reparent(self, true)
+	if item.kind == "prisoner":
+		look.get_child(1).queue_free()
+	Looks.spend(look)
+	husks.append(look)
 
 func _tick_guard(delta: float) -> void:
 	var held := bodies.any(func(b): return (b is Player or b is Diver) and not b.down and b.place.distance_to(guard_spot) < 20)
@@ -1049,6 +1128,14 @@ func _finish_item(item: Item, who: Body) -> void:
 				player.camera_spot = item
 				player.puppet_left = 9
 			return
+		"lift":
+			item.worked = 0
+			if item.id == "":
+				lift_way = -1 if city.lift_goal == 2 else (1 if city.lift_goal == 0 else lift_way)
+				city.send_lift(city.lift_goal + lift_way)
+			else:
+				city.send_lift(int(item.id))
+			return
 		"dock":
 			item.worked = 0
 			if who == player:
@@ -1067,6 +1154,8 @@ func _finish_item(item: Item, who: Body) -> void:
 			gain_surge(30)
 			call_group_in(int(3 + 1.5 * clock.danger()), true, at)
 	var goal := item.goal
+	if item.kind in ["chest", "vault", "terminal", "valve", "reactor", "relay", "prisoner", "idol", "bench"]:
+		_leave_husk(item)
 	remove_item(item)
 	if goal and item.kind != "reactor" and goals_left() == 0:
 		wake_boss()
@@ -1091,7 +1180,7 @@ func _gun_id(gun: Gun) -> String:
 	for id in Data.GUNS:
 		if Data.GUNS[id].name == gun.data.name:
 			return id
-	return "pistol"
+	return "glock"
 
 func _take_gun(id: String) -> void:
 	var gun := Gun.new(Data.GUNS[id])
@@ -1185,7 +1274,7 @@ func wake_boss() -> void:
 	boss = Boss.new()
 	boss.run = self
 	boss.rise(breach.boss, clock.danger() * build.of("danger"))
-	boss.look = Looks.figure("boss_" + breach.boss, Color(0.2, 0.2, 0.24), boss.glow, Data.BOSSES[breach.boss].size)
+	boss.look = Looks.figure("boss_" + breach.boss, boss.glow, boss.glow, Data.BOSSES[breach.boss].size)
 	boss.add_child(boss.look)
 	_admit(boss, city.spots.main[0])
 	fx.ring(boss.place, 14, boss.glow, 1.2)

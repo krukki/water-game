@@ -20,14 +20,10 @@ func _step(run: Run, seconds: float) -> void:
 	for i in int(seconds / DT):
 		run.step(DT)
 
-## Moves the player to a street with open space ahead.
+## Moves the player to the street, with open space ahead.
 func _open(run: Run) -> void:
-	for tile in range(City.WIDE * 8, City.WIDE * City.WIDE):
-		var spot := run.city.node_position(tile)
-		if spot.y == 0 and run.city.sees(spot + Vector3.UP * 0.5, spot + Vector3(14, 0.5, 0)) and run.city.sees(spot + Vector3.UP * 0.5, spot + Vector3(0, 0.5, 5)):
-			run.player.place = spot
-			run.player.position = spot
-			return
+	run.player.place = Vector3(24.5, 0, 23.5)
+	run.player.position = run.player.place
 
 func _enemy(run: Run, kind: String, ahead: float) -> Enemy:
 	if run.player.place.y > 4:
@@ -47,8 +43,8 @@ func test_player_walks_climbs_and_never_falls_through() -> void:
 		walker.controls.move = Vector2(0, 1)
 		walker.controls.jump = i % 3 == 0
 		_step(run, 0.5)
-		check(walker.place.y > -0.1 and walker.place.y < 40, "height %s" % walker.place)
-		check(walker.place.x > 0 and walker.place.z > 0 and walker.place.x < City.SPAN and walker.place.z < City.SPAN, "inside the city")
+		check(walker.place.y > City.CANAL - 0.1 and walker.place.y < City.ROOF, "height %s" % walker.place)
+		check(walker.place.x > 0 and walker.place.z > 0 and walker.place.x < City.WIDE and walker.place.z < City.DEEP, "inside the city")
 	run.free()
 
 func test_knockback_never_traps_the_player() -> void:
@@ -82,13 +78,42 @@ func test_bullets_hurt_and_heads_hurt_more() -> void:
 func test_walls_stop_bullets() -> void:
 	var run := _run()
 	var city := run.city
-	var hit := city.ray(Vector3(20, 60, 20), Vector3.DOWN, 100)
-	check(hit.distance < 61, "the ground stops a ray")
-	for i in 300:
-		var from := city.node_position(city.rng.randi() % (City.WIDE * City.WIDE)) + Vector3.UP * 1.5
-		var way := Vector3(city.rng.randf_range(-1, 1), 0, city.rng.randf_range(-1, 1)).normalized()
-		var end: Vector3 = from + way * (city.ray(from, way, 60).distance - 0.05)
-		check(city.top_under(end) <= end.y + 0.1, "ray ended inside a wall at %s" % end)
+	var hit := city.ray(Vector3(20, 14, 22.5), Vector3.DOWN, 100)
+	near(hit.distance, 14, "the street stops a ray")
+	var target := run.spawn("scrapper", Vector3(20.5, 0, 9.5))
+	run.player.place = Vector3(20.5, 0, 22.5)
+	run.player.position = run.player.place
+	var before := target.health
+	run.bullet(run.player, Vector3(24.5, 1.5, 22.5), (Vector3(24.5, 1.5, 9.5) - Vector3(24.5, 1.5, 22.5)).normalized(), run.player.gun(), run.build)
+	near(target.health, before, "a shop wall stops a bullet")
+	run.free()
+
+func test_the_player_can_ride_the_lift() -> void:
+	var run := _run()
+	run.player.place = Vector3(56, 0, 27.6)
+	run.player.position = run.player.place
+	_step(run, 0.1)
+	for floor_at in [City.UP, City.UP * 2]:
+		run.player.controls.use = true
+		_step(run, 0.2)
+		run.player.controls.use = false
+		_step(run, 3)
+		near(run.player.place.y, floor_at, "rode up", 0.05)
+	run.city.send_lift(0)
+	_step(run, 6)
+	near(run.player.place.y, 0, "rode down", 0.05)
+	run.free()
+
+func test_a_jump_clears_a_rail() -> void:
+	var run := _run()
+	run.player.place = Vector3(39.5, City.UP, 15.5)
+	run.player.yaw = PI
+	run.player.controls.move = Vector2(0, 1)
+	_step(run, 1)
+	near(run.player.place.y, City.UP, "walking does not take you over")
+	run.player.controls.jump = true
+	_step(run, 2)
+	check(run.player.place.y < 1, "a jump lands in the hall, at %s" % run.player.place)
 	run.free()
 
 func test_enemies_reach_and_hurt_the_player() -> void:
@@ -102,12 +127,12 @@ func test_enemies_reach_and_hurt_the_player() -> void:
 func test_shock_spreads_in_water() -> void:
 	var run := _run()
 	run.water = 1.5
-	var street: Vector3 = run.city.spots.rival[0]
+	var street := Vector3(24.5, 0, 23.5)
 	var one := run.spawn("scrapper", street)
 	var two := run.spawn("scrapper", run.city.walk(street, Vector3(0.5, 0, 0)))
 	run.shock(one, 10, run.player, 0)
 	check(two.health < two.max_health, "wet neighbour is shocked")
-	run.water = -1
+	run.water = -4
 	var three := run.spawn("scrapper", run.city.walk(street, Vector3(0, 0, 0.5)))
 	run.shock(one, 1, run.player, 0)
 	near(three.health, three.max_health, "dry neighbour is safe")
@@ -262,3 +287,52 @@ func test_each_quirk_and_power() -> void:
 		check(run.power_wait > 0, "%s was used" % id)
 		_step(run, 2)
 		run.free()
+
+func test_everyone_can_slide() -> void:
+	var run := _run()
+	_open(run)
+	run.player.yaw = -PI / 2
+	_step(run, 0.2)
+	var tall := run.player.eyes().y
+	var from := run.player.place
+	run.player.controls.dash = true
+	run.step(DT)
+	_step(run, 0.25)
+	check(run.player.place.x - from.x > 2.5, "slid %.1f m" % (run.player.place.x - from.x))
+	check(run.player.eyes().y < tall - 0.3, "low to the ground")
+	run.player.controls.dash = true
+	run.step(DT)
+	check(run.player.dash_wait > 0, "not again at once")
+	_step(run, 1.0)
+	near(run.player.eyes().y, tall, "and back up", 0.03)
+	run.free()
+
+func test_running_is_fast() -> void:
+	var run := _run()
+	_open(run)
+	run.player.yaw = -PI / 2
+	run.player.controls.move = Vector2(0, 1)
+	_step(run, 1.0)
+	check(run.player.place.x - 24.5 > 8, "ran %.1f m in a second" % (run.player.place.x - 24.5))
+	run.free()
+
+func test_aiming_steadies_the_gun() -> void:
+	var run := _run()
+	_open(run)
+	var gun := Gun.new(Data.GUNS.ak47)
+	var free := gun.width(run.build, 1.0, 0.0)
+	check(gun.width(run.build, 1.0, 1.0) < free * 0.5, "aiming halves the spread")
+	check(gun.width(run.build, 0.0, 0.0) < free, "and so does standing still")
+	run.free()
+
+func test_a_kill_up_close_heals() -> void:
+	var run := _run()
+	_open(run)
+	run.player.health = 40
+	_enemy(run, "scrapper", 3).hurt(999, run.player)
+	var close := run.player.health
+	check(close > 44, "close kill healed to %s" % close)
+	run.player.health = 40
+	_enemy(run, "scrapper", 20).hurt(999, run.player)
+	check(run.player.health > 40 and run.player.health < close, "a far kill heals less: %s" % run.player.health)
+	run.free()

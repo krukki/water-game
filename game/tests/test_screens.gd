@@ -64,3 +64,28 @@ func test_crew_do_not_stand_in_your_face() -> void:
 			check(gap.length() > 0.9, "map %d: %s is %.1f m away" % [number, friend.title, gap.length()])
 			check(gap.normalized().dot(run.player.facing()) < 0.5, "map %d: %s blocks the view" % [number, friend.title])
 		run.free()
+
+func test_the_heart_shows_how_hurt_you_are() -> void:
+	var root := _screen()
+	var heart := Organ.new()
+	root.add_child(heart)
+	var beats := []
+	for part in [1.0, 0.15]:
+		heart.beats = 0.0
+		for i in 120:
+			heart.live(1 / 30.0, part, 9.0)
+		near(heart.parts.liquid.scale.y, part, "the jar is as full as your health", 0.05)
+		beats.append(heart.beats)
+	check(beats[1] > beats[0] * 1.6, "it beats faster when you are hurt: %s" % str(beats))
+	heart.live(1 / 30.0, 0.15, 0.0)
+	check(heart.flinch > 0.5, "it feels every hit")
+	root.free()
+
+func test_the_round_shows_the_gun_you_hold() -> void:
+	var root := _screen()
+	var shown := Organ.new()
+	root.add_child(shown)
+	for id in Data.GUNS:
+		shown.load_round(id)
+		same(shown.showing, "round_" + id, "the round")
+	root.free()

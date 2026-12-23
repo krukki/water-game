@@ -3,10 +3,10 @@ class_name Save
 
 const DEFAULTS := {
 	salvage = 0, augmentations = [], rooms = [], skins = ["rust"], skin = "rust",
-	person = "moss", people = ["moss"], gun = "pistol", hack = "shock", helper = "turret",
+	person = "moss", people = ["moss"], gun = "glock", hack = "shock", helper = "turret",
 	crew = [], team = [], hurt = [], pets = [], powers = [], power = "", bosses = [],
 	reputation = 0, deaths = 0, escapes = 0, ghost = [], breach = {}, daily = {},
-	settings = {mouse = 1.0, view = 85.0, brightness = 1.0, shake = 1.0, volume = 0.7, fullscreen = false},
+	settings = {mouse = 1.0, view = 85.0, brightness = 1.0, shake = 1.0, volume = 0.7, music = 0.6, fullscreen = false},
 }
 const KNOWN := {
 	augmentations = Data.AUGMENTATIONS, rooms = Data.ROOMS, skins = Data.SKINS, people = Data.PEOPLE,

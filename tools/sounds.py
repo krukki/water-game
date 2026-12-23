@@ -1,0 +1,399 @@
+"""Every sound in the game, made from nothing. Run it with: python tools/sounds.py [names...]"""
+import os
+import sys
+import wave
+import zlib
+
+import numpy as np
+from scipy.signal import butter, fftconvolve, lfilter, sosfilt
+
+R = 44100
+OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "sounds"))
+TAU = 2 * np.pi
+rng = np.random.default_rng(1)
+
+
+def t(seconds):
+    return np.arange(int(seconds * R)) / R
+
+
+def noise(seconds):
+    return rng.uniform(-1, 1, int(seconds * R))
+
+
+def band(x, low, high):
+    if low and high:
+        return sosfilt(butter(2, [low, min(high, R * 0.45)], "band", fs=R, output="sos"), x)
+    return sosfilt(butter(2, low or high, "high" if low else "low", fs=R, output="sos"), x)
+
+
+def fade(x, tau, attack=0.0008):
+    time = np.arange(len(x)) / R
+    return x * np.exp(-time / tau) * np.minimum(1, time / attack)
+
+
+def sweep(seconds, start, end, tau=0.05):
+    """A sine that falls (or climbs) from one pitch to the other."""
+    time = t(seconds)
+    return np.sin(TAU * np.cumsum(end + (start - end) * np.exp(-time / tau)) / R)
+
+
+def mix(*parts):
+    """Each part is a wave, or (when, wave) or (when, wave, loudness)."""
+    parts = [p if isinstance(p, tuple) else (0, p) for p in parts]
+    whole = np.zeros(max(int(p[0] * R) + len(p[1]) for p in parts))
+    for p in parts:
+        at = int(p[0] * R)
+        whole[at:at + len(p[1])] += p[1] * (p[2] if len(p) > 2 else 1)
+    return whole
+
+
+def drive(x, much):
+    return np.tanh(x * much) / np.tanh(much)
+
+
+def room(x, seconds, much, dark=3500):
+    """The echo of a big tiled hall: a few early bounces, then a tail that gets darker."""
+    ir = band(noise(seconds), 120, dark) * np.exp(-t(seconds) / (seconds / 5))
+    for when, loud in ((0.011, 5), (0.023, 4), (0.037, 3.4), (0.058, 2.6), (0.083, 2)):
+        ir[int((when + rng.uniform(-0.003, 0.003)) * R)] += loud * rng.choice([-1, 1])
+    ir /= np.sqrt(np.sum(ir ** 2))
+    wet = fftconvolve(x, ir)
+    dry = np.concatenate([x, np.zeros(len(wet) - len(x))])
+    return dry + wet * much
+
+
+def clank(pitches, tau, grit=0.5, size=1.0):
+    """Two pieces of metal."""
+    seconds = tau * 7
+    time = t(seconds)
+    tone = sum(np.sin(TAU * p * rng.uniform(0.98, 1.02) * time + rng.uniform(0, 6)) * np.exp(-time / (tau * rng.uniform(0.5, 1.2))) for p in pitches) / len(pitches)
+    return (tone + grit * 1.6 * fade(band(noise(seconds), 1200, 9000), tau * 0.3) + 0.6 * size * fade(band(noise(seconds), 150, 700), tau * 0.6)) * np.minimum(1, time / 0.0005)
+
+
+def voice(seconds, pitch, vowels, rough=0.3, size=1.0):
+    """A throat: a buzz through three resonances that move from one vowel to the next."""
+    shapes = {"a": (730, 1090, 2440), "o": (460, 800, 2400), "u": (300, 750, 2240), "e": (530, 1840, 2480), "i": (300, 2250, 3000), "x": (600, 1300, 2500)}
+    time = t(seconds)
+    line = np.interp(time / seconds, np.linspace(0, 1, len(pitch)), pitch)
+    line = line * (1 + 0.03 * np.sin(TAU * 27 * time) + rough * 0.25 * band(noise(seconds), None, 60) * 12)
+    phase = np.cumsum(line) / R % 1
+    buzz = (1 - 2 * phase) + rough * noise(seconds) * 0.7
+    out = np.zeros_like(buzz)
+    pieces = 24
+    edge = np.linspace(0, len(buzz), pieces + 1).astype(int)
+    for f in range(3):
+        state = np.zeros(2)
+        for i in range(pieces):
+            where = i / pieces * (len(vowels) - 1)
+            k = min(int(where), len(vowels) - 2) if len(vowels) > 1 else 0
+            a, b = shapes[vowels[k]][f], shapes[vowels[min(k + 1, len(vowels) - 1)]][f]
+            centre = (a + (b - a) * (where - k)) * size
+            q = np.exp(-np.pi * (80 + 50 * f) / R)
+            angle = TAU * centre / R
+            chunk = buzz[edge[i]:edge[i + 1]]
+            made, state = lfilter([1 - q], [1, -2 * q * np.cos(angle), q * q], chunk, zi=state)
+            out[edge[i]:edge[i + 1]] += made * (1, 0.7, 0.35)[f]
+    shape = np.minimum(1, time / 0.012) * np.minimum(1, (seconds - time) / (seconds * 0.35))
+    return drive(out / np.max(np.abs(out)) * shape, 2)
+
+
+def crush(x, step=4, bits=6):
+    """Low quality on purpose, like an old speaker."""
+    held = np.repeat(x[::step], step)[:len(x)]
+    return np.round(held * 2 ** bits) / 2 ** bits
+
+
+def bell(pitch, seconds, tau, ratio=2.76, bite=3.0):
+    time = t(seconds)
+    return np.sin(TAU * pitch * time + bite * np.exp(-time / (tau * 0.5)) * np.sin(TAU * pitch * ratio * time)) * np.exp(-time / tau) * np.minimum(1, time / 0.002)
+
+
+def bubble(pitch):
+    time = t(0.12)
+    return np.sin(TAU * np.cumsum(pitch * (1 + 5 * time)) / R) * np.sin(np.pi * time / 0.12) ** 2
+
+
+# ---- guns
+
+def shot(crack, crack_band, body, thump, thump_tau, metal, tail, wet, push):
+    x = mix(
+        fade(band(noise(0.004), 3000, None), 0.001, 0.0001) * 2.2,
+        fade(band(noise(crack * 8), *crack_band), crack, 0.0003) * 2.0,
+        fade(band(noise(body * 7), 140, 1300), body, 0.001) * 2.4,
+        fade(sweep(thump_tau * 7, thump[0], thump[1], 0.03), thump_tau, 0.001) * 1.5,
+        # The pressure wave slaps back a moment later.
+        (0.014, fade(band(noise(crack * 6), 500, 4500), crack * 0.7) * 0.9))
+    x = drive(x, push)
+    for when, pitches, loud in metal:
+        x = mix(x, (when, clank(pitches, 0.022) * loud))
+    return room(x, tail, wet)
+
+
+def guns():
+    for i in range(1, 5):
+        v = rng.uniform(0.94, 1.06)
+        save("shot_glock_%d" % i, shot(0.022, (1100, 9500), 0.038 * v, (260 * v, 85), 0.040, [(0.040, (2400, 3900, 6100), 0.30), (0.075, (1900, 3300, 5200), 0.24)], 0.6, 0.55, 2.6))
+        save("shot_deagle_%d" % i, shot(0.050, (600, 7500), 0.105 * v, (190 * v, 44), 0.130, [(0.075, (1500, 2600, 4300), 0.28), (0.13, (1250, 2300, 3700), 0.26)], 1.3, 0.80, 4.0))
+        save("shot_shotgun_%d" % i, shot(0.060, (380, 6500), 0.150 * v, (150 * v, 36), 0.170, [], 1.4, 0.85, 5.0))
+        save("shot_ak47_%d" % i, shot(0.034, (850, 8500), 0.062 * v, (220 * v, 58), 0.065, [(0.030, (1300, 2150, 3480), 0.42), (0.062, (980, 1760, 2900), 0.30)], 0.75, 0.60, 3.6))
+    save("pump", mix(clank((900, 1600, 2700), 0.030, 1.0), (0.03, fade(band(noise(0.16), 700, 3500), 0.07, 0.02) * 0.5), (0.215, clank((1150, 1950, 3300), 0.034, 1.0, 1.4) * 1.3)))
+    save("mag_out", mix(clank((2300, 3600), 0.012, 0.8), (0.035, fade(band(noise(0.18), 900, 5000), 0.05, 0.02) * 0.5), (0.10, clank((700, 1300), 0.02, 0.3) * 0.4)))
+    save("mag_in", mix(fade(band(noise(0.08), 900, 4000), 0.03, 0.01) * 0.4, (0.055, clank((820, 1500, 2600), 0.026, 1.0, 1.6) * 1.2)))
+    save("rack", mix(clank((1250, 2300, 3900), 0.024, 1.0), (0.02, fade(band(noise(0.1), 1500, 7000), 0.03, 0.01) * 0.4), (0.12, clank((1500, 2650, 4600), 0.030, 1.0, 1.2) * 1.4)))
+    for i in range(1, 4):
+        save("shell_in_%d" % i, mix(clank((1050, 1900), 0.014, 0.8), (0.05, clank((760, 1450, 2350), 0.020, 0.7, 1.4))))
+        save("casing_%d" % i, mix(clank((4300, 6900, 8800), 0.05, 0.1, 0), (rng.uniform(0.07, 0.12), clank((4700, 7300, 9100), 0.04, 0.1, 0) * 0.6), (rng.uniform(0.17, 0.24), clank((4500, 7600), 0.03, 0.1, 0) * 0.35)))
+    save("dry", clank((2600, 4200), 0.008, 0.9))
+    save("draw", mix(fade(band(noise(0.16), 500, 3000), 0.05, 0.03) * 0.6, (0.08, clank((1400, 2500), 0.018, 0.8))))
+
+
+# ---- fights
+
+def fights():
+    for i in range(1, 4):
+        v = rng.uniform(0.9, 1.1)
+        save("hit_%d" % i, drive(mix(fade(sweep(0.12, 320 * v, 80, 0.015), 0.03), fade(band(noise(0.12), 500, 2800), 0.016) * 1.6, (0.012, fade(band(noise(0.1), 250, 900), 0.03) * 1.4)), 2))
+        save("step_%d" % i, mix(fade(sweep(0.1, 150 * v, 70, 0.02), 0.025) * 0.8, fade(band(noise(0.1), 300, 1800), 0.018), (0.035, fade(band(noise(0.08), 1500, 5000), 0.012) * 0.35)))
+        save("splash_%d" % i, mix(fade(band(noise(0.35), 400, 3200), 0.08, 0.012), *[(rng.uniform(0.02, 0.25), bubble(rng.uniform(400, 1100)) * 0.45) for _ in range(6)]))
+        save("hurt_%d" % i, mix(drive(fade(sweep(0.25, 170, 48, 0.03), 0.07) + fade(band(noise(0.25), 200, 1500), 0.035) * 1.5, 3), (0.02, voice(0.26, [190 * v, 235 * v, 150 * v], "ax", 0.5) * 0.55)))
+    for i in range(1, 6):
+        v = rng.uniform(0.62, 1.25)
+        shapes = ["aou", "eao", "ioa", "axu", "oea"][i - 1]
+        cry = crush(voice(rng.uniform(0.42, 0.7), [250 * v, 330 * v, 210 * v, 95 * v], shapes, 0.55, rng.uniform(0.85, 1.2)), 5, 5)
+        save("fall_%d" % i, room(mix(cry, (0.30, fade(sweep(0.3, 120, 45, 0.03), 0.07) * 0.8), (0.31, fade(band(noise(0.3), 150, 1100), 0.05) * 0.8), (0.12, sum_bubbles(5) * 0.4)), 0.5, 0.25))
+        save("shout_%d" % i, room(crush(voice(rng.uniform(0.2, 0.42), [190 * v, 290 * v, 240 * v], ["xo", "ea", "oi", "aa", "ue"][i - 1], 0.4, rng.uniform(0.9, 1.15)), 6, 5), 0.5, 0.3))
+    save("head", drive(mix(fade(sweep(0.2, 900, 120, 0.012), 0.04) * 1.2, fade(band(noise(0.18), 1500, 7000), 0.02) * 1.4, (0.02, fade(band(noise(0.25), 300, 1600), 0.05) * np.abs(np.sin(TAU * 38 * t(0.25))) * 1.5), (0.0, bell(1900, 0.3, 0.07) * 0.6)), 2))
+    save("kill", drive(mix(fade(sweep(0.35, 210, 42, 0.03), 0.09) * 1.3, (0.01, fade(band(noise(0.3), 350, 2200), 0.05) * np.abs(np.sin(TAU * 31 * t(0.3))) * 1.6), (0.03, bell(620, 0.3, 0.06) * 0.35)), 2.4))
+    save("slash", mix(np.sin(np.pi * t(0.22) / 0.22) ** 2 * band(noise(0.22), 1400, 6500), drive(np.sin(TAU * 175 * t(0.22)) * (1 + np.sin(TAU * 61 * t(0.22))), 4) * np.exp(-t(0.22) / 0.09) * 0.5))
+    time = t(0.24)
+    save("bolt", drive(np.sin(TAU * np.cumsum(260 + 1500 * np.exp(-time / 0.045)) / R + 3 * np.sin(TAU * 330 * time)) * np.exp(-time / 0.06) + fade(band(noise(0.24), 2000, 8000), 0.02), 2))
+    big = drive(mix(fade(band(noise(1.4), 40, 900), 0.28) * 3, fade(sweep(1.4, 130, 26, 0.09), 0.35) * 1.8, fade(band(noise(0.3), 800, 8000), 0.05) * 1.6), 5)
+    save("boom", room(mix(big, *[(rng.uniform(0.1, 0.9), clank((rng.uniform(700, 2400),), 0.03) * 0.18) for _ in range(9)]), 1.6, 0.6, 1800))
+    save("zap", crackle(0.35, 90) + 0.4 * drive(np.sin(TAU * 118 * t(0.35)), 6) * np.exp(-t(0.35) / 0.1))
+    save("static", crackle(0.8, 60) * 0.8 + crush(band(noise(0.8), 500, 6000), 9, 3) * np.exp(-t(0.8) / 0.3) * (np.sin(TAU * 13 * t(0.8)) > -0.3) * 0.7)
+    save("dash", mix(np.sin(np.pi * np.minimum(1, t(0.36) / 0.36)) ** 1.5 * band(noise(0.36), 350, 2600), (0.02, fade(sweep(0.3, 95, 55, 0.06), 0.09) * 0.7)))
+    save("jump", mix(fade(band(noise(0.12), 400, 2200), 0.03, 0.006), voice(0.13, [170, 215], "x", 0.6) * 0.3))
+    save("land", mix(fade(sweep(0.25, 130, 44, 0.03), 0.06) * 1.4, fade(band(noise(0.2), 200, 1700), 0.035)))
+    save("beat", mix(fade(sweep(0.25, 78, 40, 0.03), 0.06, 0.006), (0.17, fade(sweep(0.25, 66, 36, 0.03), 0.055, 0.006) * 0.75)))
+
+
+def sum_bubbles(count):
+    return mix(*[(rng.uniform(0, 0.4), bubble(rng.uniform(300, 1300))) for _ in range(count)])
+
+
+def crackle(seconds, rate):
+    x = np.zeros(int(seconds * R))
+    for _ in range(int(seconds * rate)):
+        at = int(rng.uniform(0, 1) ** 1.6 * (len(x) - 900))
+        x[at:at + 800] += fade(band(noise(800 / R), 1800, 12000), 0.002, 0.0002)[:800] * rng.uniform(0.3, 1)
+    return x + np.exp(-t(seconds) / (seconds / 3)) * drive(np.sin(TAU * 1700 * t(seconds) + 9 * np.sin(TAU * 97 * t(seconds))), 3) * 0.35
+
+
+# ---- machines, menus and news
+
+def notes(pitches, gap, tau, ratio=2.0, bite=2.0):
+    return mix(*[(i * gap, bell(p, tau * 6, tau, ratio, bite) * 0.7) for i, p in enumerate(pitches)])
+
+
+def servo_motor(seconds):
+    time = t(seconds) / seconds
+    line = 150 + 210 * np.minimum(1, np.minimum(time / 0.15, (1 - time) / 0.2))
+    whine = np.sin(TAU * np.cumsum(line * 3.02) / R) * 0.3
+    return band(drive(np.sin(TAU * np.cumsum(line) / R), 6) + whine, 180, 3800) * np.minimum(1, np.minimum(time / 0.05, (1 - time) / 0.08))
+
+
+def machines():
+    save("pickup", mix(bell(740, 0.25, 0.05, 1.5, 1), (0.06, bell(1110, 0.4, 0.09, 1.5, 1)), (0.02, bubble(900) * 0.4)))
+    save("chip", room(notes([523, 659, 784, 1175], 0.055, 0.16, 3.0, 2.2), 0.7, 0.35))
+    save("level", room(mix(notes([330, 415, 494, 659, 988], 0.075, 0.28, 2.0, 2.6), (0, fade(sweep(0.6, 60, 120, 0.2), 0.3, 0.05) * 0.6)), 1.0, 0.4))
+    save("deal", room(drive(mix(*[bell(p, 1.2, 0.35, 1.41, 5) for p in (98, 139, 147)]), 3), 1.0, 0.4))
+    time = t(0.9)
+    horn = drive(np.sin(TAU * np.cumsum(np.where(time % 0.45 < 0.225, 466, 370)) / R) + 0.5 * np.sin(TAU * np.cumsum(np.where(time % 0.45 < 0.225, 932, 740)) / R), 5)
+    save("alarm", room(band(horn, 300, 3000) * np.minimum(1, (0.9 - time) / 0.05), 1.1, 0.45))
+    time = t(1.4)
+    save("siren", room(band(drive(np.sin(TAU * np.cumsum(620 + 330 * np.sin(TAU * 1.6 * time)) / R), 4), 400, 2600) * np.minimum(1, (1.4 - time) / 0.3) * np.minimum(1, time / 0.02), 1.2, 0.5))
+    save("boss", room(mix(voice(1.7, [70, 58, 82, 46], "oaou", 0.7, 0.72), voice(1.7, [71.5, 59, 80, 45], "uoau", 0.7, 0.66) * 0.8, fade(sweep(1.7, 60, 28, 0.4), 0.7) * 1.2), 2.2, 0.6, 1600))
+    time = t(0.75)
+    save("charge", drive(np.sin(TAU * np.cumsum(70 + 520 * (time / 0.75) ** 2) / R) + 0.5 * np.sin(TAU * np.cumsum(141 + 1050 * (time / 0.75) ** 2) / R), 4) * (0.35 + 0.65 * time / 0.75) * np.minimum(1, (0.75 - time) / 0.03) * np.minimum(1, time / 0.01))
+    save("hack", crush(mix(*[(i * 0.035, np.sign(np.sin(TAU * p * t(0.032))) * 0.5) for i, p in enumerate([880, 1320, 990, 1760, 1175, 2350, 2637])]), 3, 4))
+    save("power", room(drive(mix(*[fade(sweep(0.9, p * 0.5, p, 0.12), 0.3, 0.01) for p in (220, 277, 330, 440)]), 3), 0.9, 0.4))
+    servo = band(drive(np.sin(TAU * np.cumsum(190 + 160 * np.sin(np.pi * t(0.3) / 0.3)) / R), 6), 200, 3500) * np.sin(np.pi * t(0.3) / 0.3) ** 0.5 * 0.5
+    save("place", mix(clank((520, 980, 1700), 0.04, 0.8, 1.6), (0.05, servo), (0.33, clank((900, 1650, 2700), 0.03, 0.8) * 0.8)))
+    save("tick", clank((2100, 3500), 0.007, 0.7))
+    save("ui", mix(clank((1500, 2700), 0.007, 0.6), (0.01, bubble(700) * 0.5)))
+    save("win", room(mix(notes([262, 330, 392, 523, 659, 784], 0.11, 0.5, 2.0, 2.2), (0.66, mix(*[bell(p, 2, 0.6, 2.0, 1.5) for p in (262, 392, 523, 659)]) * 0.5)), 1.5, 0.45))
+    save("lose", room(mix(notes([311, 294, 233, 175], 0.24, 0.5, 1.41, 3.0), (0.9, voice(0.9, [120, 70, 45], "ou", 0.5, 0.8) * 0.5)), 1.5, 0.5))
+    time = t(2.6)
+    motor = band(drive(np.sin(TAU * np.cumsum(58 + 24 * np.minimum(1, time * 1.4)) / R), 5), 60, 900) + 0.4 * band(noise(2.6), 200, 900) * (1 + 0.4 * np.sin(TAU * 21 * time))
+    save("lift", mix(clank((420, 760, 1500), 0.06, 0.7, 2), (0.08, motor * np.minimum(1, time / 0.3) * np.minimum(1, (2.6 - time) / 0.4) * 0.6), (2.6, clank((380, 700, 1350), 0.07, 0.7, 2) * 0.8), (2.72, bell(880, 0.7, 0.2, 2, 1) * 0.4)))
+    save("chair", mix(clank((600, 1100), 0.03, 0.8, 1.6), (0.05, servo_motor(1.3) * 0.6), (1.35, clank((800, 1500), 0.03, 0.8))))
+    save("arm", mix(servo_motor(0.5) * 0.5, (0.35, band(drive(np.sin(TAU * np.cumsum(620 + 40 * np.sin(TAU * 17 * t(0.7))) / R), 6), 500, 5000) * np.minimum(1, (0.7 - t(0.7)) / 0.1) * np.minimum(1, t(0.7) / 0.03) * 0.5), (0.4, crackle(0.6, 80) * 0.7)))
+    save("board", mix(*[(i * 0.05 + rng.uniform(0, 0.02), clank((rng.uniform(1500, 2400), 3300), 0.008, 0.8) * rng.uniform(0.5, 1)) for i in range(6)], (0.3, bell(660, 0.4, 0.1, 2, 1.4) * 0.6)))
+    for i in range(1, 4):
+        save("bubble_%d" % i, sum_bubbles(7) * 0.7)
+    time = t(4.5)
+    song = np.sin(TAU * np.cumsum(np.interp(time, [0, 1, 2.2, 3.4, 4.5], [92, 150, 118, 230, 105])) / R)
+    save("whale", room(band(song + 0.4 * np.sign(song) * 0.4, 60, 900) * np.minimum(1, time / 0.12) * np.minimum(1, (4.5 - time) / 2.5), 3.0, 1.2, 900))
+
+
+# ---- what goes on all the time
+
+def loop(whole, seconds):
+    """Folds what runs past the end back into the start, so that it repeats without a seam."""
+    n = int(seconds * R)
+    out = np.array(whole[:n])
+    rest = whole[n:]
+    while len(rest):
+        out[:len(rest[:n])] += rest[:n]
+        rest = rest[n:]
+    return out
+
+
+def steady(seconds, make):
+    """Noise that repeats: the end is blended into the start."""
+    over = int(0.8 * R)
+    x = make(seconds + 0.8)
+    n = int(seconds * R)
+    ramp = np.sqrt(np.linspace(0, 1, over))
+    out = x[:n].copy()
+    out[:over] = x[:over] * ramp + x[n:n + over] * ramp[::-1]
+    return out
+
+
+def whole_waves(pitch, seconds):
+    return np.sin(TAU * round(pitch * seconds) / seconds * t(seconds))
+
+
+def places():
+    s = 12.0
+    murmur = steady(s, lambda n: band(noise(n), 250, 1100) * (0.6 + 0.4 * np.interp(t(n), np.arange(0, n + 1, 0.23), rng.uniform(0, 1, len(np.arange(0, n + 1, 0.23))))))
+    air = steady(s, lambda n: band(noise(n), 40, 320))
+    neon = drive(whole_waves(100, s) + 0.5 * whole_waves(200, s), 5) * 0.05
+    far = [(rng.uniform(0, s - 1), band(room(voice(rng.uniform(0.3, 0.8), [rng.uniform(110, 260) for _ in range(4)], list(rng.choice(list("aouei"), 4)), 0.2), 1.2, 1.5), 250, 1500) * rng.uniform(0.05, 0.13)) for _ in range(16)]
+    drips = [(rng.uniform(0, s - 1), room(bubble(rng.uniform(900, 1900)), 1.2, 0.9) * rng.uniform(0.08, 0.2)) for _ in range(9)]
+    save("market", loop(mix(murmur * 0.35, air * 1.1, neon, *far, *drips), s), 0.5)
+    s = 14.0
+    deep = steady(s, lambda n: band(noise(n), 30, 170)) * 2.2 * (0.8 + 0.2 * whole_waves(1 / 7, s))
+    creak = [(rng.uniform(0, s - 2), room(band(voice(rng.uniform(0.5, 1.1), [rng.uniform(60, 90), rng.uniform(75, 130), 60], "uo", 0.1, 0.6), 80, 700), 1.8, 1.2, 1200) * 0.10) for _ in range(4)]
+    save("house", loop(mix(deep, whole_waves(55, s) * 0.12, whole_waves(82.5, s) * 0.06, *creak, *[(rng.uniform(0, s - 1), sum_bubbles(8) * 0.10) for _ in range(5)]), s), 0.5)
+    s = 8.0
+    pulse = whole_waves(41, s) * (0.5 + 0.5 * whole_waves(2, s)) + 0.5 * whole_waves(61.5, s) * (0.5 + 0.5 * whole_waves(1, s)) + 0.25 * whole_waves(436, s) * (0.5 + 0.5 * whole_waves(0.5, s)) * 0.4 + 0.25 * whole_waves(463, s) * (0.5 - 0.5 * whole_waves(0.5, s)) * 0.4
+    save("tension", drive(pulse, 1.6), 0.5)
+    s = 6.0
+    screw = steady(s, lambda n: band(noise(n), 60, 500)) * (0.6 + 0.4 * whole_waves(9, s)) * 1.6
+    save("engine", mix(screw, drive(whole_waves(47, s), 3) * 0.35, whole_waves(94, s) * 0.15), 0.6)
+
+
+def hz(note):
+    return 440 * 2 ** ((note - 69) / 12)
+
+
+def acid(note, seconds, open_, loud=1.0):
+    """A sour bass note: a saw whose filter closes as it rings."""
+    time = t(seconds)
+    x = 1 - 2 * (np.cumsum(np.full(len(time), hz(note))) / R % 1) + 0.6 * np.sign(np.sin(TAU * hz(note) * 1.005 * time))
+    out = np.zeros_like(x)
+    state = np.zeros(2)
+    edge = np.linspace(0, len(x), 13).astype(int)
+    for i in range(12):
+        cut = 180 + open_ * np.exp(-i / 3.2)
+        q = np.exp(-np.pi * cut * 0.16 / R)
+        a = [1, -2 * q * np.cos(TAU * cut / R), q * q]
+        made, state = lfilter([sum(a)], a, x[edge[i]:edge[i + 1]], zi=state)
+        out[edge[i]:edge[i + 1]] = made
+    return drive(out * 0.4, 2.2) * np.minimum(1, time / 0.003) * np.minimum(1, (seconds - time) / 0.012) * loud
+
+
+def music():
+    beat = 60 / 156
+    kick = drive(fade(sweep(0.32, 260, 46, 0.022), 0.10, 0.0005) * 1.4, 4)
+    snare = drive(mix(fade(band(noise(0.26), 900, 9000), 0.06), fade(sweep(0.2, 330, 175, 0.02), 0.05) * 0.9), 2.4)
+    ghost = fade(band(noise(0.08), 1500, 7000), 0.018)
+    hat = fade(band(noise(0.06), 7000, None), 0.012)
+    ride = fade(band(noise(0.25), 5000, None), 0.06) * 0.7
+    riff = [28, 28, 40, 28, 29, 28, 35, 28, 28, 40, 28, 33, 29, 41, 28, 26]
+    parts = []
+    for bar in range(16):
+        start = bar * 4 * beat
+        quiet = 12 <= bar < 14
+        for step in range(16):
+            when = start + step * beat / 4
+            if step in ((0, 6, 10) if bar % 2 == 0 else (0, 3, 10, 11)) and not quiet:
+                parts.append((when, kick, 0.95))
+            if step in (4, 12) and not quiet or (bar == 15 and step >= 8):
+                parts.append((when, snare, 0.62 if bar != 15 else 0.3 + step * 0.03))
+            if step in (7, 9, 15) and not quiet:
+                parts.append((when, ghost, 0.22))
+            parts.append((when, ride if step % 4 == 2 else hat, 0.20 if step % 2 == 0 else 0.11))
+            note = riff[(step + bar * (3 if bar % 4 == 3 else 0)) % 16] + (1 if bar % 8 in (6, 7) else 0)
+            if step % 16 not in (5, 13):
+                parts.append((when, acid(note + (12 if quiet and step % 3 == 0 else 0), beat / 4 * 0.95, 500 + 2300 * (0.5 - 0.5 * np.cos(TAU * (bar * 16 + step) / 128)), 0.42)))
+        if bar >= 4 and not quiet:
+            for step, chord in ((3, (52, 55, 59, 65)), (6, (52, 55, 59, 65)), (11, (53, 57, 60, 64))):
+                stab = mix(*[drive(np.sin(TAU * hz(n) * t(0.2)) + 0.6 * np.sin(TAU * hz(n) * 2.01 * t(0.2)), 2) for n in chord]) * np.exp(-t(0.2) / 0.055)
+                parts.append((start + step * beat / 4, crush(stab, 4, 5), 0.075))
+        if 8 <= bar < 12 or bar >= 14:
+            for i, n in enumerate([76, 77, 71, 69, 76, 72, 71, 65] if bar % 2 else [64, 65, 71, 76, 77, 76, 71, 69]):
+                parts.append((start + i * beat / 2, crush(bell(hz(n), 0.4, 0.13, 1.99, 2.8), 5, 5), 0.15))
+        if bar % 4 == 3:
+            parts.append((start + 3 * beat, crush(voice(0.3, [130, 175, 110], ["ao", "eu", "xo", "ia"][bar // 4], 0.4, 0.9), 6, 4), 0.30))
+    s = 64 * beat
+    save("music_fight", loop(drive(mix((0, np.zeros(int(s * R))), *parts), 1.25), s), 0.8, 32000)
+
+    beat = 60 / 78
+    parts = []
+    chords = [(45, (60, 64, 67, 71)), (41, (60, 64, 69, 76)), (38, (57, 60, 65, 72)), (40, (56, 62, 65, 71))]
+    for bar in range(8):
+        start = bar * 4 * beat
+        low, chord = chords[bar % 4]
+        parts.append((start, fade(np.sin(TAU * hz(low) * t(3.6)) + 0.2 * np.sin(TAU * hz(low) * 2 * t(3.6)), 1.3, 0.02), 0.34))
+        for step in (0, 1.5, 2.75) if bar % 2 == 0 else (0, 1, 2.5):
+            for k, n in enumerate(chord):
+                time = t(2.4)
+                wobble = 1 + 0.004 * np.sin(TAU * 0.7 * time + bar + k)
+                key = np.sin(TAU * np.cumsum(hz(n) * wobble) / R + 1.1 * np.exp(-time / 0.25) * np.sin(TAU * hz(n) * 14 * time) * 0.35) * np.exp(-time / 0.7) * np.minimum(1, time / 0.004)
+                parts.append((start + step * beat + k * 0.018, key, 0.085))
+        for step in (0, 2.5):
+            parts.append((start + step * beat, fade(sweep(0.3, 120, 46, 0.03), 0.10, 0.003), 0.42))
+        for step in (1, 3):
+            parts.append((start + step * beat, fade(band(noise(0.2), 700, 3500), 0.05, 0.003), 0.13))
+        for i, n in enumerate([(83, 79, 76), (81, 76, 72), (77, 81, 84), (80, 77, 74)][bar % 4]):
+            if bar >= 4 or i == 0:
+                parts.append((start + (1.5 + i * 0.75) * beat, room(bell(hz(n), 1.2, 0.35, 3.0, 0.7), 1.6, 0.8), 0.07))
+    s = 32 * beat
+    hiss = steady(s, lambda n: band(noise(n), 2500, 7000)) * 0.012
+    save("music_house", band(loop(mix(hiss, *parts), s), None, 5200), 0.7, 32000)
+
+
+def save(name, x, peak=0.93, rate=R):
+    """Loops keep their edges. Everything else gets a short fade so that it never clicks."""
+    if WANTED and not any(name.startswith(w) for w in WANTED):
+        return
+    x = np.asarray(x, float)
+    x = x - np.mean(x)
+    if peak == 0.93:
+        big = np.nonzero(np.abs(x) > np.max(np.abs(x)) * 0.002)[0]
+        x = x[max(0, big[0] - 20):big[-1] + 1]
+        n = min(len(x) // 4, int(0.03 * R))
+        x[-n:] *= np.linspace(1, 0, n)
+    if rate != R:
+        spots = np.arange(int(len(x) * rate / R)) * R / rate
+        x = np.interp(spots, np.arange(len(x)), x)
+    x = x / np.max(np.abs(x)) * peak
+    os.makedirs(OUT, exist_ok=True)
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes((x * 32000).astype("<i2").tobytes())
+    print("%-18s %5.2f s" % (name, len(x) / rate))
+
+
+GROUPS = {"guns": guns, "fights": fights, "machines": machines, "places": places, "music": music}
+words = sys.argv[1:]
+WANTED = [w for w in words if w not in GROUPS]
+for name, make in GROUPS.items():
+    if WANTED or not words or name in words:
+        rng = np.random.default_rng(zlib.crc32(name.encode()))
+        make()

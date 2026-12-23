@@ -6,6 +6,12 @@ const MOST := 900
 var sparks: Array[Dictionary] = []
 var numbers: Array[Dictionary] = []
 var flash := 0.0
+## How long to show that a shot hit, or killed.
+var hit := 0.0
+var hit_head := false
+var kill := 0.0
+## Sparks right in front of this are left out.
+var eye: Camera3D
 
 func _init() -> void:
 	multimesh = MultiMesh.new()
@@ -32,6 +38,13 @@ func burst(at: Vector3, colour: Color, count: int) -> void:
 		var way := Vector3(randf_range(-1, 1), randf_range(-0.2, 1.3), randf_range(-1, 1)) * randf_range(1.5, 5.5)
 		_add(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * randf_range(0.05, 0.13)), at), colour, randf_range(0.2, 0.6), way, 9)
 
+## An empty case that flies out of the gun. what: 0 is brass, 1 is a shotgun shell.
+func shell(at: Vector3, way: Vector3, what: int) -> void:
+	var size := Vector3(0.012, 0.012, 0.035) if what == 0 else Vector3(0.024, 0.024, 0.06)
+	_add(Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU) * Basis.from_scale(size), at), Color(0.8, 0.6, 0.15) if what == 0 else Color(0.9, 0.7, 0.05), 0.9, way, 11)
+	if sparks:
+		sparks[-1].shell = true
+
 func tracer(from: Vector3, to: Vector3, colour: Color, life := 0.07, thick := 0.035) -> void:
 	var gap := to - from
 	if gap.length() < 0.2:
@@ -54,10 +67,14 @@ func muzzle(_who: Player) -> void:
 	flash = 0.05
 
 func number(at: Vector3, amount: float, head: bool) -> void:
+	hit = 0.13
+	hit_head = head
 	numbers.append({at = at + Vector3(randf_range(-0.3, 0.3), 0, 0), text = str(maxi(1, roundi(amount))), head = head, left = 0.7})
 
 func step(delta: float, bolts: Array[Dictionary]) -> void:
 	flash = maxf(0, flash - delta)
+	hit = maxf(0, hit - delta)
+	kill = maxf(0, kill - delta)
 	for each in numbers:
 		each.left -= delta
 		each.at.y += delta * 1.4
@@ -72,6 +89,8 @@ func step(delta: float, bolts: Array[Dictionary]) -> void:
 			spark.way.y -= spark.heavy * delta
 			spark.at.origin += spark.way * delta
 		still.append(spark)
+		if spark.way != Vector3.ZERO and eye and spark.at.origin.distance_squared_to(eye.position) < 1.2 and not spark.get("shell", false):
+			continue
 		multimesh.set_instance_transform(count, spark.at)
 		multimesh.set_instance_color(count, spark.colour * (0.4 + 0.6 * spark.left / spark.life))
 		count += 1

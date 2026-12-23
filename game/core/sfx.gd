@@ -1,124 +1,142 @@
 extends Node
-## Every sound, made by code when it is first needed.
+## Plays every sound. The sounds themselves are made by tools/sounds.py.
 
-const RATE := 22050
-var made := {}
+## How many versions there are of each sound, and how loud it is.
+const SOUNDS := {
+	"shot_glock": [4, 0.62], "shot_deagle": [4, 0.85], "shot_shotgun": [4, 0.9], "shot_ak47": [4, 0.66],
+	"pump": [1, 0.55], "mag_out": [1, 0.4], "mag_in": [1, 0.5], "rack": [1, 0.5], "shell_in": [3, 0.45], "casing": [3, 0.12], "dry": [1, 0.4], "draw": [1, 0.35],
+	"hit": [3, 0.45], "head": [1, 0.6], "kill": [1, 0.6], "hurt": [3, 0.6], "fall": [5, 0.6], "shout": [5, 0.45], "slash": [1, 0.55], "bolt": [1, 0.4],
+	"boom": [1, 0.95], "zap": [1, 0.45], "static": [1, 0.45], "dash": [1, 0.5], "jump": [1, 0.25], "land": [1, 0.4], "beat": [1, 0.7],
+	"step": [3, 0.2], "splash": [3, 0.28], "bubble": [3, 0.3], "whale": [1, 0.5],
+	"pickup": [1, 0.35], "chip": [1, 0.5], "level": [1, 0.5], "deal": [1, 0.55], "alarm": [1, 0.4], "siren": [1, 0.45], "boss": [1, 0.9], "charge": [1, 0.55],
+	"hack": [1, 0.35], "power": [1, 0.5], "place": [1, 0.5], "tick": [1, 0.3], "ui": [1, 0.35], "win": [1, 0.6], "lose": [1, 0.6],
+	"lift": [1, 0.6], "chair": [1, 0.5], "arm": [1, 0.5], "board": [1, 0.45],
+	"market": [1, 0.5], "house": [1, 0.55], "tension": [1, 0.5], "engine": [1, 0.5], "music_fight": [1, 0.42], "music_house": [1, 0.42],
+}
+const LOOPS := ["market", "house", "tension", "engine", "music_fight", "music_house"]
+## Repeats of these are left out when they come too close together.
+const APART := {"step": 90, "casing": 60, "fall": 60, "shout": 700, "hurt": 160, "bolt": 45, "splash": 110}
+
 var spare: Array[AudioStreamPlayer] = []
 var spare_3d: Array[AudioStreamPlayer3D] = []
-var ambience: AudioStreamPlayer
-var tension: AudioStreamPlayer
+var loops := {}
+var goals := {}
+var loaded := {}
+var last := {}
 var recent := {}
+var music_volume := 0.6
+var muffle: AudioEffectLowPassFilter
+var clear := 20000.0
 var silent := DisplayServer.get_name() == "headless"
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	if silent:
 		return
-	for i in 14:
+	# Everything in the world goes through one filter, which closes under water and when you are nearly dead.
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(1, "World")
+	muffle = AudioEffectLowPassFilter.new()
+	muffle.cutoff_hz = clear
+	AudioServer.add_bus_effect(1, muffle)
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, limiter)
+	for i in 28:
 		spare.append(AudioStreamPlayer.new())
+		spare[i].bus = "World"
 		add_child(spare[i])
-	for i in 22:
+	for i in 28:
 		var speaker := AudioStreamPlayer3D.new()
+		speaker.bus = "World"
 		speaker.unit_size = 9
 		speaker.max_distance = 75
 		spare_3d.append(speaker)
 		add_child(speaker)
-	ambience = _loop(_ambience(6.0, 52, 0.5))
-	tension = _loop(_ambience(4.0, 78, 0.9))
+	for name in LOOPS:
+		var stream: AudioStreamWAV = _load(files(name)[0]).duplicate()
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_end = roundi(stream.get_length() * stream.mix_rate)
+		var speaker := AudioStreamPlayer.new()
+		speaker.stream = stream
+		speaker.volume_db = -80
+		add_child(speaker)
+		loops[name] = speaker
+		goals[name] = 0.0
+	for name in SOUNDS:
+		for file in files(name):
+			_load(file)
 
-func set_volume(volume: float) -> void:
+func files(name: String) -> Array:
+	if SOUNDS[name][0] == 1:
+		return ["res://sounds/%s.wav" % name]
+	return range(1, SOUNDS[name][0] + 1).map(func(i): return "res://sounds/%s_%d.wav" % [name, i])
+
+func _load(file: String) -> AudioStreamWAV:
+	if not loaded.has(file):
+		loaded[file] = load(file)
+	return loaded[file]
+
+## One version of a sound, never the one that was used just before.
+func pick(name: String) -> String:
+	var from := files(name).filter(func(file): return file != last.get(name, ""))
+	if from.is_empty():
+		from = files(name)
+	last[name] = from[randi() % from.size()]
+	return last[name]
+
+func set_volume(volume: float, music := 0.6) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+	music_volume = music
 
-func mood(depth: float, danger: float) -> void:
+## Turns a sound that repeats up or down. It fades to that by itself.
+func loop(name: String, volume: float) -> void:
+	goals[name] = volume
+
+## What to hear at home.
+func at_home() -> void:
+	for name in LOOPS:
+		loop(name, {"house": 1.0, "music_house": 0.8}.get(name, 0.0))
+	clear = 20000
+
+## What to hear on a mission. All from 0 to 1, but danger starts at 1.
+func in_market(under_water: bool, danger: float, health: float, fighting: float) -> void:
+	loop("house", 0)
+	loop("music_house", 0)
+	loop("engine", 0)
+	loop("market", 0.8)
+	loop("tension", clampf((danger - 1.6) / 3, 0, 0.7))
+	loop("music_fight", 0.45 + 0.55 * fighting)
+	clear = 520.0 if under_water else lerpf(900, 20000, clampf(health * 3.4, 0, 1))
+
+func _process(delta: float) -> void:
 	if silent:
 		return
-	ambience.volume_db = linear_to_db(0.16 + 0.1 * depth)
-	tension.volume_db = linear_to_db(maxf(0.0001, clampf((danger - 1.6) / 3, 0, 0.22)))
+	muffle.cutoff_hz = lerpf(muffle.cutoff_hz, clear, minf(1, 6 * delta))
+	for name in loops:
+		var speaker: AudioStreamPlayer = loops[name]
+		var goal: float = goals[name] * SOUNDS[name][1] * (music_volume if name.begins_with("music") else 1.0)
+		var now := move_toward(db_to_linear(speaker.volume_db), goal, delta * 0.35)
+		speaker.volume_db = linear_to_db(maxf(now, 0.0001))
+		if now > 0.001 and not speaker.playing:
+			speaker.play()
+		elif now <= 0.001 and speaker.playing:
+			speaker.stop()
 
 func play(name: String, at = null, volume := 1.0) -> void:
 	if silent:
 		return
 	var now := Time.get_ticks_msec()
-	if now - recent.get(name, -1000) < 35:
+	if now - recent.get(name, -10000) < APART.get(name, 30):
 		return
 	recent[name] = now
 	var speakers: Array = spare if at == null else spare_3d
 	for speaker in speakers:
 		if not speaker.playing:
-			speaker.stream = _sound(name)
-			speaker.volume_db = linear_to_db(volume * 0.6)
-			speaker.pitch_scale = randf_range(0.93, 1.07)
+			speaker.stream = _load(pick(name))
+			speaker.volume_db = linear_to_db(volume * SOUNDS[name][1])
+			speaker.pitch_scale = randf_range(0.95, 1.05)
 			if at != null:
 				speaker.position = at
 			speaker.play()
 			return
-
-func _loop(stream: AudioStreamWAV) -> AudioStreamPlayer:
-	var speaker := AudioStreamPlayer.new()
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = stream.data.size() / 2
-	speaker.stream = stream
-	speaker.volume_db = -60
-	add_child(speaker)
-	speaker.play()
-	return speaker
-
-## Each recipe: length, start pitch, end pitch, how much noise, how sharp the fade is, square or sine.
-const RECIPES := {
-	"shot": [0.16, 420, 70, 0.75, 7, 1], "shot_heavy": [0.4, 190, 32, 0.85, 6, 1], "bolt": [0.16, 900, 240, 0.1, 6, 1],
-	"hit": [0.06, 700, 420, 0.4, 5, 1], "head": [0.12, 1500, 900, 0.1, 5, 0], "hurt": [0.22, 160, 70, 0.5, 5, 1],
-	"slash": [0.12, 1200, 300, 0.8, 6, 0], "fall": [0.35, 240, 45, 0.5, 5, 1], "boom": [0.9, 95, 24, 0.85, 5, 0],
-	"zap": [0.22, 1800, 200, 0.5, 4, 1], "hack": [0.25, 500, 1500, 0.05, 4, 1], "static": [0.6, 300, 900, 0.9, 3, 1],
-	"pickup": [0.14, 660, 990, 0, 4, 1], "chip": [0.4, 440, 1320, 0.02, 3, 1], "level": [0.55, 330, 990, 0, 3, 1],
-	"deal": [0.9, 130, 62, 0.12, 2, 1], "alarm": [0.9, 620, 440, 0, 1.2, 1], "boss": [1.6, 70, 34, 0.35, 2, 1],
-	"charge": [0.7, 90, 520, 0.1, 0.6, 1], "siren": [1.0, 700, 1050, 0, 1.5, 0], "power": [0.6, 220, 880, 0.2, 3, 1],
-	"dash": [0.2, 500, 120, 0.8, 4, 0], "land": [0.12, 120, 50, 0.6, 6, 0], "place": [0.2, 240, 360, 0.3, 5, 1],
-	"tick": [0.04, 1000, 800, 0.2, 5, 1], "ui": [0.05, 620, 700, 0, 4, 1], "win": [1.4, 262, 1047, 0, 1.6, 1], "lose": [1.6, 220, 55, 0.1, 1.6, 1],
-}
-
-func _sound(name: String) -> AudioStreamWAV:
-	if made.has(name):
-		return made[name]
-	var r: Array = RECIPES[name]
-	var count := int(r[0] * RATE)
-	var data := PackedByteArray()
-	data.resize(count * 2)
-	var phase := 0.0
-	var noise := 0.0
-	for i in count:
-		var part := float(i) / count
-		var pitch := lerpf(r[1], r[2], sqrt(part))
-		if name in ["level", "win", "chip"]:
-			pitch = r[1] * [1.0, 1.26, 1.5, 2.0][mini(3, int(part * 4))]
-		phase += pitch / RATE
-		var tone := sin(phase * TAU)
-		if r[5] == 1:
-			tone = 0.55 * signf(tone) + 0.3 * tone
-		if i % 3 == 0:
-			noise = randf_range(-1, 1)
-		var wave := lerpf(tone, noise, r[3]) * exp(-r[4] * part) * minf(1, i / 40.0) * minf(1, (count - i) / 200.0)
-		data.encode_s16(i * 2, int(clampf(wave, -1, 1) * 24000))
-	made[name] = _wrap(data)
-	return made[name]
-
-## A deep hum that repeats without a click: every part of it fits a whole number of times.
-func _ambience(length: float, pitch: float, beat: float) -> AudioStreamWAV:
-	var count := int(length * RATE)
-	var data := PackedByteArray()
-	data.resize(count * 2)
-	var soft := 0.0
-	for i in count:
-		var time := float(i) / RATE
-		var swell := 0.6 + 0.4 * sin(TAU * time * roundf(beat * length) / length)
-		var wave := sin(TAU * time * pitch) * 0.5 + sin(TAU * time * pitch * 1.5) * 0.22 * swell + sin(TAU * time * (pitch * 2 + 1.0 / length)) * 0.16
-		soft = lerpf(soft, randf_range(-1, 1), 0.02)
-		var edge := minf(1, minf(i, count - i) / 2000.0)
-		data.encode_s16(i * 2, int(clampf((wave * swell + soft * 1.2 * edge) * 0.6, -1, 1) * 24000))
-	return _wrap(data)
-
-func _wrap(data: PackedByteArray) -> AudioStreamWAV:
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.data = data
-	return stream

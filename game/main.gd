@@ -47,7 +47,7 @@ func title(note := "") -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	world = _sea()
 	add_child(world)
-	Sfx.mood(0, 0)
+	Sfx.at_home()
 	menu = Menu.open(root, "WATER GAME", note if note else "Sunken cities. Bad chips. One submarine.", [
 		{text = "Go home", do = home}, {text = "How to play", do = _help}, {text = "Settings", do = func(): _settings(title)}, {text = "Quit", do = _quit}], "")
 	menu.to_the_left()
@@ -57,9 +57,9 @@ func _help() -> void:
 	menu.queue_free()
 	menu = Menu.open(root, "How to play", "", [
 		{text = "Take the submarine to a sunken city. Finish the objective, beat the boss, and get back to the dock."},
-		{text = "The clock makes everything harder: more enemies, and higher water. Fighting raises your Surge, which makes you stronger until the Breach ends."},
+		{text = "The clock makes everything harder: more enemies, and higher water. Kills heal you, most of all up close. Fighting raises your Surge, which makes you stronger until the Breach ends."},
 		{text = "Other divers may show up. Talk to them for a deal and split everything, or fight them for it."},
-		{text = "W A S D move    Space jump    Shift dash (needs an augmentation)\nMouse aim and shoot    R reload    1 2 3 or wheel change gun\nE use, talk, pick up    Tab see your chips\nQ possess the enemy you aim at    F turret    G boss power\nC crew ability    X crew follow or stay    Esc pause", colour = Color(0.5, 1, 0.9)}])
+		{text = "W A S D move    Space jump    Shift slide\nLeft mouse shoot    Right mouse aim    R reload    1 2 3 or wheel change gun\nE use, talk, pick up    Tab see your chips\nQ possess the enemy you aim at    F turret    G boss power\nC crew ability    X crew follow or stay    Esc pause", colour = Color(0.5, 1, 0.9)}])
 	menu.closed.connect(func(): title())
 
 func _settings(back: Callable) -> void:
@@ -79,6 +79,7 @@ func _settings(back: Callable) -> void:
 		{text = "Brightness", slider = [0.6, 2.0, settings.brightness], do = set_to.call("brightness")},
 		{text = "Screen shake", slider = [0.0, 1.5, settings.shake], do = set_to.call("shake")},
 		{text = "Volume", slider = [0.0, 1.0, settings.volume], do = set_to.call("volume")},
+		{text = "Music", slider = [0.0, 1.0, settings.music], do = set_to.call("music")},
 		{text = "Fullscreen: %s" % ("on" if settings.fullscreen else "off"), do = func():
 			settings.fullscreen = not settings.fullscreen
 			Game.apply_settings()
@@ -161,7 +162,7 @@ func home() -> void:
 	add_child(house)
 	house.start(Game.save, root)
 	house.leave.connect(ride)
-	Sfx.mood(0, 0)
+	Sfx.at_home()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func ride(offer: Dictionary) -> void:
@@ -234,7 +235,9 @@ func _process(delta: float) -> void:
 		if ride_left <= 0:
 			breach(ride_offer)
 	elif stage == "breach" and run:
-		Sfx.mood(clampf(run.water / 3.7, 0, 1), run.clock.danger())
+		var player := run.player
+		var fighting := 1.0 if (run.boss and run.boss.alive) or run.enemies_near(player.place, 22).any(func(e): return e.awake) else 0.0
+		Sfx.in_market(run.water > run.eye.position.y, run.clock.danger(), player.health / player.max_health, fighting)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if stage == "ride" and event is InputEventMouseButton and event.pressed and ride_left < 4.3:

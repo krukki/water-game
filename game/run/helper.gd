@@ -34,6 +34,10 @@ func tick(delta: float) -> void:
 		rotation.y = heading
 		if wait <= 0:
 			_shoot()
+	show_pose(delta)
+
+func aiming_at() -> Body:
+	return target if not decoy and target and is_instance_valid(target) and target.alive else null
 
 func _notice() -> void:
 	target = null
@@ -53,6 +57,7 @@ func _shoot() -> void:
 	var rate := 1.0 if drone else run.build.of("turret_rate") + (run.build.of("overwatch") if target == run.player.last_hit else 0.0)
 	wait = (0.55 if drone else 0.28) / rate
 	var power := (5.0 if tiny else 9.0) * (1 + 0.09 * run.level)
+	look.recoil()
 	run.fx.tracer(chest(), target.chest(), glow)
 	target.hurt(power, self)
 	Sfx.play("tick", position, 0.35)

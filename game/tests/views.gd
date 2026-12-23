@@ -1,0 +1,50 @@
+extends Node3D
+## Pictures from chosen places: godot --path game res://tests/views.tscn -- city|house <name:x,y,z,yaw,pitch> ...
+func _ready() -> void:
+	_go.call_deferred()
+
+func _go() -> void:
+	var words := OS.get_cmdline_user_args()
+	var event := OS.get_environment("EVENT") if OS.has_environment("EVENT") else "calm"
+	if OS.has_environment("HOUR"):
+		Sea.time = Sea.DAY * float(OS.get_environment("HOUR"))
+	var save := Save.new("user://views.json")
+	save.data = Save.DEFAULTS.duplicate(true)
+	save.data.merge({salvage = 400, rooms = ["crew", "range", "aquarium", "trophies"], crew = ["breacher"], team = ["breacher"], pets = ["lamp_squid"], bosses = ["warden", "static"]}, true)
+	Game.save = save
+	var eye := Camera3D.new()
+	eye.fov = 80
+	var stage: Node
+	if words[0] == "city":
+		var run := Run.new()
+		run.manual = true
+		run.setup(save, {number = 7, objective = "reactor", boss = "warden", event = event, rivals = []})
+		stage = run
+	else:
+		stage = House.new()
+		stage.set_process(false)
+	add_child(stage)
+	if stage is House:
+		var layer := CanvasLayer.new()
+		add_child(layer)
+		var root := Control.new()
+		root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		layer.add_child(root)
+		stage.start(save, root)
+	add_child(eye)
+	eye.make_current()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for word in words.slice(1):
+		var name := word.get_slice(":", 0)
+		var at := word.get_slice(":", 1).split_floats(",")
+		eye.position = Vector3(at[0], at[1], at[2])
+		eye.rotation_degrees = Vector3(at[4], at[3], 0)
+		for i in 30:
+			await get_tree().process_frame
+		var from := Time.get_ticks_usec()
+		for i in 60:
+			await get_tree().process_frame
+		print("%s: %.0f frames a second, %d draws" % [name, 60e6 / (Time.get_ticks_usec() - from), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://../builds/pictures/v_%s.png" % name)
+	get_tree().quit()
