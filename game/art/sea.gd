@@ -88,6 +88,10 @@ var ground: FastNoiseLite
 ## How bright it gets, for places with their own lamps.
 var brightness := 1.0
 var ribs := 0.0
+## The side that has the windows. Everyone who passes, passes there. Nowhere means all around.
+var front := Vector3.ZERO
+## How far above the floor they go by.
+var pass_high := 9.0
 
 ## Everything about the light at one time of day, from 0 to 1. Noon is at a quarter past, midnight at three quarters.
 static func light_at(part: float) -> Dictionary:
@@ -114,6 +118,8 @@ func start(options := {}) -> void:
 	middle = options.get("middle", middle)
 	keep_out = options.get("keep_out", keep_out)
 	ribs = options.get("ribs", 0.0)
+	front = options.get("front", front)
+	pass_high = options.get("pass_high", pass_high)
 	ground = FastNoiseLite.new()
 	ground.seed = rng.seed
 	ground.frequency = 0.028
@@ -215,7 +221,7 @@ func _add_floor(reach: float) -> void:
 	tool.generate_normals()
 	var shown := MeshInstance3D.new()
 	shown.mesh = tool.commit()
-	shown.material_override = painted("sand", Color(1.15, 1.05, 0.85))
+	shown.material_override = painted("sand", Color(0.9, 0.84, 0.74))
 	add_child(shown)
 	# Boulders, some of them mossy.
 	for kind in ["rock", "moss"]:
@@ -272,6 +278,21 @@ func _add_plants(reach: float, count: int) -> void:
 			at.y = height_at(at.x, at.z) - 0.1
 			var size := rng.randf_range(each[2], each[3])
 			many.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * size), at))
+
+## Drowned towers with their lights still on, somewhere inside this part of the floor.
+func add_city(part: Rect2, count: int) -> void:
+	var dark := Sheet.new()
+	var lit := [Sheet.new(), Sheet.new(), Sheet.new()]
+	for i in count:
+		var size := Vector3(rng.randf_range(4, 10), rng.randf_range(12, 42), rng.randf_range(4, 8))
+		var at := Vector3(rng.randf_range(part.position.x, part.end.x), floor_at - 5 + size.y / 2, rng.randf_range(part.position.y, part.end.y))
+		dark.box(at, size, Color(0.5, 0.55, 0.75))
+		for k in int(size.y * 0.8):
+			var spot := at + Vector3(rng.randf_range(-0.42, 0.42) * size.x, rng.randf_range(-0.3, 0.48) * size.y, size.z / 2 + 0.05)
+			lit[(i + k % 2) % 3].box(spot, Vector3(rng.randf_range(0.4, 1.5), rng.randf_range(0.35, 0.8), 0.1), Color.WHITE)
+	dark.show(self, painted("wall_concrete"), false)
+	for i in 3:
+		lit[i].show(self, Paint.glow([Color(1, 0.25, 0.65), Color(0.25, 0.95, 1), Color(1, 0.8, 0.25)][i], 5.0), false)
 
 func _add_fish(share: float) -> void:
 	for kind in ["fish_orange", "fish_blue", "fish_silver", "fish_pink"]:
@@ -432,33 +453,44 @@ func _process(delta: float) -> void:
 func _tick_passing(delta: float) -> void:
 	wait -= delta
 	if wait <= 0:
-		wait = rng.randf_range(14, 28)
-		send_past(rng.randf() < 0.45)
+		wait = rng.randf_range(12, 24)
+		send_past(["submarine", "submarine", "freighter", "whale"][rng.randi() % 4])
 	for each in passing.duplicate():
 		each.node.position += each.way * delta
 		each.node.position.y += sin(time * 0.7) * delta * 0.25
-		each.screw.rotation.z += delta * 9
+		if each.screw:
+			each.screw.rotation.z += delta * 9
+		if each.tail:
+			each.tail.rotation.x = sin(time * 1.5) * 0.28
+			each.node.rotation.x = sin(time * 1.5 + 1) * 0.03
 		each.left -= delta
 		if each.left <= 0:
 			each.node.queue_free()
 			passing.erase(each)
 
-func send_past(big: bool) -> void:
-	var node := Models.make("freighter" if big else "submarine", Color(1, 0.9, 0.6), [Color(0.95, 0.35, 0.3), Color(0.35, 0.75, 0.4), Color(0.95, 0.75, 0.25), Color(0.6, 0.4, 0.85)][rng.randi() % 4])
+func send_past(kind: String) -> void:
+	var node := Models.make(kind, Color(1, 0.9, 0.6), [Color(0.95, 0.35, 0.3), Color(0.35, 0.75, 0.4), Color(0.95, 0.75, 0.25), Color(0.6, 0.4, 0.85)][rng.randi() % 4])
 	var angle := rng.randf() * TAU
 	var way := Vector3(sin(angle), 0, cos(angle))
-	var side := way.cross(Vector3.UP) * (maxf(keep_out.size.x, keep_out.size.y) / 2 + rng.randf_range(14, 30)) * (1 if rng.randf() < 0.5 else -1)
+	var gap := rng.randf_range(14, 30) if kind == "submarine" else rng.randf_range(24, 38)
+	var side := way.cross(Vector3.UP) * (maxf(keep_out.size.x, keep_out.size.y) / 2 + gap) * (1 if rng.randf() < 0.5 else -1)
+	if front:
+		way = front.cross(Vector3.UP) * (1 if rng.randf() < 0.5 else -1)
+		side = front * (keep_out.size.y / 2 + gap * 0.8)
 	node.position = middle - way * 110 + side
-	node.position.y = floor_at + rng.randf_range(9, 17)
+	node.position.y = floor_at + pass_high + rng.randf_range(0, 8)
 	add_child(node)
 	node.look_at_from_position(node.position, node.position + way)
-	for i in 2 if not big else 1:
-		var beam := SpotLight3D.new()
-		beam.position = Vector3((i - 0.5) * 1.1 if not big else 0.0, -0.9, -2.6 if not big else -8.9)
-		beam.spot_range = 34
-		beam.spot_angle = 20
-		beam.light_energy = 5
-		beam.light_color = Color(1, 0.95, 0.75)
-		node.add_child(beam)
-	var speed := 5.5 if big else 9.0
-	passing.append({node = node, way = way * speed, left = 220 / speed, screw = node.find_child("screw", true, false)})
+	if kind != "whale":
+		for i in 2 if kind == "submarine" else 1:
+			var beam := SpotLight3D.new()
+			beam.position = Vector3((i - 0.5) * 1.1, -0.9, -2.6) if kind == "submarine" else Vector3(0, -0.9, -8.9)
+			beam.spot_range = 34
+			beam.spot_angle = 20
+			beam.light_energy = 5
+			beam.light_color = Color(1, 0.95, 0.75)
+			node.add_child(beam)
+	elif front:
+		Sfx.play("whale")
+	var speed: float = {submarine = 9.0, freighter = 5.5, whale = 4.5}[kind]
+	passing.append({node = node, way = way * speed, left = 220 / speed, screw = node.find_child("screw", true, false), tail = node.find_child("tail", true, false)})

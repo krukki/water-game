@@ -1,5 +1,6 @@
 extends Node3D
 ## Pictures from chosen places: godot --path game res://tests/views.tscn -- city|house <name:x,y,z,yaw,pitch> ...
+## In the house, <name=station,seconds[,row]> uses a station and waits that long first.
 func _ready() -> void:
 	_go.call_deferred()
 
@@ -10,7 +11,7 @@ func _go() -> void:
 		Sea.time = Sea.DAY * float(OS.get_environment("HOUR"))
 	var save := Save.new("user://views.json")
 	save.data = Save.DEFAULTS.duplicate(true)
-	save.data.merge({salvage = 400, rooms = ["crew", "range", "aquarium", "trophies"], crew = ["breacher"], team = ["breacher"], pets = ["lamp_squid"], bosses = ["warden", "static"]}, true)
+	save.data.merge({salvage = 400, rooms = (["crew", "range", "aquarium", "trophies"] if not OS.has_environment("ALL") else ["crew", "range", "aquarium", "trophies", "den", "workshop"]), crew = ["breacher"], team = ["breacher"], pets = ["lamp_squid", "coin_crab"], bosses = ["warden", "static", "anchor"], people = ["moss", "vex", "juno"]}, true)
 	Game.save = save
 	var eye := Camera3D.new()
 	eye.fov = 80
@@ -22,7 +23,7 @@ func _go() -> void:
 		stage = run
 	else:
 		stage = House.new()
-		stage.set_process(false)
+		stage.manual = true
 	add_child(stage)
 	if stage is House:
 		var layer := CanvasLayer.new()
@@ -35,11 +36,30 @@ func _go() -> void:
 	eye.make_current()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	for word in words.slice(1):
+		if "=" in word:
+			var how := word.get_slice("=", 1).split(",")
+			stage.eye.make_current()
+			stage.use(how[0])
+			for i in int(float(how[1]) * 60):
+				stage.step(1 / 60.0)
+				if how.size() > 2 and i == 5:
+					stage.menu.column.get_child(int(how[2])).grab_focus()
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("res://../builds/pictures/v_%s.png" % word.get_slice("=", 0))
+			if stage.menu:
+				stage.menu.close()
+			for i in 120:
+				stage.step(1 / 60.0)
+			eye.make_current()
+			continue
 		var name := word.get_slice(":", 0)
 		var at := word.get_slice(":", 1).split_floats(",")
 		eye.position = Vector3(at[0], at[1], at[2])
 		eye.rotation_degrees = Vector3(at[4], at[3], 0)
 		for i in 30:
+			if stage is House:
+				stage.step(1 / 60.0)
 			await get_tree().process_frame
 		var from := Time.get_ticks_usec()
 		for i in 60:

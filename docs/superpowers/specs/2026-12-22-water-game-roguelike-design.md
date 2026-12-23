@@ -1,6 +1,6 @@
 # Water Game: roguelike design
 
-Status: approved. Section 14 holds the additions the owner made afterwards, and wins where it differs from an earlier section.
+Status: approved. Section 14 holds the additions the owner made afterwards. Section 16 holds the rebuild they asked for after playing the first version. The later section wins where two differ.
 
 This replaces the story game in `2026-12-22-water-game-design.md`, which stays on the `design/first-playable` branch. Its unfinished Unreal code is on `feature/grey-box-submarine`.
 
@@ -377,3 +377,33 @@ The first version is for one player. Only the player's own controls read the key
 | Enemy damage | About 30% softer at the start, unchanged at the end | An automatic player with no upgrades died within a minute |
 | Catching your breath | Six seconds without a hit slowly heals you to half | One early mistake should not decide a Breach |
 | Models, textures, letters and sounds | All made by code | Nothing to license, and the look stays consistent |
+
+## 16. The rebuild
+
+The owner played the first version and asked for the changes below. They gave the look of Cruelty Squad as the example to follow. Only the style is followed: every model, texture, sound and name here is our own.
+
+**Asked for**
+
+- One map for now: a cyberpunk market with different levels and an elevator. It is not random and not an arena
+- Rough textures and loud colours, but less pixelated than before
+- Enemies that are easy to see, with more interesting models. New models for bosses and the main character
+- A pump shotgun, an AK-47, a Glock and a Desert Eagle
+- Better sounds, and a very fast pace
+- A better display, above all for health
+- A house where you see yourself sit down in the chair, with a detailed Breach board
+- Life outside the house: bubbles, fish, passing submarines, moss, vines, a visible sea floor, and daylight that comes and goes
+
+**What was built (details are proposals)**
+
+| Topic | What was built |
+|---|---|
+| Market | A hand-made map with several floors, stairs, an elevator, shops and rooms. The rules for reaching everything still hold |
+| Picture | Drawn at full resolution, with small rough textures on Blender models |
+| Enemies | A thin bright edge around each one, in its own colour |
+| Pace | Shift slides, the right mouse button aims, and kills give back health |
+| Health | A living heart in a jar that reacts to how you are doing, beside a large number |
+| Chair | You walk over, sit and lie back while an arm works on you. Any use key skips it |
+| Breach board | A card for each Breach with a figure of its boss, danger lamps and time left |
+| Sound | More than 80 sounds, and music that rises when someone is after you. It has its own slider |
+
+Random maps (section 4) are set aside, not cancelled.

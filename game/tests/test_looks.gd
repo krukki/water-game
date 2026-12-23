@@ -23,7 +23,8 @@ func test_every_figure_can_be_made_and_moved() -> void:
 			rig.speed = 5
 			rig.armed = i > 15
 			rig.pose(0.03)
-		if rig.joints.has("legR"):
+		# Mother Static floats.
+		if rig.joints.has("legR") and rig.way != "float":
 			check(absf(rig.joints.legR.rotation.x - rig.joints.legL.rotation.x) > 0.05, "%s does not walk" % kind)
 		rig.free()
 
@@ -91,4 +92,17 @@ func test_the_hands_play_a_whole_reload() -> void:
 		check(furthest > 0.04, "%s: the left hand reloads" % id)
 		check(rest.distance_to(hands.parts.handL.position) < 0.02, "%s: and comes back" % id)
 		same(run.player.gun().ammo, run.player.gun().data.magazine, "%s is full" % id)
+	run.free()
+
+func test_enemies_have_an_edge_that_comes_back_after_a_hit() -> void:
+	var run := _run()
+	var enemy := run.spawn("gunner", Vector3(24.5, 0, 23.5))
+	var part: MeshInstance3D = enemy.look.meshes[0]
+	var edge := part.material_overlay
+	check(edge != null, "a bright edge")
+	enemy.look.hurt()
+	check(part.material_overlay != edge, "a flash when hit")
+	for i in 8:
+		enemy.look.pose(0.03)
+	same(part.material_overlay, edge, "then the edge again")
 	run.free()

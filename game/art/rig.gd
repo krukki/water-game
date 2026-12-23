@@ -21,6 +21,8 @@ var armed := false
 var limp := false
 var down := false
 var sitting := false
+## How far back the seat is tipped.
+var recline := 0.0
 ## An attack is about to come.
 var raising := false
 var tilt := 0.0
@@ -34,6 +36,7 @@ var swing := 0.0
 var kick := 0.0
 var jolt := 0.0
 var flash := 0
+var edge: Material
 var since := 0.0
 var fall_way := 1.0
 var fall_speed := 0.0
@@ -49,6 +52,12 @@ func setup(which: String, model: Node3D) -> void:
 		rest[str(each.name)] = each.position
 	for each in model.find_children("*", "MeshInstance3D", true, false):
 		meshes.append(each)
+
+## A thin bright edge, so that someone stands out from the street behind them.
+func mark(colour: Color) -> void:
+	edge = Paint.edge(colour)
+	for each in meshes:
+		each.material_overlay = edge
 
 func _turn(joint: String, to: Vector3, quick: float) -> void:
 	var one: Node3D = joints.get(joint)
@@ -94,7 +103,7 @@ func pose(delta: float) -> void:
 		flash -= 1
 		if flash == 0:
 			for each in meshes:
-				each.material_overlay = null
+				each.material_overlay = edge
 	raised = move_toward(raised, 1.0 if raising else 0.0, delta * 5)
 	swing = maxf(0, swing - delta * 4)
 	kick = maxf(0, kick - delta * 7)
@@ -119,7 +128,7 @@ func _pose_person(quick: float) -> void:
 	var stoop := 0.0
 	if sitting:
 		low = 0.40
-		lean = 0.22
+		lean = 0.22 + recline
 		for side in ["R", "L"]:
 			_turn("leg" + side, Vector3(1.42, 0.10 if side == "L" else -0.10, 0), quick)
 			_turn("shin" + side, Vector3(-1.25, 0, 0), quick)
@@ -242,7 +251,7 @@ func die(push: Vector3, hard: bool) -> void:
 	raising = false
 	fall_way = 1.0 if push.dot(basis.z) >= 0 else -1.0
 	drop = 0.0
-	if hard:
+	if hard and is_inside_tree():
 		var pieces := ["head", "armR", "armL"] if randf() < 0.5 else ["head", "armL", "legR"]
 		for joint in pieces:
 			if joints.has(joint):

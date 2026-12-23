@@ -50,6 +50,7 @@ func title(note := "") -> void:
 	Sfx.at_home()
 	menu = Menu.open(root, "WATER GAME", note if note else "Sunken cities. Bad chips. One submarine.", [
 		{text = "Go home", do = home}, {text = "How to play", do = _help}, {text = "Settings", do = func(): _settings(title)}, {text = "Quit", do = _quit}], "")
+	menu.heading.add_theme_font_size_override("font_size", 64)
 	menu.to_the_left()
 	world.get_node("eye").h_offset = -4.5
 
@@ -71,6 +72,8 @@ func _settings(back: Callable) -> void:
 		Game.apply_settings()
 		if key == "brightness" and run and run.view:
 			run.view.environment.adjustment_brightness = value
+		if key == "brightness" and world is House:
+			world.sea.environment.adjustment_brightness = value
 		if key == "view" and run:
 			run.eye.fov = value
 	menu = Menu.open(root, "Settings", "", [
@@ -89,68 +92,48 @@ func _settings(back: Callable) -> void:
 		menu = null
 		back.call())
 
+## The open sea with your submarine in it, for the title and the ride.
 func _sea() -> Node3D:
-	var sea := Node3D.new()
-	var air := Environment.new()
-	air.background_mode = Environment.BG_COLOR
-	air.background_color = Color(0.008, 0.05, 0.075)
-	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	air.ambient_light_color = Color(0.3, 0.6, 0.65)
-	air.ambient_light_energy = 0.5
-	air.fog_enabled = true
-	air.fog_mode = Environment.FOG_MODE_DEPTH
-	air.fog_depth_end = 70
-	air.fog_light_color = Color(0.01, 0.09, 0.12)
-	air.fog_density = 0.95
-	air.glow_enabled = true
-	var holder := WorldEnvironment.new()
-	holder.environment = air
-	sea.add_child(holder)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-60, 30, 0)
-	sun.light_color = Color(0.5, 1, 0.95)
-	sun.light_energy = 1.5
-	sea.add_child(sun)
+	var sea := Sea.new()
+	sea.start({seed = 21, floor = -8.0, middle = Vector3(0, 0, -60), keep_out = Rect2(-3.9, -150, 7.8, 175), reach = 150.0, plants = 420, bubbles = 9, fish = 1.4, pass_high = 7.0})
+	sea.environment.adjustment_brightness = Game.save.data.settings.brightness
+	# The market is the brightest thing down here.
+	for part in [Rect2(-70, -200, 55, 90), Rect2(15, -200, 55, 90), Rect2(-60, -225, 120, 20)]:
+		sea.add_city(part, 16)
+	for i in 7:
+		var side := 1 if i % 2 else -1
+		var lamp := Models.make("sea_lamp")
+		lamp.position = Vector3(side * 6.5, 0, 6 - i * 21)
+		lamp.position.y = sea.height_at(lamp.position.x, lamp.position.z)
+		lamp.rotation.y = PI if side > 0 else 0.0
+		lamp.scale = Vector3.ONE * 1.5
+		sea.add_child(lamp)
+	var wreck := Models.make("wreck")
+	wreck.position = Vector3(-19, sea.height_at(-19, -52), -52)
+	wreck.rotation.y = 0.5
+	wreck.scale = Vector3.ONE * 1.4
+	sea.add_child(wreck)
 	ride_sub = CityView.submarine(Data.SKINS[Game.save.data.skin])
 	sea.add_child(ride_sub)
-	for side in [-0.6, 0.6]:
+	for side in [-0.55, 0.55]:
 		var beam := SpotLight3D.new()
-		beam.position = Vector3(side, 0.1, -4.4)
-		beam.spot_range = 40
+		beam.position = Vector3(side, -0.95, -2.7)
+		beam.rotation_degrees.x = -7
+		beam.spot_range = 45
 		beam.spot_angle = 24
-		beam.light_energy = 6
-		beam.light_color = Color(0.7, 1, 0.95)
+		beam.light_energy = 7
+		beam.light_color = Color(1, 0.95, 0.75)
 		ride_sub.add_child(beam)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9
-	var rock := SurfaceTool.new()
-	rock.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 150:
-		var x := rng.randf_range(8, 45) * (1 if i % 2 else -1)
-		Looks.box(rock, Vector3(x, rng.randf_range(-16, -6), rng.randf_range(-190, 20)), Vector3(rng.randf_range(3, 10), rng.randf_range(6, 26), rng.randf_range(3, 10)), Color(0.12, 0.2, 0.24))
-	var rocks := MeshInstance3D.new()
-	rocks.mesh = rock.commit()
-	rocks.material_override = Paint.solid("road")
-	sea.add_child(rocks)
-	for colour in [Color(1, 0.2, 0.7), Color(0.2, 0.95, 1), Color(1, 0.75, 0.3)]:
-		var lights := SurfaceTool.new()
-		lights.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 60:
-			Looks.box(lights, Vector3(rng.randf_range(-26, 26), rng.randf_range(-12, 12), rng.randf_range(-215, -200)), Vector3(rng.randf_range(0.4, 1.4), rng.randf_range(0.4, 3.5), 0.3), Color.WHITE)
-		var city := MeshInstance3D.new()
-		city.mesh = lights.commit()
-		city.material_override = Paint.glow(colour, 1.4)
-		sea.add_child(city)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(6, 5, 3)
+	lamp.omni_range = 16
+	lamp.light_energy = 1.6
+	lamp.light_color = Color(0.85, 1, 0.95)
+	ride_sub.add_child(lamp)
 	var eye := Camera3D.new()
 	eye.position = Vector3(9, 3.2, 9)
 	eye.rotation_degrees = Vector3(-8, 38, 0)
 	eye.name = "eye"
-	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(6, 5, 3)
-	lamp.omni_range = 16
-	lamp.light_energy = 2.5
-	lamp.light_color = Color(0.75, 1, 0.95)
-	ride_sub.add_child(lamp)
 	sea.add_child(eye)
 	return sea
 
@@ -170,10 +153,12 @@ func ride(offer: Dictionary) -> void:
 	stage = "ride"
 	ride_offer = offer
 	ride_left = 5.0
+	Sfx.on_the_way()
 	world = _sea()
 	add_child(world)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var words := Menu._label("%s\n%s" % [Board.title(offer), Board.details(offer)], 22, Color(0.8, 1, 0.97))
+	Menu.outlined(words)
 	words.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	words.offset_left = 60
 	words.offset_right = -60
@@ -225,6 +210,7 @@ func _result() -> void:
 
 func _process(delta: float) -> void:
 	if stage in ["ride", "title"] and world:
+		ride_sub.find_child("screw", true, false).rotation.z += delta * (14 if stage == "ride" else 2)
 		ride_sub.position.y = sin(Time.get_ticks_msec() * 0.0008) * 0.3
 		ride_sub.rotation.z = sin(Time.get_ticks_msec() * 0.0006) * 0.03
 	if stage == "ride":
@@ -236,15 +222,14 @@ func _process(delta: float) -> void:
 			breach(ride_offer)
 	elif stage == "breach" and run:
 		var player := run.player
-		var fighting := 1.0 if (run.boss and run.boss.alive) or run.enemies_near(player.place, 22).any(func(e): return e.awake) else 0.0
-		Sfx.in_market(run.water > run.eye.position.y, run.clock.danger(), player.health / player.max_health, fighting)
+		Sfx.in_market(run.water > run.eye.position.y, run.clock.danger(), player.health / player.max_health, float(run.fighting()))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if stage == "ride" and event is InputEventMouseButton and event.pressed and ride_left < 4.3:
 		ride_left = 0
 	if event.is_action_pressed("ui_cancel") and stage in ["breach", "house"] and (menu == null or not is_instance_valid(menu)):
 		get_viewport().set_input_as_handled()
-		if stage == "house" and world.menu:
+		if stage == "house" and (world.menu or world.scene):
 			return
 		pause()
 

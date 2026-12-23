@@ -1,49 +1,5 @@
 class_name Looks
-## Chunky figures and objects built from boxes. A box is [centre, size, colour], and a colour of null glows.
-
-static var meshes := {}
-
-static func _mesh(key: String, boxes: Array, glow: Color) -> ArrayMesh:
-	if meshes.has(key):
-		return meshes[key]
-	var solid := SurfaceTool.new()
-	var bright := SurfaceTool.new()
-	solid.begin(Mesh.PRIMITIVE_TRIANGLES)
-	bright.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var has := [false, false]
-	for part in boxes:
-		var lit: bool = part[2] != null
-		box(solid if lit else bright, part[0], part[1], part[2] if lit else Color.WHITE)
-		has[0 if lit else 1] = true
-	var mesh := ArrayMesh.new()
-	if has[0]:
-		solid.commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, Paint.solid("metal"))
-	if has[1]:
-		bright.commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, Paint.glow(glow))
-	meshes[key] = mesh
-	return mesh
-
-static func box(tool: SurfaceTool, centre: Vector3, size: Vector3, colour: Color) -> void:
-	var h := size / 2
-	for axis in 3:
-		for way in [-1.0, 1.0]:
-			var normal := Vector3.ZERO
-			normal[axis] = way
-			var u := Vector3.ZERO
-			var v := Vector3.ZERO
-			u[(axis + 1) % 3] = h[(axis + 1) % 3]
-			v[(axis + 2) % 3] = h[(axis + 2) % 3]
-			var middle := centre + normal * h[axis]
-			var corners := [middle - u - v, middle + u - v, middle + u + v, middle - u + v]
-			var order := [0, 2, 1, 0, 3, 2] if way > 0 else [0, 1, 2, 0, 2, 3]
-			for i in order:
-				tool.set_normal(normal)
-				tool.set_color(colour)
-				var c: Vector3 = corners[i]
-				tool.set_uv(Vector2(c[(axis + 1) % 3], c[(axis + 2) % 3]) * 1.5)
-				tool.add_vertex(c)
+## Makes figures and objects from the Blender models.
 
 ## A person or a machine that can move.
 static func figure(kind: String, tint: Color, glow: Color, size: float) -> Rig:

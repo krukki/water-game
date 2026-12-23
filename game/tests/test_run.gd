@@ -336,3 +336,42 @@ func test_a_kill_up_close_heals() -> void:
 	_enemy(run, "scrapper", 20).hurt(999, run.player)
 	check(run.player.health > 40 and run.player.health < close, "a far kill heals less: %s" % run.player.health)
 	run.free()
+
+func test_a_hostile_rival_counts_as_a_fight() -> void:
+	var run := _run()
+	for body in run.bodies.duplicate():
+		if body is Enemy:
+			run.remove(body)
+	check(not run.fighting(), "quiet")
+	var rival := run.add_rival("vex", 0.0)
+	rival.position = run.player.place + Vector3(3, 0, 0)
+	rival.place = rival.position
+	rival.team = "hunter"
+	check(run.fighting(), "a hostile diver close by")
+	run.free()
+
+func test_nobody_stands_in_your_eyes() -> void:
+	var run := _run()
+	var friend := run.add_rival("juno", 0.0)
+	friend.team = "diver"
+	var enemy := run.spawn("scrapper", run.player.place)
+	enemy.stun = 9
+	friend.stun = 9
+	friend.place = run.player.place + Vector3(0.2, 0, 0)
+	friend.position = friend.place
+	for i in 40:
+		run.step(0.033)
+	for body in [friend, enemy]:
+		var gap := Vector2(body.position.x - run.player.position.x, body.position.z - run.player.position.z).length()
+		check(gap > 1.0, "%s is %.2f away" % [body.title, gap])
+	run.free()
+
+func test_a_turret_stays_where_you_put_it() -> void:
+	var run := _run()
+	run.place_turret(run.player.place + Vector3(0.6, 0, 0))
+	var turret: Helper = run.turrets[0]
+	var before := turret.place
+	for i in 20:
+		run.step(0.033)
+	check(turret.place.distance_to(before) < 0.05, "moved %.2f" % turret.place.distance_to(before))
+	run.free()

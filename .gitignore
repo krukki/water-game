@@ -11,3 +11,4 @@
 /Content/
 
 .superpowers/
+__pycache__/

@@ -1,13 +1,13 @@
 # Roguelike first playable: plan
 
-**Goal:** a complete loop from the ocean house to a random city and back.
+**Goal:** a complete loop from the ocean house to the market and back.
 **Spec:** `docs/superpowers/specs/2026-12-22-water-game-roguelike-design.md`
-**Tools:** Godot 4.8, GDScript. No add-ons. Models, textures and sounds are made by code.
+**Tools:** Godot 4.8, GDScript. No add-ons. Models come from Blender scripts, textures and sounds from Python scripts, all in `tools/`.
 
 | Folder in `game/` | Responsible for |
 |---|---|
 | `core/` | Data, saving, clock, bargaining, and the numbers a build gives |
-| `city/` | Layout from a number, paths, reachability, and how it is drawn |
+| `city/` | The market, paths, reachability, and how it is drawn |
 | `run/` | Player, enemies, bosses, helpers, rivals, crew, objectives |
 | `house/` | The ocean house and its stations |
 | `ui/` | Mission display and menus |
@@ -29,6 +29,17 @@
 - [x] 5. Ocean house, augmentations, skins, aquarium, ghost and daily dive
 - [x] 6. Look, sound and balance, checked with pictures and measured frame rate
 - [x] 7. An automatic player finishes whole missions, then the Windows build is made and started
+
+## Rebuild after the owner played it
+
+Section 16 of the design says what was asked for.
+
+- [x] 8. The market, with floors and an elevator
+- [x] 9. New figures, bosses and main character
+- [x] 10. Four guns, health display and faster pace
+- [x] 11. New sounds and music
+- [x] 12. Ocean house, chair, Breach board, sea and daylight
+- [x] 13. Outlines, readable text, every check again, and a new Windows build
 
 ## Look at these closely
 

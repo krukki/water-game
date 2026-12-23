@@ -62,3 +62,13 @@ func test_a_gun_never_sounds_the_same_twice() -> void:
 		var now: String = sounds.pick("shot_glock")
 		check(now != last, "the same version twice in a row")
 		last = now
+
+func test_the_engine_is_only_heard_on_the_way() -> void:
+	var sounds: Node = tree.root.get_node("Sfx")
+	sounds.on_the_way()
+	check(sounds.goals.engine > 0.5, "the engine runs on the way")
+	sounds.at_home()
+	same(sounds.goals.engine, 0.0, "engine at home")
+	sounds.on_the_way()
+	sounds.in_market(false, 1.0, 1.0, 0.0)
+	same(sounds.goals.engine, 0.0, "engine in the market")

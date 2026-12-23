@@ -32,14 +32,14 @@ func _line_up() -> void:
 	var x := -9.0
 	for kind in ["scrapper", "gunner", "skimmer", "enforcer", "turret", "drone", "diver"]:
 		var glow: Color = Data.ENEMIES[kind].get("glow", Color(1, 0.4, 0.3)) if Data.ENEMIES.has(kind) else Color(0.4, 1, 0.8)
-		var one := Looks.figure(kind, Color(0.16, 0.17, 0.2), glow, 1.0)
+		var one := Looks.figure(kind, glow, glow, 1.0)
 		one.position = Vector3(x, 0, 0)
 		one.rotation.y = PI + 0.4
 		stage.add_child(one)
 		x += 2.0
 	x = -9.0
 	for id in Data.BOSSES:
-		var one := Looks.figure("boss_" + id, Color(0.2, 0.2, 0.24), Data.BOSSES[id].glow, Data.BOSSES[id].size)
+		var one := Looks.figure("boss_" + id, Data.BOSSES[id].glow, Data.BOSSES[id].glow, Data.BOSSES[id].size)
 		one.position = Vector3(x, 0, -6)
 		one.rotation.y = PI + 0.3
 		stage.add_child(one)
@@ -86,10 +86,11 @@ func _go() -> void:
 		await _wait(0.4)
 		await _picture("house2")
 		main.world.use("board")
-		await _wait(0.4)
+		await _wait(1.6)
 		await _picture("board")
+		main.world.menu.close()
 		main.world.use("chair")
-		await _wait(0.4)
+		await _wait(3.8)
 		await _picture("chair")
 		await _line_up()
 	var offer := {number = number, objective = "reactor", boss = "anchor", event = event, rivals = ["juno"], elapsed = 0.0, district = "blackwater" if event == "gang_war" else "market"}

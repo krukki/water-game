@@ -99,6 +99,12 @@ func at_home() -> void:
 		loop(name, {"house": 1.0, "music_house": 0.8}.get(name, 0.0))
 	clear = 20000
 
+## What to hear in the submarine.
+func on_the_way() -> void:
+	at_home()
+	loop("house", 0.5)
+	loop("engine", 0.9)
+
 ## What to hear on a mission. All from 0 to 1, but danger starts at 1.
 func in_market(under_water: bool, danger: float, health: float, fighting: float) -> void:
 	loop("house", 0)

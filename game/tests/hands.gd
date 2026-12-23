@@ -66,8 +66,8 @@ func _go() -> void:
 	# Every station opens, and Escape closes it again.
 	for id in House.STATIONS:
 		var at: Vector3 = House.STATIONS[id].at
-		if house.props.has(id + "_shutter") and house.props[id + "_shutter"].visible:
-			at = house.props[id + "_shutter"].position
+		if house.view.shutters.has(id) and house.view.shutters[id].visible:
+			at = house.view.shutters[id].position
 		for i in 40:
 			var spot := at + Vector3(1.5, 0, 0).rotated(Vector3.UP, i * TAU / 20) * (1.0 if i < 20 else 1.6)
 			spot.y = 0
@@ -77,9 +77,14 @@ func _go() -> void:
 		await _wait(0.1)
 		_check(house.near == id, "standing by the %s, got '%s'" % [id, house.near])
 		await _press(KEY_E)
+		if id == "chair":
+			_check(house.menu == null and house.view.me.visible, "you sit down first")
+			await _press(KEY_E)
 		_check(house.menu != null, "E opens the %s" % id)
 		await _press(KEY_ESCAPE)
 		_check(house.menu == null and not get_tree().paused, "Escape closes the %s" % id)
+		await _wait(1.8 if id == "chair" else 0.0)
+		_check(house.scene == "", "free again after the %s" % id)
 	# Buy a room and an augmentation with the keyboard.
 	house.use("crew")
 	await _wait(0.1)
@@ -87,10 +92,11 @@ func _go() -> void:
 	_check("crew" in Game.save.data.rooms, "Enter repairs a room")
 	await _press(KEY_ESCAPE)
 	house.use("chair")
-	await _wait(0.1)
+	await _wait(3.2)
 	await _press(KEY_ENTER)
 	_check(Game.save.data.augmentations.size() == 1, "Enter buys an augmentation")
 	await _press(KEY_ESCAPE)
+	await _wait(1.8)
 	await _press(KEY_ESCAPE)
 	_check(get_tree().paused and main.menu != null, "Escape pauses at home")
 	await _press(KEY_ESCAPE)
@@ -126,6 +132,14 @@ func _go() -> void:
 	before = me.place
 	await _press(KEY_SPACE, 0.12)
 	_check(me.place.y > before.y + 0.2 or me.position.y > before.y + 0.2, "Space jumps")
+	await _wait(0.8)
+	var slow := me.place
+	await _press(KEY_SHIFT, 0.2)
+	_check(me.place.distance_to(slow) > 1.5, "Shift slides")
+	_button(MOUSE_BUTTON_RIGHT, true)
+	await _wait(0.2)
+	_check(me.aiming > 0.5, "the right button aims")
+	_button(MOUSE_BUTTON_RIGHT, false)
 	me.guns.append(Gun.new(Data.GUNS.shotgun))
 	await _press(KEY_2)
 	_check(me.held == 1, "2 picks the second gun")

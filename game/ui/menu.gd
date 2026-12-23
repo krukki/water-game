@@ -1,15 +1,15 @@
 class_name Menu
 extends Control
 ## One panel with a title and rows. Every menu in the game is this.
-## A row: {text, note, price, off, picked, do} or {text, slider: [low, high, value], do}.
+## A row: {text, note, price, off, picked, look, do} or {text, slider: [low, high, value], do}.
 
 signal closed
 
-const BACK := Color(0.02, 0.05, 0.07, 0.93)
 const EDGE := Color(0.25, 0.95, 0.9)
 
 static var font: Font
 var column: VBoxContainer
+var heading: Label
 var can_close := true
 
 static func open(parent: Node, title: String, about: String, rows: Array, close_text := "Close") -> Menu:
@@ -36,12 +36,13 @@ func _fill(title: String, about: String, rows: Array, close_text: String) -> voi
 	add_child(middle)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(680, 0)
-	panel.add_theme_stylebox_override("panel", _box(BACK, EDGE, 22))
+	panel.add_theme_stylebox_override("panel", _art("ui_panel", 20, 32))
 	middle.add_child(panel)
 	var whole := VBoxContainer.new()
 	whole.add_theme_constant_override("separation", 10)
 	panel.add_child(whole)
-	whole.add_child(_label(title, 32, EDGE))
+	heading = _label(title, 32, Color(1, 0.72, 0.3))
+	whole.add_child(heading)
 	if about:
 		whole.add_child(_label(about, 16, Color(0.72, 0.82, 0.85)))
 	var scroll := ScrollContainer.new()
@@ -110,22 +111,24 @@ func _button(row: Dictionary) -> Button:
 	button.add_theme_font_size_override("font_size", 17)
 	button.add_theme_color_override("font_color", EDGE if row.get("picked", false) else Color(0.92, 0.96, 0.97))
 	button.add_theme_color_override("font_disabled_color", Color(0.45, 0.52, 0.55))
-	button.add_theme_stylebox_override("normal", _box(Color(0.06, 0.12, 0.15), Color(0.12, 0.25, 0.28), 9))
-	button.add_theme_stylebox_override("hover", _box(Color(0.1, 0.24, 0.27), EDGE, 9))
-	button.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), Color(1, 0.8, 0.3), 9))
-	button.add_theme_stylebox_override("pressed", _box(Color(0.15, 0.4, 0.42), EDGE, 9))
-	button.add_theme_stylebox_override("disabled", _box(Color(0.04, 0.07, 0.09), Color(0.08, 0.12, 0.14), 9))
+	button.add_theme_color_override("font_hover_color", Color(1, 0.95, 0.75))
+	button.add_theme_color_override("font_focus_color", Color(1, 0.95, 0.75) if not row.get("picked", false) else EDGE)
+	for state in ["normal", "hover", "focus", "pressed", "disabled"]:
+		button.add_theme_stylebox_override(state, _art({normal = "ui_button", disabled = "ui_button_off"}.get(state, "ui_button_hot"), 8, 11))
+	if row.has("look"):
+		button.focus_entered.connect(row.look)
+		button.mouse_entered.connect(row.look)
 	if row.has("do"):
 		button.pressed.connect(func():
 			Sfx.play("ui")
 			row.do.call())
 	return button
 
-static func _box(fill: Color, edge: Color, space: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = edge
-	style.set_border_width_all(2)
+## One of the panel pictures, stretched without stretching its edges.
+static func _art(name: String, edge: int, space: int) -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = Paint.picture(name)
+	style.set_texture_margin_all(edge)
 	style.set_content_margin_all(space)
 	return style
 
@@ -137,6 +140,12 @@ static func _label(text: String, size: int, colour: Color) -> Label:
 	label.add_theme_font_override("font", the_font())
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", colour)
+	return label
+
+## Words that must stay readable on top of the world.
+static func outlined(label: Label) -> Label:
+	label.add_theme_constant_override("outline_size", 8)
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.1))
 	return label
 
 ## Makes room for what is behind the menu.

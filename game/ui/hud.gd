@@ -93,7 +93,7 @@ func _animate(delta: float) -> void:
 func _text(at: Vector2, words: String, size := 16, colour := Color.WHITE, align := 0) -> float:
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	at.x -= wide * align / 2.0
-	draw_string(font, at + Vector2(1, 2), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0, 0, 0, 0.75 * colour.a))
+	draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(4, size / 3), Color(0.05, 0.02, 0.1, 0.9 * colour.a))
 	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
 	return wide
 

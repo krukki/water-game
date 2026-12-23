@@ -153,6 +153,7 @@ func step(delta: float) -> void:
 			body.tick(delta)
 		if over:
 			return
+	_make_room(delta)
 	_tick_bolts(delta)
 	_tick_abilities(delta)
 	_tick_items(delta)
@@ -167,6 +168,23 @@ func step(delta: float) -> void:
 	_move_things(delta)
 	_move_eye(delta)
 	fx.step(delta, bolts)
+
+## Nobody stands so close that you see nothing else.
+func _make_room(delta: float) -> void:
+	for body in bodies:
+		if body == player or body is Helper or not body.alive or not body.look:
+			continue
+		var gap := Vector3(body.place.x - player.place.x, 0, body.place.z - player.place.z)
+		var room := body.radius + player.radius + 0.35
+		var near := gap.length() < room and absf(body.place.y - player.place.y) < 1.8 and body != player.puppet
+		if near and not body.down:
+			var way := gap.normalized() if gap.length() > 0.01 else -player.facing()
+			var before := body.place
+			body.place = city.walk(body.place, way * minf(delta * 6, room - gap.length()))
+			if body.place.is_equal_approx(before):
+				body.place = city.walk(body.place, way.cross(Vector3.UP) * delta * 4)
+		# With no room at all, a friend is better not drawn.
+		body.look.visible = not (near and not body.down and gap.length() < 0.75 and body.side() == player.side() and not player.puppet)
 
 func _tick_clock(delta: float) -> void:
 	water = move_toward(water, clock.water_goal() + build.of("water_extra") * minf(1, clock.stage()), delta * 0.25)
@@ -262,6 +280,10 @@ func enemies_near(place: Vector3, reach: float) -> Array:
 	near.sort_custom(func(a, b): return a.position.distance_squared_to(place) < b.position.distance_squared_to(place))
 	return near
 
+## Whether someone nearby is after you.
+func fighting() -> bool:
+	return (boss != null and boss.alive) or enemies_near(player.place, 22).any(func(e): return e is not Enemy or e.awake)
+
 func spawn(kind: String, place: Vector3) -> Enemy:
 	var enemy := Enemy.new()
 	enemy.run = self
@@ -271,6 +293,7 @@ func spawn(kind: String, place: Vector3) -> Enemy:
 	if enemy.team == "gang":
 		enemy.glow = Color(0.65, 1, 0.15)
 	enemy.look = Looks.figure(kind, enemy.glow, enemy.glow, Data.ENEMIES[kind].size)
+	enemy.look.mark(enemy.glow)
 	enemy.add_child(enemy.look)
 	_admit(enemy, place)
 	return enemy
@@ -441,7 +464,7 @@ func bullet(who: Body, from: Vector3, way: Vector3, gun: Gun, with: Build) -> vo
 			var at: Vector3 = from + way * hit[0]
 			end = at if gun.quirk() != "pierce" else end
 			_bullet_hit(who, body, at, damage, hit[2], gun, with)
-		fx.tracer(from + way * 0.6 - Vector3.UP * 0.12, end, Color(1, 0.9, 0.6) if who is Player else who.glow)
+		fx.tracer(from + way * 0.6 - Vector3.UP * 0.12, end, Color(1, 0.9, 0.6) if who is Player else who.glow, 0.06, 0.035 if gun.data.pellets == 1 else 0.012)
 		if struck or wall.normal == Vector3.ZERO:
 			return
 		fx.burst(end, Color(0.8, 0.75, 0.6), 2)
@@ -1051,7 +1074,10 @@ func _move_things(delta: float) -> void:
 ## What is left of something after it was used.
 func _leave_husk(item: Item) -> void:
 	var look := item.look
-	look.reparent(self, true)
+	var stood := item.transform * look.transform
+	item.remove_child(look)
+	add_child(look)
+	look.transform = stood
 	if item.kind == "prisoner":
 		look.get_child(1).queue_free()
 	Looks.spend(look)
@@ -1275,6 +1301,7 @@ func wake_boss() -> void:
 	boss.run = self
 	boss.rise(breach.boss, clock.danger() * build.of("danger"))
 	boss.look = Looks.figure("boss_" + breach.boss, boss.glow, boss.glow, Data.BOSSES[breach.boss].size)
+	boss.look.mark(boss.glow)
 	boss.add_child(boss.look)
 	_admit(boss, city.spots.main[0])
 	fx.ring(boss.place, 14, boss.glow, 1.2)
