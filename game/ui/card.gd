@@ -1,11 +1,274 @@
 class_name Card
 extends Control
-## The big card of a thing you find or take: it turns like a coin, and then shows its picture and what it does.
+## The boxes that say what something is and does, each with a coin that turns at its left side.
+## One floats over every chip, gun and deal near you. What you have just taken flies to the list at the right.
 
-const STAY := 2.8
-## With another one waiting, or something new at your feet, a card leaves sooner.
-const LEAST := 1.2
+const STAY := 3.4
+## With another one waiting, a card leaves sooner.
+const LEAST := 1.4
 const SPIN := 0.75
+## How far away you can read a box in the world, and how far away you still see its name.
+const READ := 4.2
+const SEEN := 11.0
+const INK := Color(0.015, 0.02, 0.045)
+const STRIPE := Color(0.25, 1, 0.5)
+const WORDS := {chip = "NEW CHIP", deal = "DEAL MADE", power = "NEW POWER", gun = "NEW WEAPON", fusion = "TWO GUNS IN ONE", pet = "CAUGHT"}
+
+var run: Run
+## What you have just taken: {kind, id}, or nothing.
+var entry := {}
+var queue: Array[Dictionary] = []
+var age := 0.0
+var fade := 0.0
+var font: Font
+## How far open the box over each thing is, from 0 (only its name) to 1.
+var open := {}
+var time := 0.0
+## Where the list of your chips ends, in points of a screen that is 720 high.
+var below := 200.0
+## The boxes of this moment, for whoever wants to know: {item, box, open}.
+var boxes: Array[Dictionary] = []
+
+func watch(which: Run) -> void:
+	run = which
+	font = Menu.the_font()
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	run.got.connect(func(kind: String, id: String): queue.append({kind = kind, id = id}))
+
+## Everything the card says about a thing.
+static func facts(kind: String, id: String) -> Dictionary:
+	match kind:
+		"chip": return {name = Data.CHIPS[id].name, about = Data.CHIPS[id].about, picture = PICTURES[id], colour = Color(0.3, 1, 0.9)}
+		"deal": return {name = Data.DEALS[id].name, about = Data.DEALS[id].about, picture = PICTURES[id], colour = Color(1, 0.35, 0.7)}
+		"power": return {name = Data.POWERS[id].name, about = Data.POWERS[id].about, picture = PICTURES[id], colour = Color(0.75, 0.55, 1)}
+		"pet": return {name = Data.PETS[id].name, about = Data.PETS[id].about, picture = PICTURES[id], colour = Color(0.6, 1, 0.55)}
+		"fusion": return {name = Data.FUSIONS[id].name, about = Data.FUSIONS[id].about, picture = Hud.SHAPES[id.get_slice("+", 1)], colour = Color(1, 0.5, 0.25)}
+	var gun: Dictionary = Data.GUNS[id]
+	var damage := "%d x %d" % [gun.pellets, gun.damage] if gun.pellets > 1 else "%d" % gun.damage
+	return {name = gun.name, about = "%s damage, %.1f shots a second, %d rounds%s" % [damage, gun.rate, gun.magazine, ", keep it pressed" if gun.automatic else ""], picture = Hud.SHAPES[id], colour = Color(1, 0.78, 0.3)}
+
+## The kind of card that a thing in the world has, or nothing.
+static func kind_of(item: Item) -> String:
+	return {chip = "chip", gun = "gun", idol = "deal"}.get(item.kind, "")
+
+func step(delta: float) -> void:
+	time += delta
+	age += delta
+	if entry and age < (LEAST if queue else STAY):
+		pass
+	elif queue:
+		entry = queue.pop_front()
+		age = 0
+		fade = minf(fade, 0.3)
+	else:
+		entry = {}
+	fade = move_toward(fade, 1.0 if entry else 0.0, delta * 7)
+	_step_boxes(delta)
+	queue_redraw()
+
+func _step_boxes(delta: float) -> void:
+	boxes.clear()
+	if run.over or run.player.puppet:
+		return
+	var near := []
+	for item in run.items:
+		if kind_of(item) == "" or item.done or item.flying():
+			continue
+		var gap := item.position.distance_to(run.player.position)
+		if gap < SEEN and not run.eye.is_position_behind(_top(item)) and run.city.sees(run.player.eyes(), item.position + Vector3.UP * 1.1):
+			near.append([gap, item])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	var now := {}
+	for i in near.size():
+		var item: Item = near[i][1]
+		# Only the one you would take tells you everything.
+		var goal := 1.0 if near[i][0] < READ and (run.focus == item or (run.focus is not Item and i == 0)) else 0.0
+		now[item] = move_toward(open.get(item, 0.0), goal, delta * 7)
+	open = now
+	for pair in near:
+		var item: Item = pair[1]
+		var part := smoothstep(0, 1, open[item])
+		# Smaller when it is far away, but never too small to read.
+		var scale := clampf(3.4 / maxf(pair[0], 0.1), 0.62, 1.0)
+		var wide := box_size(item, part) * scale
+		var foot := run.eye.unproject_position(_top(item))
+		var box := Rect2(foot - Vector2(wide.x / 2, wide.y + _big(16) * scale), wide)
+		if item == run.focus:
+			# What you can take now never leaves the screen.
+			box.position = box.position.clamp(Vector2(_big(20), _big(118)), size - wide - Vector2(_big(20), _big(150)))
+		# The list of your goals and chips stays free.
+		var free := size.x - _big(330)
+		if box.position.y < _big(below + 8) and box.end.x > free and box.position.x < size.x:
+			box.position.x = maxf(_big(20), free - wide.x)
+		for tries in 6:
+			for other in boxes:
+				if other.box.grow(_big(3)).intersects(box):
+					box.position.y = other.box.position.y - box.size.y - _big(5)
+		boxes.append({item = item, box = box, foot = foot, part = part, scale = scale, seen = clampf((SEEN - pair[0]) / 2, 0, 1)})
+
+static func _top(item: Item) -> Vector3:
+	return item.position + Vector3.UP * (2.35 if item.kind == "idol" else 1.5)
+
+## How much of the front of the new coin you see: 1 is all of it, 0 is its edge, and below that you see the back.
+func face() -> float:
+	return cos(_turn())
+
+func _turn() -> float:
+	var rest := 0.42 * sin(maxf(0, age - SPIN) * 2.2)
+	# Two whole turns that slow down until the picture looks at you.
+	return rest - TAU * 2 * pow(1 - clampf(age / SPIN, 0, 1), 2)
+
+## A coin in the world turns all the time, but lingers on its picture.
+func _world_turn() -> float:
+	return time * 1.9 - 0.42 * sin(time * 3.8)
+
+func _big(points: float) -> float:
+	return points * size.y / 720.0
+
+const WIDE := 316.0
+const LINE := 19.0
+
+func box_size(item: Item, part := 1.0) -> Vector2:
+	var what := facts(kind_of(item), item.id)
+	var small := Vector2(font.get_string_size(what.name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 62, 38)
+	var large := Vector2(WIDE, (50 if item.kind == "idol" else 74) + lines(what.about).size() * LINE)
+	var now := small.lerp(large, part)
+	return Vector2(_big(now.x), _big(now.y))
+
+## The words of a box, broken into lines.
+func lines(text: String, wide := WIDE - 98) -> PackedStringArray:
+	var found := PackedStringArray([""])
+	for word in text.split(" "):
+		var longer := (found[-1] + " " + word) if found[-1] else word
+		if font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > wide:
+			found.append(word)
+		else:
+			found[-1] = longer
+	return found
+
+## The box of what you have just taken, under the list of your chips.
+func box() -> Rect2:
+	var what := facts(entry.kind, entry.id) if entry else {about = ""}
+	var wide := Vector2(_big(WIDE), _big(72 + lines(what.about).size() * LINE))
+	return Rect2(Vector2(size.x - wide.x - _big(66), _big(below + 12)), wide)
+
+func _process(delta: float) -> void:
+	if run and run.player:
+		step(delta)
+
+func _draw() -> void:
+	for i in range(boxes.size() - 1, -1, -1):
+		if is_instance_valid(boxes[i].item):
+			_draw_box(boxes[i])
+	if entry and fade > 0:
+		var what := facts(entry.kind, entry.id)
+		var there := box()
+		there.position.x += _big(60) * (1 - fade)
+		var ink: Color = what.colour
+		frame(self, there, ink, fade, _big(1))
+		_coin(there.position + Vector2(_big(42), there.size.y / 2), _big(27), what, Color(ink, fade), _turn(), age)
+		_words(there.position + Vector2(_big(82), _big(22)), WORDS[entry.kind], 11, Color(STRIPE, fade), there)
+		_words(there.position + Vector2(_big(82), _big(43)), what.name.to_upper(), 18, Color(1, 1, 1, fade), there)
+		var y := _big(62)
+		for line in lines(what.about):
+			_words(there.position + Vector2(_big(82), y), line, 14, Color(0.82, 0.92, 1, fade), there)
+			y += _big(LINE)
+
+## A black box with two cut corners, a thin edge, and a green stripe down its left side.
+static func frame(on: CanvasItem, box: Rect2, ink: Color, much: float, unit: float) -> void:
+	var cut := minf(12 * unit, box.size.y * 0.35)
+	var shape := PackedVector2Array([box.position, Vector2(box.end.x - cut, box.position.y), Vector2(box.end.x, box.position.y + cut), box.end, Vector2(box.position.x + cut, box.end.y), Vector2(box.position.x, box.end.y - cut)])
+	on.draw_colored_polygon(shape, Color(INK, 0.88 * much))
+	# Fine lines, like an old screen.
+	var y := box.position.y + 5 * unit
+	while y < box.end.y - 3 * unit:
+		on.draw_rect(Rect2(box.position.x + cut, y, box.size.x - cut * 2, maxf(1, unit)), Color(ink, 0.035 * much))
+		y += 4 * unit
+	shape.append(shape[0])
+	on.draw_polyline(shape, Color(ink, 0.8 * much), maxf(1, 1.4 * unit))
+	on.draw_rect(Rect2(box.position, Vector2(4 * unit, box.size.y - cut)), Color(STRIPE, much))
+	# Corner marks.
+	on.draw_line(box.end - Vector2(20 * unit, 4 * unit), box.end - Vector2(5 * unit, 4 * unit), Color(ink, much), maxf(1, 2 * unit))
+	on.draw_line(box.end - Vector2(4 * unit, 20 * unit), box.end - Vector2(4 * unit, 5 * unit), Color(ink, much), maxf(1, 2 * unit))
+	for i in 3:
+		on.draw_rect(Rect2(Vector2(box.end.x - cut - (i + 1) * 9 * unit, box.position.y + 4 * unit), Vector2(6, 2.5) * unit), Color(STRIPE, (0.9 - 0.3 * i) * much))
+
+func _draw_box(each: Dictionary) -> void:
+	var item: Item = each.item
+	var there: Rect2 = each.box
+	var part: float = each.part
+	var seen: float = each.seen
+	var scale: float = each.scale
+	var what := facts(kind_of(item), item.id)
+	var ink: Color = what.colour
+	# A thin line down to the thing itself.
+	var foot := Vector2(clampf(each.foot.x, there.position.x + 14, there.end.x - 14), there.end.y)
+	draw_polyline(PackedVector2Array([foot, foot.lerp(each.foot, 0.4), each.foot]), Color(ink, 0.7 * seen), _big(1.5))
+	draw_circle(each.foot, _big(3) * scale, Color(ink, seen))
+	frame(self, there, ink, seen, _big(scale))
+	var half := lerpf(12, 28, part) * scale
+	var middle := there.position + Vector2(_big(lerpf(24, 44, part) * scale), there.size.y / 2 - _big((0 if item.kind == "idol" else 9) * part * scale))
+	_coin(middle, _big(half), what, Color(ink, seen), _world_turn(), 9)
+	var left := lerpf(44, 86, part) * scale
+	_words(there.position + Vector2(_big(left), _big(lerpf(25, 28, part) * scale)), what.name.to_upper(), lerpf(16, 19, part) * scale, Color(1, 1, 1, seen), there)
+	if part < 0.6:
+		return
+	var late := (part - 0.6) / 0.4 * seen
+	var y := 48.0
+	for line in lines(what.about):
+		_words(there.position + Vector2(_big(left), _big(y * scale)), line, 14.5 * scale, Color(0.82, 0.92, 1, late), there)
+		y += LINE
+	if item.kind == "idol":
+		# This one has to be held, and has a bar of its own.
+		return
+	var press := "TAKE IT"
+	if item.kind == "gun" and run.player.guns.size() >= run.gun_slots():
+		press = "SWAP FOR %s" % run.player.gun().data.name.to_upper()
+	var key := Rect2(there.position + Vector2(_big(left), there.size.y - _big(22) * scale), Vector2(_big(18), _big(16)) * scale)
+	draw_rect(key, Color(STRIPE, late))
+	_words(key.position + Vector2(_big(4.5), _big(13)) * scale, "E", 13 * scale, Color(INK, late), there)
+	_words(key.position + Vector2(_big(25), _big(13)) * scale, press, 12.5 * scale, Color(STRIPE, late), there)
+
+func _words(at: Vector2, words: String, points: float, colour: Color, there: Rect2) -> void:
+	# A long name gets smaller letters, so that it stays in its box.
+	var wide := there.end.x - _big(10) - at.x
+	var tall := _big(points)
+	tall *= minf(1, wide / maxf(1, font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(1, roundi(tall))).x))
+	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(1, int(tall)), colour)
+
+func _coin(middle: Vector2, half: float, what: Dictionary, ink: Color, turn: float, since: float) -> void:
+	coin(self, middle, half, what.picture, ink, turn, 0.75 * clampf(1 - (since - SPIN) * 2.5, 0, 1) if since > SPIN else 0.0, since > 8)
+	if since > SPIN and since < SPIN + 0.5:
+		var gone := (since - SPIN) * 2
+		draw_arc(middle, half * (1 + gone * 0.7), 0, TAU, 32, Color(ink, (1 - gone) * ink.a), _big(3) * (1 - gone) + 1)
+
+## A round thing with a thick edge, seen from a side that changes all the time. bright: how much it lights up. both: with its picture on the back too.
+static func coin(on: CanvasItem, middle: Vector2, half: float, picture: Array, ink: Color, turn: float, bright := 0.0, both := false) -> void:
+	var face := cos(turn)
+	var thick := half * 0.18 * sin(turn)
+	var round := func(far: float, shift: float) -> PackedVector2Array:
+		var points := PackedVector2Array()
+		for i in 16:
+			var way := Vector2.from_angle((i + 0.5) * TAU / 16)
+			points.append(middle + Vector2(way.x * far * maxf(absf(face), 0.04) + shift, way.y * far))
+		return points
+	if absf(thick) > 0.4:
+		for i in 7:
+			on.draw_colored_polygon(round.call(half, lerpf(thick, -thick, i / 6.0) * signf(face if face else 1.0)), Color(ink.darkened(0.62 if i % 2 else 0.5), ink.a))
+	var front := -thick * signf(face if face else 1.0)
+	on.draw_colored_polygon(round.call(half, front), ink.darkened(0.2))
+	on.draw_colored_polygon(round.call(half * 0.88, front), Color(ink.darkened(0.86), ink.a))
+	var rows: Array = picture if face > 0 or both else PICTURES.chip_back
+	var dot := half * 1.22 / maxf(rows[0].length(), rows.size())
+	var light := ink.lightened(bright) if face > 0 or both else ink.darkened(0.3)
+	var from := Vector2(rows[0].length(), rows.size()) * -dot / 2
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] == "#":
+				var at := from + Vector2(x, y) * dot
+				on.draw_rect(Rect2(middle + Vector2(at.x * absf(face) + front, at.y), Vector2(dot * absf(face) + 0.6, dot + 0.6)), light)
+
 const PICTURES := {
 	"chain_shock": ["....##.....", "...##......", "..##.......", ".######....", "....##...##", "...##...##.", "..##...####", ".##......##", "##..##..#..", "...##......", "..##......."],
 	"leaky_pipes": ["###........", "########...", "#########..", "###...####.", "........##.", ".......####", "...........", "........#..", ".......###.", ".......###.", "########.##"],
@@ -36,150 +299,3 @@ const PICTURES := {
 	"blackwater_eel": ["..#####....", ".##...##...", ".##.#..#...", ".####.###..", "...#.......", "...##......", "....####...", "......###..", "#......##..", "##....###..", ".#######..."],
 	"chip_back": ["..#.#.#.#..", ".#########.", "##.......##", ".#.#####.#.", "##.#...#.##", ".#.#.#.#.#.", "##.#...#.##", ".#.#####.#.", "##.......##", ".#########.", "..#.#.#.#.."],
 }
-const WORDS := {chip = ["CHIP", "NEW CHIP"], deal = ["A DEAL", "DEAL MADE"], power = ["POWER", "NEW POWER"], gun = ["WEAPON", "NEW WEAPON"], fusion = ["WEAPON", "TWO GUNS IN ONE"], pet = ["CREATURE", "CAUGHT"]}
-
-var run: Run
-## What it shows now: {kind, id}, or nothing.
-var entry := {}
-## Yours already, or still at your feet.
-var taken := false
-var queue: Array[Dictionary] = []
-var age := 0.0
-var fade := 0.0
-var font: Font
-
-func watch(which: Run) -> void:
-	run = which
-	font = Menu.the_font()
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	mouse_filter = MOUSE_FILTER_IGNORE
-	run.got.connect(func(kind: String, id: String): queue.append({kind = kind, id = id}))
-
-## Everything the card says about a thing.
-static func facts(kind: String, id: String) -> Dictionary:
-	match kind:
-		"chip": return {name = Data.CHIPS[id].name, about = Data.CHIPS[id].about, picture = PICTURES[id], colour = Color(0.3, 1, 0.9)}
-		"deal": return {name = Data.DEALS[id].name, about = Data.DEALS[id].about, picture = PICTURES[id], colour = Color(1, 0.35, 0.7)}
-		"power": return {name = Data.POWERS[id].name, about = Data.POWERS[id].about, picture = PICTURES[id], colour = Color(0.75, 0.55, 1)}
-		"pet": return {name = Data.PETS[id].name, about = Data.PETS[id].about, picture = PICTURES[id], colour = Color(0.6, 1, 0.55)}
-		"fusion": return {name = Data.FUSIONS[id].name, about = Data.FUSIONS[id].about, picture = Hud.SHAPES[id.get_slice("+", 1)], colour = Color(1, 0.5, 0.25)}
-	var gun: Dictionary = Data.GUNS[id]
-	var damage := "%d x %d" % [gun.pellets, gun.damage] if gun.pellets > 1 else "%d" % gun.damage
-	return {name = gun.name, about = "%s damage, %.1f shots a second, %d rounds%s" % [damage, gun.rate, gun.magazine, ", keep it pressed" if gun.automatic else ""], picture = Hud.SHAPES[id], colour = Color(1, 0.78, 0.3)}
-
-## What lies at your feet and has a card.
-func _near() -> Dictionary:
-	if run.over or not run.focus is Item:
-		return {}
-	var kind: String = {chip = "chip", gun = "gun", idol = "deal"}.get(run.focus.kind, "")
-	return {kind = kind, id = run.focus.id} if kind else {}
-
-func step(delta: float) -> void:
-	age += delta
-	var next := _near()
-	if taken and entry and age < (LEAST if queue or next else STAY):
-		pass
-	elif queue:
-		_show(queue.pop_front(), true)
-	elif next != entry or taken:
-		_show(next, false)
-	fade = move_toward(fade, 1.0 if entry else 0.0, delta * 7)
-	queue_redraw()
-
-func _show(what: Dictionary, mine: bool) -> void:
-	entry = what
-	taken = mine
-	age = 0
-	if entry:
-		fade = minf(fade, 0.4)
-
-## How much of the front you see: 1 is all of it, 0 is its edge, and below that you see the back.
-func face() -> float:
-	return cos(_turn())
-
-func _turn() -> float:
-	var rest := 0.42 * sin(maxf(0, age - SPIN) * 2.2)
-	# Two whole turns that slow down until the picture looks at you.
-	return rest - TAU * 2 * pow(1 - clampf(age / SPIN, 0, 1), 2)
-
-func box() -> Rect2:
-	return Rect2(Vector2(size.x / 2 - _big(236), _big(164)), Vector2(_big(472), _big(168)))
-
-func _big(points: float) -> float:
-	return points * size.y / 720.0
-
-func lines(text: String) -> PackedStringArray:
-	var wide := box().size.x - _big(190)
-	var found := PackedStringArray([""])
-	for word in text.split(" "):
-		var longer := (found[-1] + " " + word) if found[-1] else word
-		if font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(_big(19))).x > wide:
-			found.append(word)
-		else:
-			found[-1] = longer
-	return found
-
-func _process(delta: float) -> void:
-	if run and run.player:
-		step(delta)
-
-func _draw() -> void:
-	if entry.is_empty() or fade <= 0:
-		return
-	var what := facts(entry.kind, entry.id)
-	var card := box()
-	card.position.y -= _big(26) * (1 - fade)
-	var ink: Color = what.colour
-	var cut := _big(16)
-	var shape := PackedVector2Array([card.position + Vector2(cut, 0), Vector2(card.end.x, card.position.y), card.end - Vector2(0, cut), card.end - Vector2(cut, 0), Vector2(card.position.x, card.end.y), card.position + Vector2(0, cut)])
-	draw_colored_polygon(shape, Color(0.02, 0.02, 0.07, 0.86 * fade))
-	shape.append(shape[0])
-	draw_polyline(shape, Color(ink, fade), _big(2.2 if taken else 1.4))
-	draw_rect(Rect2(card.position + Vector2(cut, _big(4)), Vector2(_big(60), _big(4))), Color(ink, fade))
-	_coin(card.position + Vector2(_big(86), card.size.y / 2), what, Color(ink, fade))
-	var left := card.position.x + _big(172)
-	_words(Vector2(left, card.position.y + _big(34)), WORDS[entry.kind][int(taken)], 14, Color(ink, fade))
-	_words(Vector2(left, card.position.y + _big(66)), what.name.to_upper(), 27, Color(1, 1, 1, fade))
-	var y := card.position.y + _big(98)
-	for line in lines(what.about):
-		_words(Vector2(left, y), line, 19, Color(0.86, 0.94, 1, fade))
-		y += _big(25)
-
-func _words(at: Vector2, words: String, points: float, colour: Color) -> void:
-	# A long name gets smaller letters, so that it stays on the card.
-	var wide := box().end.x - _big(12) - at.x
-	var tall := _big(points)
-	tall *= minf(1, wide / font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(tall)).x)
-	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, int(tall), colour)
-
-## A round thing with a thick edge, seen from a side that changes all the time.
-func _coin(middle: Vector2, what: Dictionary, ink: Color) -> void:
-	var face := face()
-	var side := sin(_turn())
-	var half := _big(62)
-	var thick := _big(11) * side
-	var round := func(far: float, shift: float) -> PackedVector2Array:
-		var points := PackedVector2Array()
-		for i in 16:
-			var way := Vector2.from_angle((i + 0.5) * TAU / 16)
-			points.append(middle + Vector2(way.x * far * maxf(absf(face), 0.02) + shift, way.y * far))
-		return points
-	if fade > 0.9 and age > SPIN and age < SPIN + 0.5 and taken:
-		var gone := (age - SPIN) * 2
-		draw_arc(middle, half * (1 + gone * 0.7), 0, TAU, 32, Color(ink, 1 - gone), _big(4) * (1 - gone) + 1)
-	for i in 9:
-		var part := i / 8.0
-		draw_colored_polygon(round.call(half, lerpf(thick, -thick, part) * signf(face if face else 1.0)), Color(ink.darkened(0.62 if i % 2 else 0.5), ink.a))
-	var front := -thick * signf(face if face else 1.0)
-	draw_colored_polygon(round.call(half, front), ink.darkened(0.25))
-	draw_colored_polygon(round.call(half * 0.88, front), Color(ink.darkened(0.86), ink.a))
-	var picture: Array = what.picture if face > 0 else PICTURES.chip_back
-	var dot := half * 1.22 / maxf(picture[0].length(), picture.size())
-	# It lights up when it comes to rest.
-	var light := ink.lightened(0.75 * clampf(1 - (age - SPIN) * 2.5, 0, 1) if age > SPIN else 0.0) if face > 0 else ink.darkened(0.3)
-	var from := Vector2(picture[0].length(), picture.size()) * -dot / 2
-	for y in picture.size():
-		for x in picture[y].length():
-			if picture[y][x] == "#":
-				var at := from + Vector2(x, y) * dot
-				draw_rect(Rect2(middle + Vector2(at.x * absf(face) + front, at.y), Vector2(dot * absf(face) + 0.6, dot + 0.6)), light)

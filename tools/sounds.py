@@ -418,6 +418,124 @@ def music():
     save("music_house", band(loop(mix(hiss, *parts), s), None, 5200), 0.7, 32000)
 
 
+# ---- what you open, hold and switch on
+
+def shine(count, low, high, seconds, tau=0.10):
+    """A handful of tiny bells that climb."""
+    return mix(*[(seconds * i / count + rng.uniform(0, 0.02), bell(low * (high / low) ** (i / (count - 1)) * rng.uniform(0.99, 1.01), tau * 6, tau, 3.0, 1.2), 0.5 + 0.5 * i / count) for i in range(count)])
+
+
+def whoosh(seconds, low, high, top=0.4):
+    """Air that moves past: loudest at one moment."""
+    time = t(seconds) / seconds
+    shape = np.where(time < top, (time / top) ** 2, ((1 - time) / (1 - top)) ** 1.6)
+    return band(noise(seconds), low, high) * shape
+
+
+def hiss(seconds, tau, low=2500, high=9000):
+    return fade(band(noise(seconds), low, high), tau, 0.004)
+
+
+def thud(pitch, tau=0.07):
+    return fade(sweep(tau * 6, pitch * 2.2, pitch, 0.02), tau, 0.001)
+
+
+def chord(pitches, seconds, tau, bite=1.4):
+    return mix(*[bell(p, seconds, tau, 2.0, bite) for p in pitches]) / len(pitches)
+
+
+def beeps(pitches, gap, long=0.05, hard=3):
+    parts = []
+    for i, p in enumerate(pitches):
+        time = t(long)
+        parts.append((i * gap, drive(np.sin(TAU * p * time), hard) * np.minimum(1, time / 0.002) * np.minimum(1, (long - time) / 0.006) * 0.6))
+    return mix(*parts)
+
+
+def hum(seconds, pitch, end):
+    time = t(seconds)
+    line = pitch * (end / pitch) ** (time / seconds)
+    return drive(np.sin(TAU * np.cumsum(line) / R) + 0.4 * np.sin(TAU * np.cumsum(line * 2.01) / R), 3) * np.sin(np.pi * np.minimum(1, time / seconds)) ** 0.6
+
+
+def things():
+    # A latch, air that gets out, the lid that hits its hinge, and then gold.
+    save("done_chest", room(mix(
+        (0, clank((1700, 2900, 4400), 0.014, 0.9), 0.8),
+        (0.05, whoosh(0.30, 500, 5200, 0.35), 0.9),
+        (0.07, thud(92, 0.09), 1.1),
+        (0.17, clank((420, 760, 1320), 0.045, 0.7, 1.6), 0.8),
+        (0.10, shine(9, 1046, 4186, 0.42), 0.55),
+        (0.16, chord((523, 659, 784, 1046), 1.0, 0.28), 1.5)), 0.9, 0.35, 6000))
+    # Two heavy catches, a piston, and a low chord with an edge.
+    save("done_crate", room(mix(
+        (0, clank((900, 1500, 2600), 0.022, 1.0, 1.6)),
+        (0.09, clank((820, 1400, 2400), 0.022, 1.0, 1.6)),
+        (0.13, hiss(0.5, 0.13), 0.7),
+        (0.15, thud(58, 0.14), 1.6),
+        (0.30, clank((260, 480, 930, 1700), 0.07, 0.8, 2.2), 1.1),
+        (0.32, drive(chord((147, 220, 294, 440), 1.0, 0.30, 3.0), 3), 0.55)), 1.0, 0.4, 4500))
+    save("leap", mix(whoosh(0.30, 700, 6000, 0.25), (0.0, fade(sweep(0.25, 380, 1250, 0.09), 0.08, 0.004) * 0.6), (0.03, shine(4, 1568, 3136, 0.14, 0.05) * 0.4)))
+    save("settle_chip", mix(bell(1568, 0.6, 0.15, 2.76, 1.6), (0.07, bell(2093, 0.5, 0.12, 2.76, 1.2) * 0.7), (0.0, thud(170, 0.03) * 0.7)))
+    save("settle_gun", mix(clank((640, 1180, 2100), 0.035, 0.9, 1.8), (0.10, clank((760, 1400, 2500), 0.022, 0.7) * 0.5)))
+    save("settle_health", mix(blub(420, 0.16), (0.08, blub(560, 0.14) * 0.7)))
+    for i in range(1, 4):
+        p = [2350, 2640, 2093][i - 1]
+        save("coin_%d" % i, mix(bell(p, 0.35, 0.075, 1.5, 0.9), (0.028, bell(p * 1.5, 0.35, 0.09, 1.5, 0.7) * 0.8), (0, clank((p * 1.9, p * 2.6), 0.008, 0.5, 0) * 0.4)))
+    save("done_gun", mix(fade(band(noise(0.14), 500, 3000), 0.04, 0.02) * 0.6, (0.05, clank((900, 1700, 3000), 0.026, 1.0, 1.6)), (0.16, clank((1300, 2400, 4100), 0.022, 0.9) * 0.9)))
+    save("done_lift", mix(clank((1300, 2300), 0.012, 0.8, 1.4), (0.05, bell(988, 0.4, 0.10, 2, 1) * 0.6)))
+
+    # The bar: one short step up, and one that falls back.
+    save("notch", mix(clank((2600, 4100), 0.006, 0.5, 0.4) * 0.6, bell(880, 0.14, 0.030, 2.0, 1.4)))
+    save("notch_back", mix(fade(sweep(0.12, 700, 330, 0.03), 0.03, 0.002), hiss(0.06, 0.012, 1500, 5000) * 0.3))
+
+    # What you hear while you work, and when it is done.
+    ok = lambda *p: mix(*[(i * 0.075, bell(q, 0.7, 0.17, 2.0, 1.6)) for i, q in enumerate(p)])
+    save("work_valve", mix(drive(np.sin(TAU * np.cumsum(330 + 60 * np.sin(TAU * 9 * t(0.24))) / R + 2 * np.sin(TAU * 71 * t(0.24))), 3) * np.sin(np.pi * t(0.24) / 0.24) * 0.35, (0.06, clank((520, 980, 1750), 0.025, 0.8, 1.5) * 0.7)))
+    save("done_valve", room(mix(clank((240, 430, 800), 0.09, 0.8, 2.4), (0.04, hiss(0.9, 0.30, 700, 5000) * 0.6), (0.12, ok(392, 523) * 0.6)), 0.8, 0.35))
+    for i in range(1, 4):
+        save("work_terminal_%d" % i, mix(*[(k * 0.045 + rng.uniform(0, 0.012), clank((rng.uniform(1900, 2700), 3600), 0.006, 0.9) * rng.uniform(0.5, 1)) for k in range(4)], (0.02, crush(beeps([rng.choice([1320, 1480, 1760, 1980]) for _ in range(3)], 0.05, 0.03), 4, 4) * 0.5)))
+    save("done_terminal", room(mix(crush(beeps([1047, 1319, 1568, 2093, 2637, 3136], 0.045, 0.045), 3, 5) * 0.6, (0.27, ok(784, 1175) * 0.8)), 0.5, 0.3))
+    save("work_seal", mix(hum(0.34, 110, 165) * 0.6, (0.05, crackle(0.25, 70) * 0.5)))
+    save("done_seal", room(mix(*[(rng.uniform(0, 0.16), bell(rng.uniform(1400, 4200), 0.7, 0.10, 2.76, 2.0) * rng.uniform(0.3, 0.8)) for _ in range(14)], hiss(0.4, 0.07, 3000, 12000) * 1.2, (0, thud(64, 0.16) * 1.8), (0.03, hum(0.7, 220, 55) * 0.5)), 1.1, 0.45))
+    save("work_vault", mix(*[(k * 0.05, clank((1500 + 90 * k, 2700), 0.007, 0.8, 0.8) * 0.8) for k in range(4)], (0.0, servo_motor(0.26) * 0.35)))
+    save("done_vault", room(mix(clank((300, 560, 1050), 0.06, 0.9, 2.2), (0.14, clank((260, 500, 900), 0.06, 0.9, 2.2)), (0.28, groan(0.9, 70) * 0.35), (0.34, thud(46, 0.2) * 1.8), (0.45, shine(7, 784, 3136, 0.35) * 0.5)), 1.3, 0.5, 3500))
+    save("work_bomb", mix(beeps([1980], 0.1, 0.045) * 0.7, (0.09, clank((2900, 4600), 0.010, 0.9) * 0.8)))
+    save("done_bomb", mix(clank((3100, 5000), 0.012, 1.0), (0.06, fade(sweep(0.9, 1900, 160, 0.22), 0.30, 0.004) * 0.5), (0.36, ok(523, 659, 988) * 0.8)))
+    save("work_prisoner", mix(*[(k * 0.07, band(noise(0.06), 1800, 7000) * np.sin(np.pi * t(0.06) / 0.06) * 0.7) for k in range(4)], (0.05, clank((760, 1380, 2300), 0.02, 0.6) * 0.5)))
+    save("done_prisoner", room(mix(clank((520, 940, 1700, 2900), 0.06, 0.9, 1.8), (0.11, clank((430, 820, 1500), 0.05, 0.9, 1.8) * 0.8), (0.26, groan(0.5, 120) * 0.3), (0.30, ok(440, 554, 659) * 0.7)), 0.8, 0.35))
+    save("work_relay", mix(crackle(0.22, 120) * 0.9, (0.02, clank((1250, 2300), 0.014, 0.9) * 0.6), (0.0, hum(0.22, 118, 112) * 0.3)))
+    save("done_relay", room(mix(clank((480, 880, 1600), 0.05, 1.0, 2.0), (0.03, crackle(0.45, 160) * 0.8), (0.07, fade(sweep(1.3, 880, 45, 0.35), 0.5, 0.004) * 0.8), (0.75, thud(50, 0.12) * 1.2)), 0.9, 0.4))
+    save("work_idol", room(voice(0.42, [92, 110, 86], "uo", 0.7, 0.8) * 0.8, 0.8, 0.6, 2200))
+    save("work_bench", mix(crackle(0.30, 220) * 1.0, (0, band(noise(0.30), 3500, 9000) * np.sin(np.pi * t(0.30) / 0.30) * 0.5), hum(0.30, 100, 100) * 0.25))
+    save("done_bench", room(mix(clank((520, 1040, 1900), 0.09, 0.8, 2.0), (0.16, clank((610, 1220, 2200), 0.09, 0.8, 1.6)), (0.20, hiss(0.7, 0.2) * 0.5), (0.22, drive(chord((196, 294, 392, 587), 1.0, 0.32, 2.4), 2) * 0.8)), 0.9, 0.35))
+    save("work_creature", mix(*[(k * 0.07, blub(rng.uniform(240, 620), 0.12)) for k in range(4)], (0.04, voice(0.14, [620, 840], "ui", 0.3, 1.5) * 0.25)))
+    save("done_creature", mix(whoosh(0.22, 500, 4000, 0.4) * 0.8, (0.14, voice(0.22, [560, 900, 760], "uie", 0.25, 1.6) * 0.45), (0.24, ok(587, 740, 880, 1175) * 0.8)))
+    save("work_camera", crush(mix(beeps([1568, 1175, 1976, 1319], 0.045, 0.032) * 0.8, crackle(0.2, 40) * 0.3), 4, 4))
+    save("done_camera", mix(crush(beeps([659, 988, 1319, 1976], 0.06, 0.055), 3, 5) * 0.6, (0.20, servo_motor(0.4) * 0.4), (0.26, ok(988, 1319) * 0.7)))
+    save("work_reactor", mix(clank((420, 800, 1450), 0.03, 0.9, 1.8) * 0.8, (0.08, hum(0.26, 90, 150) * 0.5)))
+    save("done_reactor", room(mix(clank((330, 610, 1150), 0.05, 1.0, 2.2), (0.16, beeps([880, 880, 1760], 0.11, 0.06) * 0.7), (0.45, hum(0.9, 60, 210) * 0.8)), 0.8, 0.35))
+    save("work_dock", mix(servo_motor(0.30) * 0.5, (0.02, clank((480, 900), 0.025, 0.7, 1.6) * 0.6)))
+    save("done_dock", room(mix(clank((220, 410, 780), 0.09, 0.9, 2.6), (0.08, hiss(0.9, 0.25, 900, 6000) * 0.7), (0.25, sum_bubbles(6) * 0.4)), 0.8, 0.35))
+    save("work_revive", mix(thud(62, 0.06), (0.13, thud(54, 0.05) * 0.8), (0.05, bell(660, 0.2, 0.05, 2, 1) * 0.35)))
+    save("done_revive", mix(hum(0.35, 120, 480) * 0.5, (0.24, thud(70, 0.08) * 1.2), (0.26, ok(523, 784, 1046) * 0.8)))
+
+    # The alarm. First the switch and the first cry, then the horns that go on.
+    def horn(seconds, low, high):
+        time = t(seconds)
+        line = low + (high - low) * np.minimum(1, time / (seconds * 0.55))
+        phase = np.cumsum(line) / R
+        saw = sum(np.sin(TAU * phase * k) / k for k in range(1, 9))
+        two = sum(np.sin(TAU * phase * 1.498 * k) / k for k in range(1, 7))
+        return band(drive(saw + 0.6 * two, 2.5), 260, 3600) * np.minimum(1, time / 0.02) * np.minimum(1, (seconds - time) / 0.09)
+    save("alarm_start", room(mix(clank((900, 1700), 0.03, 1.0, 1.6), (0.06, horn(0.62, 330, 660)), (0.74, horn(0.62, 330, 660))), 1.3, 0.5, 3200))
+    s = 2.0
+    save("alarm_loop", loop(mix(np.zeros(int(s * R)), (0.02, horn(0.72, 311, 587)), (1.02, horn(0.72, 311, 587))) , s), 0.6)
+    save("alarm_stop", mix(clank((700, 1300), 0.03, 0.9, 1.6), (0.02, fade(sweep(0.9, 620, 90, 0.2), 0.28, 0.004) * 0.8)))
+    save("spot", drive(np.sin(TAU * 1480 * t(0.075)) * np.minimum(1, t(0.075) / 0.002) * np.minimum(1, (0.075 - t(0.075)) / 0.02), 2.5))
+    save("smash", mix(*[(rng.uniform(0, 0.14), bell(rng.uniform(2200, 6200), 0.3, 0.05, 2.76, 2.5) * rng.uniform(0.3, 0.9)) for _ in range(12)], hiss(0.25, 0.04, 2500, 12000) * 1.4, (0.04, crackle(0.5, 90) * 0.6), (0, clank((700, 1300), 0.03, 1.0, 1.4) * 0.7)))
+
+
 def save(name, x, peak=0.93, rate=R):
     """Loops keep their edges. Everything else gets a short fade so that it never clicks."""
     if WANTED and not any(name.startswith(w) for w in WANTED):
@@ -442,7 +560,7 @@ def save(name, x, peak=0.93, rate=R):
     print("%-18s %5.2f s" % (name, len(x) / rate))
 
 
-GROUPS = {"guns": guns, "fights": fights, "machines": machines, "places": places, "music": music}
+GROUPS = {"guns": guns, "fights": fights, "machines": machines, "places": places, "music": music, "things": things}
 words = sys.argv[1:]
 WANTED = [w for w in words if w not in GROUPS]
 for name, make in GROUPS.items():

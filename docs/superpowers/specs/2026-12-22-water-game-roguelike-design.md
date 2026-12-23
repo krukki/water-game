@@ -90,7 +90,7 @@ The dome is failing. Water starts at ankle height in the lowest streets and rise
 | **Crack a vault** | Choice of strong chips | The noise calls a large group |
 | **Free a prisoner** | They fight beside you | They must survive to the dock for the full reward |
 | **Defuse a bomb** | Lots of salvage | It destroys the block if you fail |
-| **Cut the alarm relay** | Fewer enemies for a while | Guarded by an elite |
+| **Cut the alarm** | Nothing can ring it any more, and the cameras go dark (section 22) | Guarded by an elite |
 
 ## 6. Fighting
 
@@ -126,7 +126,7 @@ Usual groups are 5 to 15 enemies. Large fights have 20 to 50 at once.
 Black-market chips were suggested as the alternative to cards. The owner was told they would be used unless another option was preferred.
 
 - Pulled from elites, terminals and vaults, and slotted into your arm
-- You have six slots. With all six full, a new chip must replace an old one
+- There is no limit, and two of the same chip add up (section 22)
 - They are overclocked, so they burn out when the mission ends
 - Picking one up shows it on your arm in the world, without stopping the game **(proposal)**
 
@@ -172,7 +172,7 @@ Your body is the skill tree. Augmentations cost salvage and are permanent. Detai
 |---|---|---|
 | **Eyes** | Hacker | See enemies through walls, faster hacks, a second hack |
 | **Arms** | Gun | Faster reload, less recoil, a third gun |
-| **Spine** | Engineer | Stronger turret, a second turret, a seventh chip slot |
+| **Spine** | Engineer | Stronger turret, a second turret, more chips in the chests |
 | **Legs** | Movement | Dash, double jump, less slowed by water |
 
 Each part has a short path of upgrades that ends in one strong ability. Everything can be earned in time, so no choice is ever a mistake.
@@ -357,7 +357,7 @@ Characters, bosses, the people at the house and the rival divers come from one d
 - **Deals with the deep:** an idol offers a curse with a reward
 - **City events:** power cut, acid rain, gang war, or a leviathan that smashes the city
 - **Weapon fusion:** a bench joins your two guns into a new one
-- **Possession:** control an enemy, a security camera or a boss's cannon for a few seconds
+- **Possession:** control an enemy or a boss's cannon for a few seconds. Security cameras work as in section 22
 
 ### Around missions
 
@@ -518,3 +518,23 @@ The sea around the house and the market is thick. Rooms stay clear, because the 
 | Colour | The water colour of the district, brighter towards the surface |
 | Signs, canals, holograms and tanks | Hidden behind the windows of other halls too |
 | Pictures | `tests/views.tscn -- city windows` compares clear and murky water |
+
+## 22. Chests, bars, chips, the alarm and cameras
+
+The owner asked for all of this after playing. The numbers are proposals.
+
+| Topic | What was built |
+|---|---|
+| Chests and weapon chests | One press opens them. The lid flies up with light and its own sound. A chip or gun jumps out and lands in front of you, and coins fly to you |
+| Longer jobs | Hold E. A bar of 16 pieces fills with a sound that climbs. Let go, and it runs back with a sound of its own |
+| Sounds | Everything that you use has a sound while you work at it and one when it is done |
+| Chips | No limit. They float in light, always on a floor that you can reach |
+| Labels | A small black box with a green stripe hangs over each chip, gun and idol and always faces you. A coin turns at its left. Close by, it says what the thing does |
+| What you own | A row of coins at the right of the screen. Tab says what each one does |
+| Alarm | Rings for 18 seconds with a siren and red light. A group comes after 2.5 seconds and another 8.5 seconds later. Rung by cameras, vaults and goals |
+| Alarm post | One in every market. Holding E there stops the alarm for the rest of the Breach, also before it rings, and turns the cameras off |
+| Cameras | Each one sweeps a cone of light. It rings the alarm when it has seen you within 13 metres for 1.5 seconds, or longer if you crouch |
+| Against cameras | Go around, shoot the head for 4 salvage, or hold E at the box below it. Then it turns green and marks enemies within 24 metres, and marked enemies take 25% more damage |
+| Guns in your hands | They hang on springs. They kick, sway with your steps, drop when you land, hang low while you run and smoke when hot. Your left hand reaches for what you use |
+| Halls | Props, beams and cables end at the walls. Stairs, plants and chests have new models. Lanterns hang above your head |
+| Pictures | `tests/story.tscn` shows what happens when you use things |

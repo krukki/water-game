@@ -11,12 +11,21 @@ const SOUNDS := {
 	"pickup": [1, 0.35], "chip": [1, 0.5], "level": [1, 0.5], "deal": [1, 0.55], "alarm": [1, 0.4], "siren": [1, 0.45], "boss": [1, 0.9], "charge": [1, 0.55],
 	"hack": [1, 0.35], "power": [1, 0.5], "place": [1, 0.5], "tick": [1, 0.3], "ui": [1, 0.35], "win": [1, 0.6], "lose": [1, 0.6],
 	"lift": [1, 0.6], "chair": [1, 0.5], "arm": [1, 0.5], "board": [1, 0.45],
+	"done_chest": [1, 0.75], "done_crate": [1, 0.8], "leap": [1, 0.45], "settle_chip": [1, 0.5], "settle_gun": [1, 0.55], "settle_health": [1, 0.4], "coin": [3, 0.3],
+	"done_gun": [1, 0.5], "done_lift": [1, 0.4], "notch": [1, 0.32], "notch_back": [1, 0.34],
+	"work_valve": [1, 0.5], "work_terminal": [3, 0.42], "work_seal": [1, 0.5], "work_vault": [1, 0.45], "work_bomb": [1, 0.4], "work_prisoner": [1, 0.42], "work_relay": [1, 0.45],
+	"work_idol": [1, 0.55], "work_bench": [1, 0.42], "work_creature": [1, 0.45], "work_camera": [1, 0.4], "work_reactor": [1, 0.5], "work_dock": [1, 0.5], "work_revive": [1, 0.6],
+	"done_valve": [1, 0.65], "done_terminal": [1, 0.55], "done_seal": [1, 0.7], "done_vault": [1, 0.8], "done_bomb": [1, 0.55], "done_prisoner": [1, 0.6], "done_relay": [1, 0.7],
+	"done_bench": [1, 0.65], "done_creature": [1, 0.55], "done_camera": [1, 0.5], "done_reactor": [1, 0.7], "done_dock": [1, 0.65], "done_revive": [1, 0.6],
+	"alarm_start": [1, 0.75], "alarm_stop": [1, 0.55], "alarm_loop": [1, 0.42], "spot": [1, 0.35], "smash": [1, 0.65],
 	"creak": [3, 0.5], "pool": [1, 0.6], "under": [1, 0.75],
 	"market": [1, 0.55], "house": [1, 0.55], "tension": [1, 0.5], "engine": [1, 0.5], "music_fight": [1, 0.42], "music_house": [1, 0.42],
 }
-const LOOPS := ["market", "pool", "under", "house", "tension", "engine", "music_fight", "music_house"]
+const LOOPS := ["market", "pool", "under", "house", "tension", "engine", "music_fight", "music_house", "alarm_loop"]
+## These start and stop at once. All others fade.
+const SUDDEN := ["alarm_loop"]
 ## Repeats of these are left out when they come too close together.
-const APART := {"step": 90, "casing": 60, "fall": 60, "shout": 700, "hurt": 160, "bolt": 45, "splash": 110, "swim": 200}
+const APART := {"step": 90, "casing": 60, "fall": 60, "shout": 700, "hurt": 160, "bolt": 45, "splash": 110, "swim": 200, "coin": 28, "leap": 60, "settle_chip": 60}
 
 var spare: Array[AudioStreamPlayer] = []
 var spare_3d: Array[AudioStreamPlayer3D] = []
@@ -125,14 +134,15 @@ func _process(delta: float) -> void:
 	for name in loops:
 		var speaker: AudioStreamPlayer = loops[name]
 		var goal: float = goals[name] * SOUNDS[name][1] * (music_volume if name.begins_with("music") else 1.0)
-		var now := move_toward(db_to_linear(speaker.volume_db), goal, delta * 0.35)
+		var now := move_toward(db_to_linear(speaker.volume_db), goal, delta * (3.0 if name in SUDDEN else 0.35))
 		speaker.volume_db = linear_to_db(maxf(now, 0.0001))
 		if now > 0.001 and not speaker.playing:
 			speaker.play()
 		elif now <= 0.001 and speaker.playing:
 			speaker.stop()
 
-func play(name: String, at = null, volume := 1.0) -> void:
+## pitch: 0 is a little different every time.
+func play(name: String, at = null, volume := 1.0, pitch := 0.0) -> void:
 	if silent:
 		return
 	var now := Time.get_ticks_msec()
@@ -144,7 +154,7 @@ func play(name: String, at = null, volume := 1.0) -> void:
 		if not speaker.playing:
 			speaker.stream = _load(pick(name))
 			speaker.volume_db = linear_to_db(volume * SOUNDS[name][1])
-			speaker.pitch_scale = randf_range(0.95, 1.05)
+			speaker.pitch_scale = pitch if pitch > 0 else randf_range(0.95, 1.05)
 			if at != null:
 				speaker.position = at
 			speaker.play()

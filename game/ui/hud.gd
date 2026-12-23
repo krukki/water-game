@@ -104,8 +104,8 @@ func _draw() -> void:
 	_draw_top()
 	_draw_bottom()
 	_draw_focus(middle)
-	if run.player.puppet or run.player.camera_spot:
-		_text(Vector2(middle.x, 120), "%s   %.0f s   [Q] let go" % ["CAMERA" if run.player.camera_spot else "POSSESSING", run.player.puppet_left], 20, Color(0.4, 1, 0.6), 1)
+	if run.player.puppet:
+		_text(Vector2(middle.x, 120), "POSSESSING   %.0f s   [Q] let go" % run.player.puppet_left, 20, Color(0.4, 1, 0.6), 1)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.9, 0.5, 0.06))
 	if not run.over:
 		_draw_aim(middle)
@@ -156,6 +156,9 @@ func _draw_world() -> void:
 	for item in run.items:
 		if not item.goal and (item.marked > 0 or (item.kind == "bomb" and item.active)):
 			_marker(item.position + Vector3.UP * 1.6, EDGE, "%d s" % ceili(item.clock) if item.kind == "bomb" and item.active else "")
+	for item in run.cameras.all():
+		if item.notice > 0:
+			_draw_eye(item)
 	for each in goals.entries:
 		if goals.flown(each) == 1 and not each.done and not run.over:
 			_goal_mark(each)
@@ -166,7 +169,38 @@ func _on_screen(at: Vector3) -> Vector2:
 	var behind := run.eye.is_position_behind(at)
 	if behind:
 		spot = Vector2(size.x - spot.x, size.y - 100)
-	return spot.clamp(self.spot(60, 110), self.spot(1220, 540))
+	spot = spot.clamp(self.spot(60, 110), self.spot(1220, 505))
+	# At the right, the list of your goals and chips comes first.
+	var list := self.spot(985, card.below + 16)
+	if spot.x > list.x and spot.y < list.y:
+		if spot.x - list.x < list.y - spot.y:
+			spot.x = list.x
+		else:
+			spot.y = list.y
+	# And at the left what people say.
+	var said := 60.0
+	for each in messages:
+		said += 22 * break_lines(each.text).size()
+	if messages and spot.x < self.spot(430, 0).x and spot.y < self.spot(0, said + 16).y:
+		spot.y = self.spot(0, said + 16).y
+	return spot
+
+## How sure a camera is that it sees you. When the ring is full, the alarm rings.
+func _draw_eye(item: Item) -> void:
+	var at := _on_screen(Cameras.eye(item) + Vector3.UP * 0.6)
+	var ink := Cameras.YELLOW.lerp(Cameras.RED, item.notice)
+	var half := float(big(17))
+	draw_circle(at, half + 3, Color(0.02, 0.02, 0.05, 0.75))
+	draw_arc(at, half, 0, TAU, 32, Color(ink, 0.25), big(4))
+	draw_arc(at, half, -PI / 2, -PI / 2 + TAU * item.notice, 32, ink, big(4))
+	var lid := PackedVector2Array()
+	for i in 13:
+		lid.append(at + Vector2(lerpf(-1, 1, i / 12.0) * half * 0.62, -sin(i / 12.0 * PI) * half * 0.36))
+	for i in range(12, -1, -1):
+		lid.append(at + Vector2(lerpf(-1, 1, i / 12.0) * half * 0.62, sin(i / 12.0 * PI) * half * 0.36))
+	draw_polyline(lid, ink, big(2))
+	draw_circle(at, half * 0.2, ink)
+	_text(at + Vector2(0, half + big(16)), "SEEN" if item.notice > 0.6 else "CAMERA", big(12), ink, 1)
 
 func _diamond(middle: Vector2, half: float, colour: Color, full := true) -> void:
 	var shape := func(far: float) -> PackedVector2Array:
@@ -202,7 +236,7 @@ func _draw_goals() -> void:
 			continue
 		var y: float = 190 + head + each.row * 30
 		# A card needs the same place, and comes first.
-		var see := goals.seen(each) * (1 - card.fade)
+		var see := goals.seen(each)
 		if each.row == 0:
 			var title: String = "OBJECTIVES" if each.rows > 1 else "NEW OBJECTIVE"
 			_text(spot(640, 158 + head), title, big(22), Color(EDGE, see), 1)
@@ -229,7 +263,8 @@ func _draw_goals() -> void:
 		var see: float = minf(1, each.left) if each.done else 1.0
 		var ink := Color(0.45, 1, 0.6, see) if each.done else Color(GOLD, 1.0 if each.ready else 0.55)
 		var y := 134 + top * 22
-		_text(spot(1186, y), each.words, big(15), ink if each.done else Color(1, 1, 1, ink.a), 2)
+		var far := _text(spot(1186, y), each.room if not each.done else "", big(13), Color(EDGE, 0.8 * ink.a), 2)
+		_text(spot(1186, y) - Vector2(far + (big(9) if far > 0 else 0), 0), each.words, big(15), ink if each.done else Color(1, 1, 1, ink.a), 2)
 		if each.done:
 			draw_polyline([spot(1191, y - 6), spot(1195, y - 2), spot(1203, y - 11)], ink, big(2))
 		else:
@@ -251,6 +286,12 @@ func _draw_damage() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.5, 0.25, 0.7, minf(0.45, player.blind)))
 	if run.under_water():
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0.35, 0.42, 0.16))
+	if run.alarm_left > 0 and not run.over:
+		# Red light that comes and goes at the edges.
+		var much := (0.5 + 0.5 * sin(run.alarm_left * 7)) * minf(1, run.alarm_left)
+		for i in 7:
+			var far := big(9) * (7 - i)
+			draw_rect(Rect2(Vector2.ZERO, size).grow(-far / 2.0), Color(1, 0.08, 0.05, 0.055 * much), false, far)
 
 func _draw_top() -> void:
 	var clock := run.clock
@@ -267,7 +308,10 @@ func _draw_top() -> void:
 		_text(spot(640, 92), "Hold this place: %d s" % ceili(run.guard_left), big(20), GOLD, 1)
 	if not run.over:
 		_draw_goals()
-	if clock.water_warning():
+	_draw_chips()
+	if run.alarm_left > 0:
+		_draw_alarm()
+	elif clock.water_warning():
 		_text(spot(640, 109), "WATER RISING", big(16), Color(0.4, 0.85, 1), 1)
 	if _boss_shows():
 		var box := Rect2(spot(400, 120), spot(480, 14))
@@ -281,11 +325,59 @@ func _draw_top() -> void:
 		for line in break_lines(each.text):
 			_text(spot(78, y), line, big(16), Color(each.colour, minf(1, each.left)))
 			y += 22
-	_text(spot(1200, 66), "Salvage %d" % run.pot, big(20), Color(1, 0.8, 0.35), 2)
+	_text(spot(1200, 66), "Salvage %d" % maxi(0, run.pot - run.loot.in_the_air()), big(20), Color(1, 0.8, 0.35), 2)
 	if run.allies:
 		_text(spot(1200, 88), "shared with an ally" if run.allies.size() == 1 else "shared with %d allies" % run.allies.size(), big(14), SOFT, 2)
 	if run.event != "calm":
 		_text(spot(1200, 108), Data.EVENTS[run.event].name, big(15), Color(0.6, 1, 0.35) if run.acid else Color(1, 0.7, 0.4), 2)
+
+func _draw_alarm() -> void:
+	var on := fmod(run.alarm_left, 0.7) > 0.25
+	var box := Rect2(spot(640 - 92, 78), spot(184, 25))
+	draw_rect(box, Color(0.75, 0.05, 0.05, 0.85 if on else 0.45))
+	draw_rect(box, Run.ALARM_RED, false, big(2))
+	var next := 0.0
+	if run.alarm_waves:
+		next = run.alarm_waves.map(func(wave): return wave.left).min()
+	# The bar of a boss needs the place under the sign.
+	var short := _boss_shows() and next > 0
+	_text(spot(640, 97), "ALARM" if not short else "ALARM  %d s" % ceili(next), big(20), Color.WHITE if on else Color(1, 0.6, 0.55), 1)
+	if next > 0 and not short:
+		_text(spot(640, 119), "More enemies in %d s" % ceili(next), big(14), Color(1, 0.6, 0.5), 1)
+
+const ROW := 9
+## Every chip you own and every deal you made, as coins at the right side. Equal ones share a coin.
+func _draw_chips() -> void:
+	var own := owned()
+	var top := 134.0 + 22 * goals.entries.filter(func(each): return goals.flown(each) >= 1 or each.done).size() + 14
+	card.below = top + 20
+	if own.is_empty():
+		return
+	_text(spot(1203, top), "CHIPS %d" % run.chips.size(), big(13), EDGE, 2)
+	for i in own.size():
+		var each: Array = own[i]
+		var at := spot(1203 - 12 - (i % ROW) * 28, top + 19 + (i / ROW) * 29)
+		var what := Card.facts(each[0], each[1])
+		var fresh: bool = card.entry.get("id", "") == each[1] and card.entry.get("kind", "") == each[0]
+		var turn := card._turn() if fresh else 0.0
+		if fresh:
+			draw_circle(at, big(15 + 2 * sin(card.age * 9)), Color(what.colour, 0.22))
+		Card.coin(self, at, big(12), what.picture, what.colour, turn, 0.6 if fresh else 0.15)
+		if each[2] > 1:
+			_text(at + Vector2(big(11), big(14)), "x%d" % each[2], big(11), Color.WHITE, 2)
+	card.below = top + 19 + ((own.size() - 1) / ROW) * 29 + 18
+
+## What you own: [kind, id, how many].
+func owned() -> Array:
+	var found := []
+	for pair in [["chip", run.chips], ["deal", run.deals]]:
+		for id in pair[1]:
+			var same := found.filter(func(one): return one[0] == pair[0] and one[1] == id)
+			if same:
+				same[0][2] += 1
+			else:
+				found.append([pair[0], id, 1])
+	return found
 
 ## Every place for a gun, in the order of the number keys. One more shows as locked until you own the Third Arm.
 static func slots(run: Run) -> Array:
@@ -346,7 +438,6 @@ func _draw_bottom() -> void:
 	draw_rect(slot, Color(0.1, 0.12, 0.2, 0.85))
 	draw_rect(Rect2(slot.position, Vector2(slot.size.x * part, slot.size.y)), PINK)
 	_text(spot(66, 604), "SURGE %d" % run.level, big(14), PINK)
-	_text(spot(256, 604), "CHIPS %d/%d" % [run.chips.size(), run.build.of("chip_slots")], big(14), EDGE, 2)
 	var gun := player.gun()
 	var few: bool = gun.ammo * 4 <= gun.data.magazine
 	var ink := Color(1, 0.2, 0.4) if few else Color(0.85, 0.97, 1)
@@ -384,52 +475,100 @@ func _draw_bottom() -> void:
 		_text(spot(x + wide / 2, 682), "[%s]" % each[0] if ready else ("DOWN" if each[2] == INF else "%d s" % ceili(each[2])), big(12), EDGE if ready else Color(0.6, 0.65, 0.7), 1)
 		x += wide
 
+## What you can do here, and how far you are with it.
 func _draw_focus(middle: Vector2) -> void:
 	var words := ""
-	var part := 0.0
-	if run.offered_chip:
-		# The card above says what the new one does. These are the ones you can give for it.
-		draw_rect(Rect2(middle + Vector2(-big(280), big(56)), Vector2(big(560), big(38 + run.chips.size() * 24))), DIM)
-		_text(middle + Vector2(0, big(80)), "Slots full. Press a number to swap", big(16), EDGE, 1)
-		for i in run.chips.size():
-			var row := middle + Vector2(-big(264), big(106 + i * 24))
-			_dots(Card.PICTURES[run.chips[i]], row + Vector2(big(38), -big(6)), big(20) / 11.0, EDGE)
-			_text(row, "%d" % (i + 1), big(16), GOLD)
-			_text(row + Vector2(big(58), 0), "%s: %s" % [Data.CHIPS[run.chips[i]].name, Data.CHIPS[run.chips[i]].about], big(14))
-		return
-	if run.focus is Item:
-		words = "[E] %s" % run.focus.label
-		if run.focus.kind == "chip":
-			words = "[E] Take it"
-		elif run.focus.kind == "idol":
-			words = "[E] Make the deal"
-		if run.focus.kind == "gun" and run.player.guns.size() >= run.gun_slots():
-			words = "[E] Swap %s for %s" % [run.player.gun().data.name, Data.GUNS[run.focus.id].name]
-		part = run.focus.worked / run.focus.hold
-	elif run.focus is Diver:
-		if run.focus.down:
-			words = "[E] Pick up %s" % run.focus.title
-			part = run.focus.bleed / 2
-		elif run.focus.refused > 0:
-			words = "This invader will not talk now"
+	var press := false
+	var focus: Node3D = run.focus
+	var part := run.work_done()
+	# The bar goes back while you see it, also after you have walked away.
+	if part > 0 and focus != run.working:
+		focus = run.working
+	if focus is Item:
+		words = focus.label
+		press = focus.kind in Item.QUICK
+		if focus.kind == "idol":
+			words = "Make the deal"
+		elif focus.kind in ["chip", "gun"]:
+			# The box over it says it all.
+			return
+	elif focus is Diver:
+		if focus.down:
+			words = "Pick up %s" % focus.title
+		elif focus.refused > 0:
+			_text(Vector2(middle.x, middle.y + big(98)), "This invader will not talk now", big(17), SOFT, 1)
+			return
 		else:
-			words = "[E] Offer the invader a deal: finish together, split everything"
-	if words:
-		_text(Vector2(middle.x, middle.y + 92), words, 18, Color.WHITE, 1)
-		if part > 0:
-			_bar(Rect2(middle.x - 90, middle.y + 104, 180, 12), part, EDGE)
+			press = true
+			words = "Offer a deal: finish together, split everything"
+	if words == "":
+		return
+	var ink := STRIPE
+	var tall := 34 if press else 58
+	var wide := maxf(big(236), font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, big(17)).x + big(68))
+	var box := Rect2(middle + Vector2(-wide / 2, big(78)), Vector2(wide, big(tall)))
+	Card.frame(self, box, EDGE, 1, size.y / 720.0)
+	var key := Rect2(box.position + Vector2(big(14), big(7)), Vector2(big(21), big(20)))
+	var held: bool = run.player.controls.use and not press
+	draw_rect(key, Color.WHITE if held else ink)
+	_plain(key.position + Vector2(big(6), big(16)), "E", big(16), Card.INK)
+	_plain(box.position + Vector2(big(45), big(23)), words, big(17), Color.WHITE)
+	if press:
+		return
+	_draw_work(Rect2(box.position + Vector2(big(14), big(35)), Vector2(wide - big(66), big(14))), part, run.working != null and run.working.tended_last if part > 0 else true)
+	_plain(Vector2(box.end.x - big(45), box.position.y + big(47)), "%d%%" % roundi(part * 100) if part > 0 else "HOLD", big(13), Color.WHITE if part > 0 else SOFT)
+
+const STRIPE := Color(0.25, 1, 0.5)
+const BACK := Color(1, 0.5, 0.16)
+
+## Slanted pieces that light up one by one. When you let go they turn orange and go out again.
+func _draw_work(box: Rect2, part: float, rising: bool) -> void:
+	var many := Run.NOTCHES
+	var step := box.size.x / many
+	var lean := box.size.y * 0.45
+	var full := part * many
+	for i in many:
+		var left := box.position.x + i * step
+		var much := clampf(full - i, 0, 1)
+		var shape := PackedVector2Array([Vector2(left + lean, box.position.y), Vector2(left + step - big(3) + lean, box.position.y), Vector2(left + step - big(3), box.end.y), Vector2(left, box.end.y)])
+		draw_colored_polygon(shape, Color(0.1, 0.16, 0.2, 0.9))
+		if much <= 0:
+			continue
+		var ink := EDGE.lerp(STRIPE, i / float(many - 1)) if rising else BACK
+		var last := i == int(ceilf(full)) - 1
+		if last:
+			# The newest piece is the brightest, and glows.
+			ink = ink.lightened(0.45)
+			var glow := PackedVector2Array()
+			for point in shape:
+				glow.append(point + (point - Vector2(left + step / 2, box.get_center().y)) * 0.35)
+			draw_colored_polygon(glow, Color(ink, 0.25))
+			shape[1] = shape[0].lerp(shape[1], much)
+			shape[2] = shape[3].lerp(shape[2], much)
+			if much < 0.15:
+				continue
+		draw_colored_polygon(shape, ink)
+		draw_line(shape[0], shape[1], ink.lightened(0.5), big(2))
+
+## Words without a dark edge, for on a dark box.
+func _plain(at: Vector2, words: String, size: int, colour: Color) -> void:
+	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
 
 func _draw_build() -> void:
-	var rows := []
-	for id in run.chips:
-		rows.append([Data.CHIPS[id].name, Data.CHIPS[id].about, EDGE])
-	for id in run.deals:
-		rows.append([Data.DEALS[id].name, Data.DEALS[id].about, Color(1, 0.4, 0.7)])
-	if rows.is_empty():
-		rows.append(["No chips yet", "Open chests, crack the vault, and take them from elites", SOFT])
-	var box := Rect2(size.x / 2 - 300, 180, 600, 50 + rows.size() * 24)
-	draw_rect(box, Color(0.02, 0.025, 0.08, 0.92))
-	draw_rect(box, EDGE, false, 2)
-	_text(box.position + Vector2(18, 30), "YOUR CHIPS AND DEALS", 18, EDGE)
-	for i in rows.size():
-		_text(box.position + Vector2(18, 58 + i * 24), "%s: %s" % [rows[i][0], rows[i][1]], 15, rows[i][2])
+	var own := owned()
+	var two := own.size() > 11
+	var tall := maxi(1, ceili(own.size() / (2.0 if two else 1.0)))
+	var wide := 1120.0 if two else 620.0
+	var box := Rect2(spot(640 - wide / 2, 132), spot(wide, 56 + tall * 34))
+	Card.frame(self, box, EDGE, 1, size.y / 720.0)
+	_text(box.position + spot(22, 32), "YOUR CHIPS AND DEALS", big(18), EDGE)
+	if own.is_empty():
+		_text(box.position + spot(22, 66), "Nothing yet. Open chests, crack the vault, and take chips from elites", big(15), SOFT)
+	for i in own.size():
+		var each: Array = own[i]
+		var what := Card.facts(each[0], each[1])
+		var at := box.position + spot(22 + (i / tall) * 550, 60 + (i % tall) * 34)
+		Card.coin(self, at + spot(12, 0), big(13), what.picture, what.colour, 0)
+		var name: String = what.name + ("  x%d" % each[2] if each[2] > 1 else "")
+		var far := _text(at + spot(34, 6), name, big(15), what.colour)
+		_text(at + spot(34, 6) + Vector2(far + big(10), 0), what.about, big(14))

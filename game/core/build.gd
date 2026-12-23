@@ -6,7 +6,7 @@ const BASE := {
 	max_health = 100, speed = 1.0, jumps = 1, dash = 0, water_drag = 0.5, adrenal = 0.0, sight = 0,
 	hack_rate = 1.0, hack_count = 1, hack_damage = 1.0, possess = 8.0, shock_jumps = 0, puddles = 0, backdoor = 1.0, contagion = 0,
 	turrets = 1, turret_rate = 1.0, turret_health = 1.0, overwatch = 0.0, scrap_feed = 0, drones = 0,
-	chip_slots = 6, gun_slots = 2, crew_slots = 1, salvage = 1.0, surge = 1.0, loot = 0,
+	gun_slots = 2, crew_slots = 1, salvage = 1.0, surge = 1.0, loot = 0,
 	water_extra = 0.0, enemy_damage = 1.0, danger = 1.0,
 }
 const DAMAGE_PER_LEVEL := 0.09

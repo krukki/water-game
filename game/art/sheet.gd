@@ -31,17 +31,49 @@ func box(centre: Vector3, size: Vector3, colour: Color, scale := 1.0) -> void:
 			var middle := centre + normal * h[axis]
 			quad(middle - u - w, middle + u - w, middle + u + w, middle - u + w, normal, colour, scale)
 
-## A thin line between two places.
+## A square bar between two places, closed at both ends.
 func rope(from: Vector3, to: Vector3, thick: float, colour: Color) -> void:
-	var way := (to - from).normalized()
-	var side := way.cross(Vector3.UP).normalized() * thick / 2
-	var above := side.cross(way).normalized() * thick / 2
-	for pair in [[side, above], [above, side], [-side, above], [-above, side]]:
-		var out: Vector3 = pair[0]
-		var wide: Vector3 = pair[1]
-		quad(from + out - wide, to + out - wide, to + out + wide, from + out + wide, out.normalized(), colour)
+	_bar(from, to, thick, colour, 4)
 
-func show(on: Node3D, paint: Material, shadow := true) -> MeshInstance3D:
+## The same, but round enough for a hand.
+func pipe(from: Vector3, to: Vector3, thick: float, colour: Color) -> void:
+	_bar(from, to, thick, colour, 6)
+
+func _bar(from: Vector3, to: Vector3, thick: float, colour: Color, sides: int) -> void:
+	var way := (to - from).normalized()
+	var side := way.cross(Vector3.UP if absf(way.y) < 0.99 else Vector3.RIGHT).normalized()
+	var above := side.cross(way).normalized()
+	# How far a side lies from the middle, and half of its width.
+	var far := thick / 2
+	var half := far * tan(PI / sides)
+	var rim := []
+	for i in sides:
+		var turn := TAU * i / sides
+		var out := side * cos(turn) + above * sin(turn)
+		var wide := (above * cos(turn) - side * sin(turn)) * half
+		quad(from + out * far - wide, to + out * far - wide, to + out * far + wide, from + out * far + wide, out, colour)
+		rim.append(out * far - wide)
+	for end in [[from, -way], [to, way]]:
+		for i in range(0, sides, 2):
+			quad(end[0], end[0] + rim[i], end[0] + rim[(i + 1) % sides], end[0] + rim[(i + 2) % sides], end[1], colour)
+
+## A plank on its edge that may slope: from one place to another, so far below and above that line, and so thick.
+func board(from: Vector3, to: Vector3, below: float, above: float, thick: float, colour: Color) -> void:
+	var along := (to - from) * Vector3(1, 0, 1)
+	var side := along.normalized().cross(Vector3.UP).normalized()
+	var h := side * thick / 2
+	var low := Vector3.DOWN * below
+	var high := Vector3.UP * above
+	for way in [-1, 1]:
+		quad(from + h * way + low, to + h * way + low, to + h * way + high, from + h * way + high, side * way, colour)
+	var lean := (to - from).normalized().cross(side).normalized()
+	lean *= signf(lean.y)
+	quad(from - h + high, to - h + high, to + h + high, from + h + high, lean, colour)
+	quad(from - h + low, to - h + low, to + h + low, from + h + low, -lean, colour)
+	for end in [[from, -along.normalized()], [to, along.normalized()]]:
+		quad(end[0] - h + low, end[0] + h + low, end[0] + h + high, end[0] - h + high, end[1], colour)
+
+func show(on: Node3D, paint: Material, shadow := true, called := "") -> MeshInstance3D:
 	if v.is_empty():
 		return null
 	var arrays := []
@@ -57,5 +89,7 @@ func show(on: Node3D, paint: Material, shadow := true) -> MeshInstance3D:
 	shown.mesh = mesh
 	if not shadow:
 		shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if called:
+		shown.name = called
 	on.add_child(shown)
 	return shown

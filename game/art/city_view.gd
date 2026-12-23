@@ -68,7 +68,9 @@ void fragment() {
 	float band = smoothstep(0.93, 1.0, sin(world.y * 0.9 - TIME * 1.3));
 	float rim = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 1.5);
 	float shiver = 0.88 + 0.12 * step(0.1, fract(sin(floor(TIME * 9.0) * 12.9) * 43758.5));
-	ALBEDO = mix(colour.rgb, other.rgb, clamp(rim + band, 0.0, 1.0)) * (0.10 + 0.24 * line + 0.7 * rim + 0.5 * band) * shiver;
+	// Up close it fades, so that it never fills what you see.
+	float near = smoothstep(1.5, 9.0, -VERTEX.z);
+	ALBEDO = mix(colour.rgb, other.rgb, clamp(rim + band, 0.0, 1.0)) * (0.10 + 0.24 * line + 0.7 * rim + 0.5 * band) * shiver * near;
 }"
 ## Texture on top, on the sides, underneath, and a tint.
 const SKINS := {
@@ -151,8 +153,8 @@ func _sheet(name: String) -> Sheet:
 
 ## How many steps a tile of stairs has.
 const STEPS := 3
-## How thick a step is that hangs free.
-const SLAB := 0.34
+## How far the smooth underside of a flight lies below the line of its steps.
+const UNDER := 0.24
 
 ## The parts of a side that the next tile does not cover.
 func _open(bottom: float, top: float, x: int, z: int) -> Array:
@@ -197,7 +199,7 @@ func _tile(x: int, z: int) -> void:
 			continue
 		# A sloped tile is drawn as three steps.
 		var lean := rise.x + rise.y
-		# With nothing under them they are slabs, so that the flight is thin from below too.
+		# With nothing under it a flight is thin: only its steps are drawn here, and _add_flights closes it.
 		var hangs := top - bottom < 0.9 and not (i > 0 and pieces[i - 3] >= bottom - 0.001) and bottom > 0.05
 		for part in STEPS:
 			var from := Vector2(x, z)
@@ -209,9 +211,24 @@ func _tile(x: int, z: int) -> void:
 				from.y += float(part) / STEPS
 				to.y = from.y + 1.0 / STEPS
 			var height := top + lean * ((part + 0.5) / STEPS - 0.5)
-			_block(x, z, from, to, height - SLAB if hangs else bottom, height, skin, true, hangs, part, rise, hangs)
+			if hangs:
+				_step(from, to, height, rise, skin)
+			else:
+				_block(x, z, from, to, bottom, height, skin, true, false, part, rise)
 
-func _block(x: int, z: int, from: Vector2, to: Vector2, bottom: float, top: float, skin: Array, has_top: bool, has_bottom: bool, part_of := -1, rise := Vector2.ZERO, hangs := false) -> void:
+## One step of a flight that hangs free: its top, and the face under its front edge.
+func _step(from: Vector2, to: Vector2, height: float, rise: Vector2, skin: Array) -> void:
+	_flat(skin[0], from, to, height, Vector3.UP, Color.WHITE)
+	var out := Vector3(-signf(rise.x), 0, -signf(rise.y))
+	var a := from
+	var b := to
+	if rise.x > 0 or rise.y > 0:
+		b = Vector2(from.x, to.y) if rise.x else Vector2(to.x, from.y)
+	else:
+		a = Vector2(to.x, from.y) if rise.x else Vector2(from.x, to.y)
+	_upright(skin[1], a, b, height - absf(rise.x + rise.y) / STEPS, height, out, Color(0.8, 0.8, 0.86))
+
+func _block(x: int, z: int, from: Vector2, to: Vector2, bottom: float, top: float, skin: Array, has_top: bool, has_bottom: bool, part_of := -1, rise := Vector2.ZERO) -> void:
 	var shade := Color.WHITE * (0.94 + 0.06 * ((x * 7 + z * 3) % 3))
 	if has_top:
 		_flat(skin[0], from, to, top, Vector3.UP, shade)
@@ -230,17 +247,12 @@ func _block(x: int, z: int, from: Vector2, to: Vector2, bottom: float, top: floa
 			var other := top + (rise.x + rise.y) / STEPS * way
 			if other < top:
 				parts = [[other, top]]
-			elif hangs:
-				parts = [[bottom, bottom + other - top]]
 		else:
 			var nx := x + int(out.x)
 			var nz := z + int(out.z)
 			if nx < 0 or nz < 0 or nx >= City.WIDE or nz >= City.DEEP:
 				continue
 			parts = _open(bottom, top, nx, nz)
-			if hangs and across and way * (rise.x + rise.y) > 0:
-				# The next tile of the flight is higher, and as thin.
-				parts.append([bottom, bottom + absf(rise.x + rise.y) / STEPS])
 		for part in parts:
 			if part[1] - part[0] < 0.004:
 				continue
@@ -308,37 +320,78 @@ func _add_rails() -> void:
 			var at := func(along: float) -> Vector3:
 				var y: float = line[3] + line[2] * (along - 0.5)
 				return Vector3(along, y, line[1]) if line[0] else Vector3(line[1], y, along)
-			_rail(metal, at.call(from), at.call(places[i] + 1.0))
+			for part in city.parts(at.call(from) + Vector3.UP * 0.97, at.call(places[i] + 1.0) + Vector3.UP * 0.97, 0.05):
+				if part[0].distance_to(part[1]) > 0.4:
+					_rail(metal, part[0] - Vector3.UP * 0.97, part[1] - Vector3.UP * 0.97)
 			if i + 1 < places.size():
 				from = places[i + 1]
-	metal.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE))
+	metal.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), true, "Rails")
 
+## A round handrail, two thin wires under it, and a post with a foot every metre and a half.
 func _rail(metal: Sheet, from: Vector3, to: Vector3) -> void:
-	for height in [City.RAIL - 0.04, 0.52]:
-		metal.rope(from + Vector3.UP * height, to + Vector3.UP * height, 0.1, Color(0.5, 0.38, 0.16))
-	var many := maxi(1, ceili(Vector2(to.x - from.x, to.z - from.z).length() / 2))
+	metal.pipe(from + Vector3.UP * (City.RAIL - 0.03), to + Vector3.UP * (City.RAIL - 0.03), 0.075, Color(0.78, 0.74, 0.86))
+	for height in [0.36, 0.66]:
+		metal.pipe(from + Vector3.UP * height, to + Vector3.UP * height, 0.026, Color(0.5, 0.5, 0.62))
+	var many := maxi(1, roundi(Vector2(to.x - from.x, to.z - from.z).length() / 1.5))
 	for i in many + 1:
-		metal.box(from.lerp(to, float(i) / many) + Vector3.UP * 0.5, Vector3(0.08, 1.0, 0.08), Color(0.5, 0.52, 0.6))
+		# The ones at the ends stand just inside, so that two rails can meet in a corner.
+		var foot := from.lerp(to, clampf(float(i) / many, 0.03 / many, 1 - 0.03 / many))
+		metal.box(foot + Vector3.UP * 0.48, Vector3(0.05, 0.96, 0.05), Color(0.42, 0.42, 0.54))
+		metal.box(foot + Vector3.UP * 0.015, Vector3(0.14, 0.03, 0.14), Color(0.34, 0.34, 0.46))
 
 ## Beams and pipes under the roofs, and the frames of the freight.
 func _add_beams() -> void:
 	var steel := Sheet.new()
 	var pipes := Sheet.new()
-	for each in city.beams:
-		if each[3]:
-			pipes.rope(each[0], each[1], each[2], Color(0.62, 0.36, 0.42))
-			# A collar now and then.
-			var many := int(each[0].distance_to(each[1]) / 3.5)
-			for i in many:
-				pipes.box(each[0].lerp(each[1], (i + 0.5) / many), Vector3.ONE * each[2] * 1.5, Color(0.42, 0.4, 0.55))
-		else:
-			steel.rope(each[0], each[1], each[2] * 1.4, Color(0.42, 0.4, 0.55))
-	steel.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
-	pipes.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
+	for whole in city.beams:
+		if absf(whole[0].y - whole[1].y) > 1 and not whole[3] and _in_a_thing(whole[0], whole[1]):
+			continue
+		for part in city.parts(whole[0], whole[1], -0.03):
+			if absf(part[0].y - part[1].y) < 0.1 and _in_the_way(part[0], part[1]):
+				continue
+			_beam(steel, pipes, [part[0], part[1], whole[2], whole[3]])
+	steel.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Beams")
+	pipes.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Pipes")
 
-## A beam under each side of the stairs, and a strip of light on the edge of every step.
+## Whether furniture or something to use stands where this line goes.
+func _in_a_thing(from: Vector3, to: Vector3) -> bool:
+	var things := city.props.duplicate()
+	for item in run.items:
+		things.append([Looks.MODELS.get(item.kind, item.kind), item.position, roundi(item.rotation.y / PI * 2)])
+	for thing in things:
+		if Things.SIZE.has(thing[0]) and Things.area(Things.SIZE[thing[0]], thing[1], thing[2]).has_point(Vector2(from.x, from.z)):
+			if minf(from.y, to.y) < thing[1].y + Things.SIZE[thing[0]][4] and maxf(from.y, to.y) > thing[1].y + 0.1:
+				return true
+	return false
+
+## Whether you would walk into it with your head.
+func _in_the_way(from: Vector3, to: Vector3) -> bool:
+	for i in int(from.distance_to(to)) + 1:
+		var at := from.move_toward(to, i + 0.5)
+		var tile := city._tile(at.x, at.z)
+		for node in range(city.first[tile], city.first[tile] + city.many[tile]):
+			var room: float = at.y - city.nodes[node].y
+			if room > 0.4 and room < 2.1 and city.airy(at):
+				return true
+	return false
+
+func _beam(steel: Sheet, pipes: Sheet, each: Array) -> void:
+	if each[3]:
+		pipes.pipe(each[0], each[1], each[2], Color(0.62, 0.36, 0.42))
+		# A collar now and then.
+		var many := int(each[0].distance_to(each[1]) / 3.5)
+		var way: Vector3 = (each[1] - each[0]).normalized() * 0.09
+		for i in many:
+			var collar: Vector3 = each[0].lerp(each[1], (i + 0.5) / many)
+			pipes.pipe(collar - way, collar + way, each[2] * 1.4, Color(0.42, 0.4, 0.55))
+	else:
+		steel.rope(each[0], each[1], each[2] * 1.4, Color(0.42, 0.4, 0.55))
+
+## What makes a flight of its steps: a smooth plate under them, a plank along each side,
+## and on the edge of every step a strip of steel with a thin line of light in front.
 func _add_flights() -> void:
-	var beams := Sheet.new()
+	var planks := Sheet.new()
+	var plates := Sheet.new()
 	var strips := [Sheet.new(), Sheet.new(), Sheet.new()]
 	for i in city.flights.size():
 		var flight := city.flights[i]
@@ -347,22 +400,30 @@ func _add_flights() -> void:
 		var side := Vector3(absf(up.z), 0, absf(up.x))
 		var long: float = (box.size * Vector2(flight.way).abs()).length()
 		var wide: float = (box.size * Vector2(side.x, side.z)).length()
-		var middle := Vector3(box.get_center().x, 0, box.get_center().y)
-		var foot := middle - up * long / 2
+		var foot := Vector3(box.get_center().x, flight.from, box.get_center().y) - up * long / 2
 		var rise: float = flight.to - flight.from
-		if flight.thin:
-			for way in [-1, 1]:
-				var start: Vector3 = foot + side * way * (wide / 2 - 0.02)
-				var lower: Vector3 = Vector3.UP * (flight.from - 0.2)
-				for k in 3:
-					beams.rope(start + lower + up * 0.35 + Vector3.UP * (0.1 * k), start + lower + up * long + Vector3.UP * (rise - 0.18 + 0.1 * k), 0.16, Color(0.45, 0.42, 0.6))
+		var climb := up * long + Vector3.UP * rise
 		var many := int(long) * STEPS
+		var step := rise / many
+		if flight.thin:
+			# The plate starts where it comes out of the floor.
+			var start := (UNDER + 0.02) / rise
+			plates.quad(foot + climb * start - side * wide / 2 + Vector3.DOWN * UNDER, foot + climb * start + side * wide / 2 + Vector3.DOWN * UNDER, foot + climb + side * wide / 2 + Vector3.DOWN * UNDER, foot + climb - side * wide / 2 + Vector3.DOWN * UNDER, climb.cross(side).normalized() * signf(-climb.cross(side).y), Color(0.75, 0.75, 0.85))
+			for way in [-1, 1]:
+				var line: Vector3 = foot + side * way * (wide / 2 - 0.035)
+				for part in city.parts(line + Vector3.UP * 0.1, line + climb + Vector3.UP * 0.1):
+					planks.board(part[0] - Vector3.UP * 0.1, part[1] - Vector3.UP * 0.1, UNDER + 0.04, step / 2 + 0.05, 0.09, Color(0.4, 0.38, 0.54))
 		for k in many:
-			var at: Vector3 = foot + up * (long * k / many + 0.035) + Vector3.UP * (flight.from + rise * (k + 0.5) / many + 0.006)
-			strips[i % 3].box(at, side * (wide - 0.3) + up.abs() * 0.05 + Vector3.UP * 0.012, Color.WHITE)
-	beams.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE))
+			var edge := foot + up * (long * k / many) + Vector3.UP * (step * (k + 0.5))
+			for part in city.parts(edge - side * (wide / 2 - 0.08) + Vector3.UP * 0.1, edge + side * (wide / 2 - 0.08) + Vector3.UP * 0.1, 0, true):
+				var middle: Vector3 = (part[0] + part[1]) / 2 - Vector3.UP * 0.1
+				var across: Vector3 = side * part[0].distance_to(part[1])
+				planks.box(middle + up * 0.03 + Vector3.UP * 0.004, across + up.abs() * 0.06 + Vector3.UP * 0.012, Color(0.62, 0.6, 0.74))
+				strips[i % 3].box(middle - up * 0.006 - Vector3.UP * 0.012, across + up.abs() * 0.016 + Vector3.UP * 0.022, Color.WHITE)
+	planks.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), true, "Planks")
+	plates.show(self, Sea.painted("wall_shutter"), true, "Plates")
 	for i in 3:
-		strips[i].show(self, Paint.glow(palette.neon[i], 0.1 if dark else 1.1), false)
+		strips[i].show(self, Paint.glow(palette.neon[i], 0.1 if dark else 1.4), false, "Strips%d" % i)
 
 ## Lines of light along the edges of the galleries, and the names over the tunnels.
 func _add_glows() -> void:
@@ -371,9 +432,10 @@ func _add_glows() -> void:
 		var which: int = each[2] % palette.neon.size()
 		if not lines.has(which):
 			lines[which] = Sheet.new()
-		lines[which].rope(each[0], each[1], 0.09, Color.WHITE)
+		for part in city.parts(each[0], each[1], 0.02):
+			lines[which].rope(part[0], part[1], 0.09, Color.WHITE)
 	for which in lines:
-		lines[which].show(self, Paint.glow(palette.neon[which], 0.15 if dark else 4.0), false)
+		lines[which].show(self, Paint.glow(palette.neon[which], 0.15 if dark else 4.0), false, "Lines%d" % which)
 	var boards := Sheet.new()
 	for tunnel in city.tunnels:
 		for mouth in tunnel.mouths:
@@ -382,11 +444,31 @@ func _add_glows() -> void:
 			var out := Vector3(mouth.out.x, 0, mouth.out.y)
 			var at: Vector3 = mouth.at + Vector3.UP * (4.0 if not mouth.flat else 4.45) - out * (0.35 if not mouth.flat else 1.32)
 			var wide := there.length() * 0.36 + 0.6
+			# Where the hall is round it hangs a little further in, and never in a wall.
+			var side := out.cross(Vector3.UP)
+			for i in 40:
+				if _fits(at, side * wide / 2, 0.36, out * 0.1):
+					break
+				at -= out * 0.1
 			boards.box(at, Vector3(0.12, 0.66, wide) if mouth.out.x else Vector3(wide, 0.66, 0.12), Color(0.10, 0.09, 0.15))
+			for way in [-0.35, 0.35]:
+				var top: Vector3 = at + side * wide * way + Vector3.UP * 0.33
+				var up := city.ray(top, Vector3.UP, 5)
+				if up.distance < 4.9:
+					boards.rope(top, top + Vector3.UP * up.distance, 0.04, Color(0.3, 0.3, 0.4))
 			# And from inside, where you are about to come out.
 			_words(city.halls[mouth.hall].name, at + out * 0.08, atan2(out.x, out.z), _bright(palette.neon[mouth.hall % palette.neon.size()]), 0.0062 * minf(1, wide / (city.halls[mouth.hall].name.length() * 0.36 + 0.3)))
 			_words(there, at - out * 0.08, atan2(-out.x, -out.z), _bright(palette.neon[mouth.other % palette.neon.size()]), 0.0062)
-	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
+	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Names")
+
+## Whether a flat thing of twice this size has air at all its corners, in front and behind.
+func _fits(middle: Vector3, side: Vector3, high: float, out: Vector3) -> bool:
+	for x in [-1, 0, 1]:
+		for y in [-1, 1]:
+			for z in [-1, 1]:
+				if not city.airy(middle + side * x + Vector3.UP * high * y + out * z, 0.03):
+					return false
+	return true
 
 func _add_props() -> void:
 	var glows: Array = palette.neon
@@ -502,10 +584,20 @@ func _add_boards() -> void:
 		# No wider than the room that there is.
 		var room := minf(city.ray(at + out * 0.1, side, 20).distance, city.ray(at + out * 0.1, -side, 20).distance) * 1.8
 		var size := (0.012 if big else 0.0075) * clampf(room / (text.length() * (0.62 if big else 0.39) + 1.2), 0.3, 1.0)
+		# It moves off the wall where the hall is round, and gets smaller if that does not help.
+		var free: bool = city.ray(at - out * 0.05, -out, 6).distance > 3
+		var depth := out * (0.05 if free else 0.02)
+		for tries in 12:
+			var wide: float = (text.length() * 0.62 + 1.2) * size / 0.024 if big else text.length() * 36 * size / 2
+			var high: float = 0.95 * size / 0.012 if big else 36 * size
+			var moved := range(0, 1 if free else 12).filter(func(k): return _fits(at + out * (0.05 + k * 0.1), side * wide, high, depth))
+			if moved:
+				at += out * moved[0] * 0.1
+				break
+			size *= 0.88
 		_words(text, at + out * 0.03, turn, _bright(colour), size)
 		if not big or dark:
 			continue
-		var free: bool = city.ray(at - out * 0.05, -out, 6).distance > 3
 		if free:
 			_words(text, at - out * 0.03, turn + PI, _bright(colour), size)
 		var sheet := MeshInstance3D.new()
@@ -597,10 +689,10 @@ func _add_signs() -> void:
 		if not dark:
 			_lamp(middle + out * 1.7 - Vector3.UP * 0.35, colour, 10, 3.4)
 			signs.append({at = middle, colour = colour})
-	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
+	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Boards")
 
 func _neon(tubes: Sheet, colour: Color) -> void:
-	tubes.show(self, Paint.glow(colour, 0.15 if dark else 5.0), false)
+	tubes.show(self, Paint.glow(colour, 0.15 if dark else 5.0), false, "Neon")
 
 ## Brighter than white can be, so that it glows.
 func _bright(colour: Color) -> Color:
@@ -622,6 +714,21 @@ func _words(text: String, at: Vector3, turn: float, colour: Color, size: float) 
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	add_child(label)
 
+## True if what hangs down so far from here is above the heads of everyone who can walk near it.
+func _over_your_head(spot: Vector3, down: float) -> bool:
+	for step: Vector3 in [Vector3.ZERO, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		if spot.y - down - city.top_under(spot + step * 1.1) < 2.3:
+			return false
+	return true
+
+## Every doorway has a sign above it that you must be able to read.
+func _before_a_sign(spot: Vector3) -> bool:
+	for tunnel in city.tunnels:
+		for mouth in tunnel.mouths:
+			if absf(mouth.at.y + 3 - spot.y) < 3 and Vector2(mouth.at.x - spot.x, mouth.at.z - spot.z).length() < 3.5:
+				return true
+	return false
+
 ## Lines of lanterns, laundry and cables from one side of a hall to the other.
 func _add_cables() -> void:
 	var rope := Sheet.new()
@@ -637,9 +744,12 @@ func _add_cables() -> void:
 			var part := float(i) / many
 			var spot := a.lerp(b, part) + side * sin(part * 5 + a.x) * 0.3 - Vector3.UP * sin(part * PI) * minf(1.1, long * 0.05)
 			if i > 0:
-				rope.rope(before, spot, 0.05, Color(0.15, 0.12, 0.2))
+				for piece in city.parts(before, spot, 0.02, true):
+					rope.rope(piece[0], piece[1], 0.05, Color(0.15, 0.12, 0.2))
 			before = spot
-			if i == 0 or i == many:
+			if i == 0 or i == many or not _fits(spot - Vector3.UP * 0.8, side.normalized().cross(Vector3.UP) * 0.5, 0.75, side.normalized() * 0.3):
+				continue
+			if not _over_your_head(spot, 1.35) or _before_a_sign(spot):
 				continue
 			if not city.cables[at][2]:
 				if i % 3 == 2:
@@ -649,19 +759,24 @@ func _add_cables() -> void:
 			elif i % 4 != 0:
 				var colour: Color = [Color(0.5, 0.2, 0.32), Color(0.42, 0.4, 0.5), Color(0.2, 0.3, 0.55), Color(0.3, 0.2, 0.45)][i % 4]
 				cloths.box(spot - Vector3.UP * 0.6, Vector3(0.9 if absf(side.x) < 0.5 else 0.04, 1.1 + 0.2 * (i % 3), 0.04 if absf(side.x) < 0.5 else 0.9), colour)
-	rope.show(self, Paint.surface("rubber", Color.WHITE, Color.WHITE))
-	cloths.show(self, Paint.surface("cloth", Color.WHITE, Color.WHITE))
-	# Vines from the edges of the galleries.
-	var vines := []
+	rope.show(self, Paint.surface("rubber", Color.WHITE, Color.WHITE), true, "Cables")
+	cloths.show(self, Paint.surface("cloth", Color.WHITE, Color.WHITE), true, "Laundry")
+	# Ivy over the edges of the galleries, in a few thick bunches.
+	var ivy := []
 	for each in city.glows:
 		var long: float = each[0].distance_to(each[1])
 		if absf(fposmod(each[0].y, City.UP) - City.UP + 0.15) > 0.01 or long < 7:
 			continue
-		for i in int(long / 2.2):
-			if rng.randf() < 0.6:
-				vines.append(Transform3D(Basis(Vector3.RIGHT, PI) * Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(0.5, rng.randf_range(0.15, 0.42), 0.5)), each[0].lerp(each[1], rng.randf()) + Vector3.UP * 0.04))
-	if vines:
-		_many_of(Sea.mesh_of("kelp"), vines)
+		var way: Vector3 = (each[1] - each[0]) / long
+		for i in int(long / 6):
+			if rng.randf() < 0.65:
+				var middle: float = (i + rng.randf_range(0.2, 0.8)) * 6
+				for k in 3:
+					var spot: Vector3 = each[0] + way * (middle + (k - 1) * 0.42) + Vector3.UP * 0.1
+					if city.depth(spot) > 0.7 and city.ray(spot - Vector3.UP * 0.4, Vector3.DOWN, 9).distance > 3.6:
+						ivy.append(Transform3D(Basis(Vector3.UP, rng.randi() % 4 * PI / 2) * Basis.from_scale(Vector3(1, rng.randf_range(0.6, 1.15), 1)), spot))
+	if ivy:
+		_many_of(Sea.mesh_of("ivy"), ivy)
 
 func _add_lamps() -> void:
 	# When the power is cut, only the red lamps of the emergency lines still burn.
@@ -673,7 +788,7 @@ func _add_lamps() -> void:
 		_lamp(middle, colour, 11, 0.9 if dark else 3.0)
 		var strip := Sheet.new()
 		strip.box(middle + Vector3.UP * 0.85, Vector3(3, 0.12, 0.35) if room.out.y else Vector3(0.35, 0.12, 3), Color.WHITE)
-		strip.show(self, Paint.glow(colour, 1.0 if dark else 3.0), false)
+		strip.show(self, Paint.glow(colour, 1.0 if dark else 3.0), false, "ShopLight")
 	for each in city.lamps:
 		# Deep water throws its own colour on the walls.
 		var colour: Color = spare if dark else (Color(0.05, 0.9, 0.8) if each[0].y < 0 else palette.neon[each[1] % palette.neon.size()])
@@ -811,7 +926,10 @@ func _add_submarine() -> void:
 		ring.position = Vector3(door + 0.07, City.UP + 1.4, out)
 		ring.material_override = Paint.surface("metal", Color.WHITE, Color.WHITE) if each[2] == null else Paint.glow(each[2], 2.4)
 		add_child(ring)
-	_words("WAY OUT", Vector3(door + 0.4, City.UP + 3.2, out), PI / 2, Color(0.4, 1, 0.85), 0.009)
+	var sign := Vector3(door + 0.4, City.UP + 3.2, out)
+	while sign.x < door + 4 and not _fits(sign, Vector3(0, 0, 1.4), 0.3, Vector3(0.1, 0, 0)):
+		sign.x += 0.1
+	_words("WAY OUT", sign, PI / 2, Color(0.4, 1, 0.85), 0.009)
 
 static func submarine(skin: Dictionary) -> Node3D:
 	var root := Node3D.new()

@@ -38,6 +38,12 @@ func burst(at: Vector3, colour: Color, count: int) -> void:
 		var way := Vector3(randf_range(-1, 1), randf_range(-0.2, 1.3), randf_range(-1, 1)) * randf_range(1.5, 5.5)
 		_add(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * randf_range(0.05, 0.13)), at), colour, randf_range(0.2, 0.6), way, 9)
 
+## Sparks that shoot up out of something that opens.
+func fountain(at: Vector3, colour: Color, count: int) -> void:
+	for i in count:
+		var way := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 1.1 + Vector3.UP * randf_range(2.5, 6.5)
+		_add(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * randf_range(0.03, 0.09)), at), colour.lightened(randf() * 0.4), randf_range(0.4, 0.95), way, 9)
+
 ## An empty case that flies out of the gun. what: 0 is brass, 1 is a shotgun shell.
 func shell(at: Vector3, way: Vector3, what: int) -> void:
 	var size := Vector3(0.012, 0.012, 0.035) if what == 0 else Vector3(0.024, 0.024, 0.06)
@@ -67,6 +73,12 @@ func ring(at: Vector3, size: float, colour: Color, life: float) -> void:
 func puff(at: Vector3, colour: Color, size: float) -> void:
 	_add(Transform3D(Basis.from_scale(Vector3.ONE * randf_range(0.04, 0.10) * size), at), colour, randf_range(0.5, 1.1), Vector3(randf_range(-0.6, 0.6), randf_range(0.8, 2.0), randf_range(-0.6, 0.6)), -1.5)
 
+## Thin smoke out of a hot barrel, also right in front of your eyes.
+func smoke(at: Vector3) -> void:
+	_add(Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf())) * Basis.from_scale(Vector3.ONE * randf_range(0.006, 0.014)), at), Color(0.42, 0.45, 0.52), randf_range(0.35, 0.8), Vector3(randf_range(-0.06, 0.06), randf_range(0.18, 0.4), randf_range(-0.06, 0.06)), -0.2)
+	if sparks:
+		sparks[-1].shell = true
+
 ## A low ring of dust, where something heavy came down.
 func dust(at: Vector3, size: float) -> void:
 	for i in 12:
@@ -74,10 +86,10 @@ func dust(at: Vector3, size: float) -> void:
 		_add(Transform3D(Basis.from_scale(Vector3.ONE * randf_range(0.05, 0.11) * size), at + out * 0.35 * size + Vector3.UP * 0.08), Color(0.45, 0.5, 0.75), randf_range(0.25, 0.5), out * randf_range(1.5, 3.2) * size + Vector3.UP * 0.7, 2.0)
 
 ## Light that breaks out in straight lines.
-func rays(at: Vector3, colour: Color, count: int, far: float) -> void:
+func rays(at: Vector3, colour: Color, count: int, far: float, thick := 0.09, pale := 0.5) -> void:
 	for i in count:
 		var out := Vector3(randf_range(-1, 1), randf_range(-0.3, 1), randf_range(-1, 1)).normalized()
-		tracer(at, at + out * far * randf_range(0.6, 1.2), colour.lightened(0.5), randf_range(0.12, 0.3), 0.09)
+		tracer(at, at + out * far * randf_range(0.6, 1.2), colour.lightened(pale), randf_range(0.12, 0.3), thick)
 
 func muzzle(_who: Player) -> void:
 	flash = 0.05

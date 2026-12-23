@@ -26,7 +26,11 @@ func _ready() -> void:
 			for k in 20:
 				one.pose(0.1)
 		else:
-			one = Models.make(bits[0], Color(bits[1]) if bits.size() > 1 else Color(0.4, 1, 0.8))
+			one = Models.make(bits[0], Color(bits[1]) if bits.size() > 1 and bits[1] != "open" else Color(0.4, 1, 0.8))
+		# With "open" behind it, a chest shows what is in it.
+		var lid := one.find_child("lid", true, false)
+		if lid and bits[-1] == "open":
+			lid.rotation.x = -1.9
 		var turn := 200.0 if i < models.size() else 30.0
 		one.rotation_degrees.y = turn
 		one.position = Vector3((i % models.size() - (models.size() - 1) / 2.0) * tall * 1.0, 0 if i < models.size() else tall * 1.25, 0)

@@ -47,7 +47,7 @@ func test_bargain_depends_on_temper_and_trust() -> void:
 func test_builds_combine() -> void:
 	var plain := Build.new([], [], [], [], 0)
 	near(plain.of("damage"), 1, "plain damage")
-	near(plain.of("chip_slots"), 6, "six slots")
+	check(not plain.numbers.has("chip_slots"), "no end to the chips")
 	var strong := Build.new([], ["hollow_point"], [], [], 5)
 	check(strong.of("headshot") > plain.of("headshot"), "chip counts")
 	check(strong.of("damage") > plain.of("damage"), "surge counts")

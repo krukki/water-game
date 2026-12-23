@@ -228,6 +228,7 @@ func _process(delta: float) -> void:
 	elif stage == "breach" and run:
 		var player := run.player
 		Sfx.in_market(run.under_water(), run.clock.danger(), player.health / player.max_health, float(run.fighting()), run.near_water())
+		Sfx.loop("alarm_loop", 1.0 if run.alarm_left > 0 and not run.over else 0.0)
 		_hear_the_sea(delta)
 
 ## Now and then something large bends or sings, somewhere outside the glass.

@@ -91,6 +91,7 @@ func build(from: City, colours: Dictionary, no_power: bool) -> void:
 	_add_rings()
 	_add_mouths()
 	_add_belts()
+	_add_ribs()
 	_add_legs()
 
 ## A hull as the shaders know it: a capsule from a to b with its radius, or a box with -1 and half its size.
@@ -314,16 +315,28 @@ func _add_mouths() -> void:
 	# Square: two posts and a beam, on the inner side of the wall.
 	for gate in city.gates():
 		var at: Vector3 = gate.at
+		# Where the hall is round, only as much of it as there is hull around it.
 		for way in [-1, 1]:
-			frames.box(at + gate.side * way * (gate.half + 0.12) + Vector3.UP * gate.high / 2, Vector3(0.3, gate.high, 0.3), Color(0.5, 0.5, 0.62))
-			lines.box(at + gate.side * way * (gate.half - 0.05) + Vector3.UP * gate.high / 2 - gate.out * 0.12, Vector3(0.05, gate.high, 0.05), Color.WHITE)
-		frames.box(at + Vector3.UP * (gate.high + 0.1), gate.side.abs() * (gate.half * 2 + 0.5) + gate.out.abs() * 0.3 + Vector3.UP * 0.3, Color(0.5, 0.5, 0.62))
-		lines.box(at + Vector3.UP * (gate.high - 0.07) - gate.out * 0.12, gate.side.abs() * gate.half * 2 + gate.out.abs() * 0.05 + Vector3.UP * 0.05, Color.WHITE)
+			var post: Vector3 = at + gate.side * way * (gate.half + 0.12)
+			for part in city.parts(post, post + Vector3.UP * gate.high, 0.05):
+				frames.box((part[0] + part[1]) / 2, Vector3(0.3, part[0].distance_to(part[1]), 0.3), Color(0.5, 0.5, 0.62))
+			var line: Vector3 = at + gate.side * way * (gate.half - 0.05) - gate.out * 0.12
+			for part in city.parts(line, line + Vector3.UP * gate.high, 0.05):
+				lines.box((part[0] + part[1]) / 2, Vector3(0.05, part[0].distance_to(part[1]), 0.05), Color.WHITE)
+		var above: Vector3 = at + Vector3.UP * (gate.high + 0.1)
+		for part in city.parts(above - gate.side * (gate.half + 0.25), above + gate.side * (gate.half + 0.25), 0.05):
+			frames.box((part[0] + part[1]) / 2, gate.side.abs() * part[0].distance_to(part[1]) + gate.out.abs() * 0.3 + Vector3.UP * 0.3, Color(0.5, 0.5, 0.62))
+		above = at + Vector3.UP * (gate.high - 0.07) - gate.out * 0.12
+		for part in city.parts(above - gate.side * gate.half, above + gate.side * gate.half, 0.05):
+			lines.box((part[0] + part[1]) / 2, gate.side.abs() * part[0].distance_to(part[1]) + gate.out.abs() * 0.05 + Vector3.UP * 0.05, Color.WHITE)
 	_copies(_ring(0.09), _steel(), rims)
 	var light := Paint.glow(palette.neon[1], 0.12 if dark else 2.2)
 	_copies(_ring(0.010), light, lit)
-	frames.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
-	lines.show(self, light, false)
+	frames.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Frames")
+	lines.show(self, light, false, "FrameLines")
+
+## How far under the floor the middle of such a beam lies: only a low sill shows above it.
+const SILL := 0.27
 
 ## Beams around the hulls where the floors rest on them. They also hide the ends of the tiles.
 func _add_belts() -> void:
@@ -331,9 +344,9 @@ func _add_belts() -> void:
 	for shell in city.shells:
 		if shell.has("half"):
 			continue
-		var heights := [shell.low - 0.16]
+		var heights := [shell.low - SILL]
 		if shell.kind == "hall" and shell.r > 9:
-			heights.append(City.UP - 0.15)
+			heights.append(City.UP - SILL)
 		for y: float in heights:
 			var across := sqrt(shell.r * shell.r - pow(y - shell.a.y, 2)) + 0.02
 			var along: Vector3 = shell.b - shell.a
@@ -348,15 +361,76 @@ func _add_belts() -> void:
 				var to: Vector3 = path[(k + 1) % path.size()]
 				from.y = y
 				to.y = y
-				var middle := (from + to) / 2
-				var clear := city.shells.all(func(other): return other == shell or City.within(other, middle + Vector3.UP * 1.2) < -0.2)
-				# Only where there is a floor behind it.
-				var inner: Vector3 = middle.lerp(Vector3(clampf(middle.x, minf(shell.a.x, shell.b.x), maxf(shell.a.x, shell.b.x)), y, clampf(middle.z, minf(shell.a.z, shell.b.z), maxf(shell.a.z, shell.b.z))), 0.9 / across)
-				var held := absf(city.top_under(inner + Vector3.UP * 0.25) - (y + 0.15)) < 0.1
-				if clear and held and from.distance_to(to) > 0.01:
-					# Long sides get a post now and then.
-					steel.rope(from, to, 0.62, Color(0.5, 0.5, 0.62))
-	steel.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false)
+				# In short pieces, so that a long side ends where it comes into a hall.
+				var pieces := maxi(1, roundi(from.distance_to(to) / 0.5))
+				for piece in pieces:
+					_belt(steel, shell, from.lerp(to, float(piece) / pieces), from.lerp(to, float(piece + 1) / pieces), across)
+	steel.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Belts")
+
+func _belt(steel: Sheet, shell: Dictionary, from: Vector3, to: Vector3, across: float) -> void:
+	var y := from.y
+	var middle := (from + to) / 2
+	for other in city.shells:
+		if other != shell and City.within(other, middle + Vector3.UP * 1.2) > -0.2:
+			return
+	# Only where there is a floor behind it.
+	var inner := middle.lerp(Vector3(clampf(middle.x, minf(shell.a.x, shell.b.x), maxf(shell.a.x, shell.b.x)), y, clampf(middle.z, minf(shell.a.z, shell.b.z), maxf(shell.a.z, shell.b.z))), 0.9 / across)
+	if absf(city.top_under(inner + Vector3.UP * 0.36) - (y + SILL)) < 0.12 and from.distance_to(to) > 0.01:
+		steel.rope(from, to, 0.62, Color(0.5, 0.5, 0.62))
+
+## The square halls from outside: ribs, bands, corner posts and rows of small lit windows, so that they do not look like bare rock.
+func _add_ribs() -> void:
+	var steel := Sheet.new()
+	var lights := [Sheet.new(), Sheet.new(), Sheet.new()]
+	for i in city.shells.size():
+		var shell := city.shells[i]
+		if not shell.has("half"):
+			continue
+		var low: float = maxf(-9.0, shell.a.y - shell.half.y)
+		var high: float = shell.a.y + shell.half.y
+		var hall: bool = shell.kind == "hall"
+		for out: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+			var side := out.cross(Vector3.UP)
+			var wide: float = absf(side.dot(shell.half))
+			var face: Vector3 = Vector3(shell.a.x, 0, shell.a.z) + out * absf(out.dot(shell.half))
+			var many := maxi(2, roundi(wide * 2 / 3.2))
+			for k in many + 1:
+				var at := face + side * (-wide + wide * 2 * k / many) + out * 0.12
+				_rib(steel, i, at + Vector3.UP * low, at + Vector3.UP * high, 0.5 if k in [0, many] else 0.3)
+				if k == many or not hall:
+					continue
+				for y in range(3, int(high) - 1, 4):
+					if (k * 7 + y * 3 + i) % 5 > 2:
+						continue
+					var pane := at + side * wide / many + Vector3.UP * y - out * 0.06
+					if _outside(i, pane + out * 0.3, 0.8):
+						steel.box(pane, side.abs() * 1.5 + out.abs() * 0.1 + Vector3.UP * 0.66, Color(0.3, 0.3, 0.4))
+						lights[(k + i) % 3].box(pane + out * 0.04, side.abs() * 1.26 + out.abs() * 0.1 + Vector3.UP * 0.42, Color.WHITE)
+			for y: float in ([high - 0.25, City.UP - 0.2, -0.3] if hall else [high - 0.2, low + 0.2]):
+				if y < high:
+					_rib(steel, i, face - side * wide + out * 0.1 + Vector3.UP * y, face + side * wide + out * 0.1 + Vector3.UP * y, 0.36)
+	steel.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Ribs")
+	for i in 3:
+		lights[i].show(self, Paint.glow(palette.neon[i], 0.05 if dark else 1.1), false, "Panes%d" % i)
+
+func _outside(i: int, at: Vector3, room: float) -> bool:
+	for k in city.shells.size():
+		if k != i and City.within(city.shells[k], at) > -room:
+			return false
+	return true
+
+## A beam on the outside of one hull, but not where another one touches it.
+func _rib(steel: Sheet, i: int, from: Vector3, to: Vector3, thick: float) -> void:
+	var many := maxi(1, ceili(from.distance_to(to) / 0.25))
+	var start := -1
+	for k in many + 2:
+		if k <= many and _outside(i, from.lerp(to, minf(1, float(k) / many)), 0.3):
+			if start < 0:
+				start = k
+		elif start >= 0:
+			if k - 1 > start:
+				steel.rope(from.lerp(to, float(start) / many), from.lerp(to, float(k - 1) / many), thick, Color(0.44, 0.42, 0.56))
+			start = -1
 
 ## The halls lie in the sand. The tunnels hang between them on legs.
 func _add_legs() -> void:

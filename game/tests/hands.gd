@@ -193,14 +193,21 @@ func _go() -> void:
 	await _press(KEY_Q)
 	_check(me.puppet == null, "Q lets go")
 	run.remove(enemy)
-	# Swap a chip with the number keys.
-	for id in Data.CHIPS.keys().slice(0, 6):
-		run.take_chip(id)
+	# One press takes a chip, and one press opens a chest.
 	var chip: String = Data.CHIPS.keys()[8]
 	run.drop("chip", chip, me.place)
 	await _wait(0.15)
-	await _press(KEY_3)
-	_check(run.chips[2] == chip, "3 swaps the third chip")
+	await _press(KEY_E)
+	_check(chip in run.chips, "E takes the chip")
+	var chest := run.add_item("chest", "", "Open", me.place, 1.0)
+	me.look_at_point(chest.position)
+	await _wait(0.15)
+	await _press(KEY_E)
+	_check(not is_instance_valid(chest) or chest.done, "E opens a chest at once")
+	await _wait(1.0)
+	for item in run.items.duplicate():
+		if item.kind == "chip":
+			run.remove_item(item)
 	await _press(KEY_ESCAPE)
 	_check(get_tree().paused, "Escape pauses")
 	var left := run.clock.left

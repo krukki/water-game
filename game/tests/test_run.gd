@@ -195,21 +195,19 @@ func test_shock_spreads_in_water() -> void:
 	near(three.health, three.max_health, "dry neighbour is safe")
 	run.free()
 
-func test_seventh_chip_replaces_one() -> void:
+func test_there_is_room_for_every_chip() -> void:
 	var run := _run()
-	for id in Data.CHIPS.keys().slice(0, 6):
-		check(run.take_chip(id), "slot for %s" % id)
-	var extra: String = Data.CHIPS.keys()[7]
-	check(not run.take_chip(extra), "no seventh slot")
-	run.swap_chip(0, extra)
-	same(run.chips.size(), 6, "still six")
-	check(extra in run.chips, "new chip is in")
+	for id in Data.CHIPS:
+		run.take_chip(id)
+	same(run.chips.size(), Data.CHIPS.size(), "all of them")
+	var before := run.build.of("headshot")
+	check(run._new_chip() in Data.CHIPS, "there is always another one to find")
+	run.take_chip("hollow_point")
+	check(run.build.of("headshot") > before, "and a second one works on top of the first")
 	run.free()
 
 func test_a_chip_by_the_dock_does_not_stop_you_leaving() -> void:
 	var run := _run()
-	for id in Data.CHIPS.keys().slice(0, 6):
-		run.take_chip(id)
 	run.drop("chip", "contagion", run.player.place)
 	run.complete()
 	run.player.controls.use = true
@@ -552,15 +550,9 @@ func test_two_gun_slots_and_upgrades_for_more() -> void:
 	same(run.gun_slots(), 3, "slots with the chip")
 	run._take_gun("deagle")
 	same(run.player.guns.size(), 3, "three guns")
-	run.swap_chip(0, "ricochet")
-	same(run.player.guns.size(), 2, "no slot, no third gun")
-	check(run.player.held < 2, "still holding something")
-	same(run.items.filter(func(i): return i.kind == "gun" and i.id == "deagle").size(), 1, "it fell to the ground")
 	run.save.data.augmentations = ["quick_hands", "third_gun"]
 	run.refresh_build()
-	same(run.gun_slots(), 3, "slots with the Third Arm")
-	run.take_chip("holster")
-	same(run.gun_slots(), 4, "both together")
+	same(run.gun_slots(), 4, "slots with the Third Arm too")
 	run.free()
 
 func test_holding_the_key_swaps_guns_only_once() -> void:

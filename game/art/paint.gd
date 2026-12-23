@@ -82,6 +82,39 @@ static func flash() -> StandardMaterial3D:
 		kept.flash = paint
 	return kept.flash
 
+## Goes from nothing at the top to white at the bottom of the side of a cylinder, or the other way round.
+static func fading(down := false) -> GradientTexture2D:
+	var key := "fading_%s" % down
+	if not kept.has(key):
+		var steps := Gradient.new()
+		steps.set_color(0, Color(1, 1, 1, 1 if down else 0))
+		steps.set_color(1, Color(1, 1, 1, 0 if down else 1))
+		var made := GradientTexture2D.new()
+		made.gradient = steps
+		made.width = 4
+		made.height = 64
+		made.fill_from = Vector2(0, 0)
+		# The side of a cylinder uses the upper half of its picture.
+		made.fill_to = Vector2(0, 0.5)
+		kept[key] = made
+	return kept[key]
+
+## Light that hangs in the air. It hides nothing.
+static func ray(colour: Color, much: float) -> StandardMaterial3D:
+	var key := "ray_%s_%s" % [colour.to_html(), much]
+	if not kept.has(key):
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		paint.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		paint.disable_fog = true
+		paint.albedo_texture = fading()
+		paint.albedo_color = Color(colour, much)
+		kept[key] = paint
+	return kept[key]
+
 ## grainy: with the dots of a small picture in it, for lamps that you see from close by.
 static func glow(colour: Color, strength := 2.4, grainy := false) -> StandardMaterial3D:
 	var key := "glow_%s_%s_%s" % [colour.to_html(), strength, grainy]

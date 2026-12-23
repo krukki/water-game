@@ -220,36 +220,48 @@ func test_everything_you_can_pick_up_has_its_own_picture() -> void:
 			check(not seen.has("\n".join(picture)), "%s looks like %s" % [id, seen.get("\n".join(picture), "")])
 			seen["\n".join(picture)] = id
 
-func test_a_card_says_what_you_picked_up() -> void:
+func test_a_box_over_a_thing_says_what_it_does() -> void:
 	var root := _screen()
 	var run := _breach()
 	var hud := Hud.new()
 	root.add_child(hud)
 	hud.watch(run)
 	hud.card.step(0.1)
-	check(hud.card.entry.is_empty(), "nothing at first")
-	var chip := run.drop("chip", "ricochet", run.player.place + Vector3(1, 0, 0))
-	run.step(0.03)
-	hud.card.step(0.1)
-	same([hud.card.entry.get("id"), hud.card.taken], ["ricochet", false], "a chip at your feet")
+	check(hud.card.boxes.is_empty(), "nothing at first")
+	var ahead := Vector3.ZERO
+	for i in 16:
+		run.player.yaw = i * TAU / 16
+		ahead = run.city.walk(run.player.place, run.player.facing() * 2)
+		if ahead.distance_to(run.player.place) > 1.8:
+			break
+	var chip := run.drop("chip", "ricochet", ahead)
+	for i in 20:
+		run.step(0.03)
+		hud.card.step(0.03)
+	same(hud.card.boxes.size(), 1, "one box")
+	if hud.card.boxes:
+		var there: Dictionary = hud.card.boxes[0]
+		same(there.item, chip, "over the chip")
+		check(there.part > 0.9, "open, because you can take it")
+		check(there.box.size.x < root.size.x * 0.3, "not a big card any more: %s" % there.box.size)
+		check(Rect2(Vector2.ZERO, root.size).encloses(there.box), "on the screen: %s" % there.box)
 	run._finish_item(chip, run.player)
 	hud.card.step(0.1)
-	same([hud.card.entry.get("id"), hud.card.taken], ["ricochet", true], "taken")
+	check(hud.card.boxes.is_empty(), "gone with the chip")
+	same(hud.card.entry.get("id"), "ricochet", "it is shown at the side")
 	run.take_chip("contagion")
-	for i in 15:
-		run.step(0.1)
+	for i in 18:
 		hud.card.step(0.1)
 	same(hud.card.entry.get("id"), "contagion", "the next one waits its turn, but not for long")
 	for i in 60:
 		hud.card.step(0.1)
 	check(hud.card.entry.is_empty(), "and it goes away by itself")
-	run._take_gun("shotgun")
-	hud.card.step(0.1)
-	same(hud.card.entry.get("kind"), "gun", "guns too")
+	run.take_chip("contagion")
+	same(hud.owned(), [["chip", "ricochet", 1], ["chip", "contagion", 2]], "the list of what you own")
 	root.free()
 	run.free()
 
-func test_the_card_turns_like_a_coin_and_stays_out_of_the_way() -> void:
+func test_what_you_took_turns_like_a_coin_and_stays_out_of_the_way() -> void:
 	var root := _screen()
 	var run := _breach()
 	var hud := Hud.new()
@@ -262,11 +274,11 @@ func test_the_card_turns_like_a_coin_and_stays_out_of_the_way() -> void:
 		faces.append(hud.card.face())
 	check(faces.max() > 0.95 and faces.min() < -0.5, "it shows both sides: %.2f to %.2f" % [faces.min(), faces.max()])
 	var box := hud.card.box()
-	check(box.size.x > root.size.x * 0.3 and box.size.y > root.size.y * 0.18, "big: %s" % box.size)
-	check(box.end.y < root.size.y * 0.47, "above the aim")
+	check(box.position.x > root.size.x * 0.6, "at the side: %s" % box)
 	for kind in [["chip", Data.CHIPS], ["deal", Data.DEALS], ["power", Data.POWERS], ["gun", Data.GUNS]]:
 		for id in kind[1]:
 			var lines := hud.card.lines(Card.facts(kind[0], id).about)
-			check(lines.size() <= 3, "%s fits: %s" % [id, lines])
+			check(lines.size() <= 4, "%s fits: %s" % [id, lines])
 	root.free()
 	run.free()
+

@@ -179,7 +179,7 @@ func bazaar(p: Plot) -> void:
 		p.cable(Vector3(x, 9.2, 3.4), Vector3(x + 0.6, 9.2, 24.6), int(x) % 3 == 0)
 	p.words("BREATHE NOW, PAY LATER", Vector3(15, 10.4, 14), E, true)
 	p.words("SLEEP IS DEBT", Vector3(26, 11.4, 14), E, true)
-	p.ornament("angler", Vector3(36, 10.6, 14), 2.0, W)
+	p.ornament("angler", Vector3(36, 11.2, 14), 1.3, W)
 	p.city.leak = Rect2(p.box(14, 7, 28, 14))
 	p.chest([[15, 0, 4], [38, 0, 5], [17, 0, 24], [40, 0, 24], [8, 0, 10]])
 	p.chest([[14, UP, 6], [37, UP, 5], [18, UP, 22], [45, UP, 7], [30, UP, 23]])
@@ -404,7 +404,7 @@ func greenhouse(p: Plot) -> void:
 		p.block(spot[0], spot[1], spot[2], spot[3], 0, 0.8, "brick")
 		for x in range(spot[0], spot[0] + spot[2], 2):
 			for z in range(spot[1], spot[1] + spot[3], 2):
-				p.ornament("kelp", Vector3(x + 0.8, 0.7, z + 0.8), 0.34 + 0.05 * ((x * 3 + z) % 4))
+				p.ornament("fern", Vector3(x + 0.8, 0.78, z + 0.8), 0.75 + 0.12 * ((x * 3 + z) % 4))
 	p.deck(12, 1, 4, 26, "grate")
 	p.stairs(16, 9, 2, 8, S)
 	p.deck(16, 17, 2, 2, "grate")

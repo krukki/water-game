@@ -20,6 +20,9 @@ var ghost := false
 var greeted := false
 var spite := 0.0
 var bleed := 0.0
+## Whether someone helps them up in this step.
+var tended := false
+var tended_last := false
 
 func setup(level_now: int, gun_id: String) -> void:
 	level = level_now

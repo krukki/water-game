@@ -49,7 +49,7 @@ const AUGMENTATIONS := {
 	"steady": {part = "arms", name = "Steady Frame", cost = 240, about = "35% less recoil, and 10% more damage", mods = {recoil = -0.35, damage = 0.1}},
 	"tough_turret": {part = "spine", name = "Plated Turret", cost = 60, about = "Turrets are twice as tough", mods = {turret_health = 1.0}},
 	"second_turret": {part = "spine", name = "Twin Mount", cost = 140, about = "Place a second turret", mods = {turrets = 1}},
-	"seventh_chip": {part = "spine", name = "Spare Socket", cost = 280, about = "A seventh chip slot, and a second crew member", mods = {chip_slots = 1, crew_slots = 1}},
+	"seventh_chip": {part = "spine", name = "Spare Socket", cost = 280, about = "More chips in the chests, and a second crew member", mods = {loot = 1, crew_slots = 1}},
 	"dash": {part = "legs", name = "Piston Dash", cost = 60, about = "Slide twice in a row, also in the air", mods = {dash = 1}},
 	"double_jump": {part = "legs", name = "Bubble Jump", cost = 120, about = "Jump again in the air", mods = {jumps = 1}},
 	"sea_legs": {part = "legs", name = "Sea Legs", cost = 240, about = "Water hardly slows you, and you run faster", mods = {water_drag = -0.35, speed = 0.12}},
@@ -180,7 +180,7 @@ const EXTRAS := {
 	"vault": {name = "Crack the vault", about = "Loud. A large group will come"},
 	"bomb": {name = "Defuse the bomb", about = "Lots of salvage, if you are quick"},
 	"prisoner": {name = "Free the prisoner", about = "They will fight beside you"},
-	"relay": {name = "Cut the alarm relay", about = "Fewer enemies for a while"},
+	"relay": {name = "Cut the alarm", about = "Nothing can ring it any more, and the cameras go dark"},
 }
 
 static func fuse(a: String, b: String) -> Dictionary:

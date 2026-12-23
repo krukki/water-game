@@ -30,7 +30,6 @@ var since_hurt := 99.0
 var puppet: Body
 var puppet_left := 0.0
 var puppet_wait := 0.0
-var camera_spot: Item
 var bot: Bot
 var kick := Vector2.ZERO
 var slide := Vector3.ZERO
@@ -64,10 +63,7 @@ func _input(event: InputEvent) -> void:
 
 func _key(key: Key) -> void:
 	if key >= KEY_1 and key <= KEY_7:
-		if run.offered_chip:
-			run.swap_offered(key - KEY_1)
-		else:
-			hold(key - KEY_1)
+		hold(key - KEY_1)
 		return
 	match key:
 		KEY_SPACE: controls.jump = true
@@ -82,7 +78,7 @@ func _key(key: Key) -> void:
 			if run.crew:
 				run.say("Crew: following" if run.crew[0].follow else "Crew: holding here")
 		KEY_Q:
-			if puppet or camera_spot:
+			if puppet:
 				run.release()
 			else:
 				var enemy := run.aimed_enemy()
@@ -149,7 +145,7 @@ func tick(delta: float) -> void:
 		kick -= part
 	for each in guns:
 		each.tick(delta, run.build)
-	if puppet or camera_spot:
+	if puppet:
 		_play_puppet(delta)
 	else:
 		_walk(delta)
@@ -167,7 +163,7 @@ func tick(delta: float) -> void:
 func _duck(delta: float) -> void:
 	var sliding := slide.length() > 4.5 and on_floor
 	lean = move_toward(lean, 1.0 if sliding else 0.0, delta * 7)
-	var bent: bool = (sliding or controls.crouch or not _room_to_stand()) and not puppet and not camera_spot
+	var bent: bool = (sliding or controls.crouch or not _room_to_stand()) and not puppet
 	low = move_toward(low, 1.0 if bent else 0.0, delta * 11)
 	tall = lerpf(TALL, CROUCHED, low)
 
@@ -286,11 +282,7 @@ func _floor(x: float, z: float, feet: float) -> float:
 func _play_puppet(delta: float) -> void:
 	puppet_left -= delta
 	puppet_wait -= delta
-	if camera_spot:
-		for other in run.bodies:
-			if other is Enemy and run.city.sees(run.view_from(), other.chest()):
-				other.marked = 20
-	elif not is_instance_valid(puppet) or not puppet.alive:
+	if not is_instance_valid(puppet) or not puppet.alive:
 		run.release()
 		return
 	else:
@@ -317,4 +309,4 @@ func soften(amount: float, _from: Body, _head: bool) -> float:
 	return amount
 
 func pull() -> float:
-	return 0.7 if puppet or camera_spot else 1.25
+	return 0.7 if puppet else 1.25

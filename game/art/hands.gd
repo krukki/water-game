@@ -21,8 +21,23 @@ var last_ammo := 0
 var last_yaw := 0.0
 var last_pitch := 0.0
 var lag := Vector2.ZERO
-var punch := 0.0
-var spin := 0.0
+## The gun hangs on springs: where they are, and how fast they move. Every shot, step and landing pushes them.
+var push_at := Vector3.ZERO
+var push_way := Vector3.ZERO
+var bend_at := Vector3.ZERO
+var bend_way := Vector3.ZERO
+## How hot the barrel is. It smokes when you stop.
+var heat := 0.0
+## How far the gun hangs down while you run, from 0 to 1.
+var hurry := 0.0
+## How far the left hand reaches out to something, from 0 to 1.
+var reach := 0.0
+var busy := 0.0
+var touched := 0
+## Seconds since you did anything. After a while you look at your gun.
+var bored := 0.0
+var in_the_air := false
+var last_fall := 0.0
 var since_shot := 9.0
 var drawn := 0.0
 var aim := 0.0
@@ -129,7 +144,11 @@ func _build() -> void:
 	last_ammo = gun.ammo
 	since_shot = 9
 	heard = 1
-	punch = 0
+	push_at = Vector3.ZERO
+	push_way = Vector3.ZERO
+	bend_at = Vector3.ZERO
+	bend_way = Vector3.ZERO
+	bored = 0
 	drawn = 0
 
 ## The value at one moment of a list of [moment, value], easing between them.
@@ -146,9 +165,26 @@ static func at(moment: float, keys: Array) -> Variant:
 func _process(delta: float) -> void:
 	move(delta)
 
+## Pushes the springs: along, and around.
+func _knock(along: Vector3, around: Vector3) -> void:
+	push_way += along
+	bend_way += around
+
+## Stiff springs that swing over once and then rest.
+func _swing(delta: float) -> void:
+	var steps := maxi(1, ceili(delta / 0.008))
+	var dt := delta / steps
+	for i in steps:
+		push_way += (push_at * -420 - push_way * 25) * dt
+		push_at += push_way * dt
+		bend_way += (bend_at * -330 - bend_way * 20) * dt
+		bend_at += bend_way * dt
+	push_at = push_at.limit_length(0.16)
+	bend_at = bend_at.limit_length(0.6)
+
 func move(delta: float) -> void:
 	var player := run.player
-	visible = not player.puppet and not player.camera_spot and player.alive
+	visible = not player.puppet and player.alive
 	if gun != player.gun():
 		gun = player.gun()
 		_build()
@@ -156,8 +192,10 @@ func move(delta: float) -> void:
 	since_shot += delta
 	if gun.ammo < last_ammo:
 		since_shot = 0
-		punch = minf(punch + hold.punch, hold.punch * 1.7)
-		spin = randf_range(-1, 1)
+		var hard: float = hold.punch * (1 - 0.35 * aim)
+		var side := randf_range(-1, 1)
+		_knock(Vector3(side * 0.12, 0.28, 1.75) * hard, Vector3(3.3 * (1 - 0.55 * aim), 0.7 * side, 1.5 * side) * hard)
+		heat = minf(1.6, heat + 0.16 * hold.punch)
 		star.rotation.z = randf() * TAU
 		star.scale = Vector3.ONE * randf_range(0.8, 1.25) * (1.5 if hold.punch > 1.5 else 1.0)
 		pumped = false
@@ -166,9 +204,9 @@ func move(delta: float) -> void:
 	last_ammo = gun.ammo
 	star.visible = since_shot < 0.045
 	light.light_energy = 3.2 if since_shot < 0.05 else 0.0
-	punch = lerpf(punch, 0, minf(1, 11 * delta))
-	drawn = minf(1, drawn + delta * 4.5)
+	drawn = minf(1, drawn + delta * 3.4)
 	aim = player.aiming
+	_feel(player, delta)
 
 	# The hands trail behind when you look around, and swing when you walk.
 	var turned := Vector2(wrapf(player.yaw - last_yaw, -PI, PI), player.pitch - last_pitch)
@@ -177,20 +215,39 @@ func move(delta: float) -> void:
 	lag = (lag + turned * 0.35).limit_length(0.12).lerp(Vector2.ZERO, minf(1, 10 * delta))
 	var steady := 1.0 - 0.8 * aim
 	var going := clampf(player.moved / 6, 0, 1.3)
-	var sway := Vector3(sin(player.stride * 1.1) * 0.016, -absf(cos(player.stride * 1.1)) * 0.018, 0) * going
-	sway += Vector3(sin(Time.get_ticks_msec() * 0.0011) * 0.002, sin(Time.get_ticks_msec() * 0.0017) * 0.003, 0)
+	var beat := player.stride * 1.1
+	var breath := Time.get_ticks_msec() * 0.001
+	# An eight on its side, with the weight on each step.
+	var sway := Vector3(sin(beat) * 0.020, -absf(cos(beat)) * 0.020, absf(sin(beat)) * 0.010) * going
+	sway += Vector3(sin(breath * 0.9) * 0.0022, sin(breath * 1.7) * 0.0042, 0)
 	sway.y -= clampf(player.fall_speed * 0.006, -0.05, 0.05) if not player.on_floor else 0.0
+	var roll := Vector3(cos(beat * 2) * 0.012, sin(beat) * 0.020, sin(beat) * 0.034) * going + Vector3(sin(breath * 1.7 - 0.6) * 0.005, 0, sin(breath * 0.9) * 0.006)
 	var place: Vector3 = hold.at.lerp(hold.sights, smoothstep(0, 1, aim)) + sway * steady + Vector3(lag.x * 0.35, -lag.y * 0.35, 0) * steady
 	var turn: Vector3 = (hold.turn as Vector3).lerp(Vector3.ZERO, aim)
 	turn += Vector3(-lag.y * 0.9, lag.x * 0.9 - player.controls.move.x * 0.02, lag.x * 0.8 - player.controls.move.x * 0.05) * steady
 	turn.z += 0.45 * player.lean + 0.10 * player.low
 	place += Vector3(-0.04, 0.02, 0) * player.lean
-	place += Vector3(0, 0.010 * punch, 0.045 * punch)
-	turn += Vector3(0.11 * punch * (1 - 0.6 * aim), 0.02 * spin * punch, 0.05 * spin * punch)
-	place.y -= 0.35 * pow(1 - drawn, 2)
-	turn.x -= 0.9 * pow(1 - drawn, 2)
+	turn += roll * steady
+	# While you run the gun hangs lower, across your chest.
+	place += Vector3(-0.035, -0.045, 0.045) * hurry
+	turn += Vector3(-0.20, 0.34, 0.16) * hurry
+	# And it gives way while your other hand is busy.
+	place += Vector3(0.05, -0.085, 0.06) * maxf(busy, reach * 0.55)
+	turn += Vector3(-0.22, 0.20, -0.30) * maxf(busy, reach * 0.55)
+	# After a long rest you turn it over and look at it.
+	var look: float = at(fmod(bored, 16.0), [[9.0, 0.0], [9.7, 1.0], [11.0, 1.0], [11.8, -0.75], [13.0, -0.75], [13.8, 0.0]])
+	place += Vector3(-0.07, 0.045, 0.05) * absf(look)
+	turn += Vector3(0.16, 0.55, 0.62) * look
+	# It comes up in a curve, goes a little too far, and settles.
+	var up := 1 - drawn
+	var late := sin(clampf(drawn, 0, 1) * PI)
+	place += Vector3(0.10, -0.42, 0.10) * pow(up, 2.2) + Vector3(0, 0.022, 0) * late * drawn
+	turn += Vector3(-1.05, -0.35, 0.75) * pow(up, 2) + Vector3(0.10, 0, -0.06) * late * drawn
 	var back := _slide_after_shot(hold.slide)
-	var left := Vector3.ZERO
+	if since_shot > 1 and kind != "shotgun" and gun.reloading <= 0:
+		# A look into the chamber.
+		back = maxf(back, at(drawn, [[0.45, 0.0], [0.62, hold.slide * 0.7], [0.70, hold.slide * 0.7], [0.80, 0.0]]))
+	var left := Vector3(-0.05, 0.07, -0.17) * reach + Vector3(-0.07, 0.035 + 0.012 * sin(breath * 11), -0.12) * busy
 	var left_turn := Vector3.ZERO
 	var mag := Vector3.ZERO
 	parts.mag.visible = kind != "shotgun"
@@ -236,8 +293,39 @@ func move(delta: float) -> void:
 	parts.mag.position = rest.mag + mag
 	parts.handL.position = rest.handL + left
 	parts.handL.rotation = left_turn
-	shown.position = shown.position.lerp(place, minf(1, 26 * delta))
-	shown.rotation = shown.rotation.lerp(turn, minf(1, 24 * delta))
+	calm_at = calm_at.lerp(place, minf(1, 24 * delta)) if posed else place
+	calm_turn = calm_turn.lerp(turn, minf(1, 20 * delta)) if posed else turn
+	posed = true
+	# The springs come on top, so that a shot is felt at once.
+	shown.position = calm_at + push_at
+	shown.rotation = calm_turn + bend_at
+
+var calm_at := Vector3.ZERO
+var calm_turn := Vector3.ZERO
+var posed := false
+
+## Everything that you do pushes the gun a little.
+func _feel(player: Player, delta: float) -> void:
+	if player.on_floor and in_the_air:
+		_knock(Vector3(0, -0.10 * clampf(last_fall, 0, 14) * 0.5, 0), Vector3(-0.16 * clampf(last_fall, 0, 14) * 0.5, 0, 0.3 * randf_range(-1, 1)))
+	elif not player.on_floor and not in_the_air and player.fall_speed > 1:
+		_knock(Vector3(0, -0.30, 0.1), Vector3(0.9, 0, 0))
+	in_the_air = not player.on_floor
+	last_fall = maxf(0, -player.fall_speed)
+	if run.touched != touched:
+		touched = run.touched
+		reach = 1.0
+		_knock(Vector3(0, -0.15, 0.1), Vector3(-0.5, 0.6, 0))
+	reach = move_toward(reach, 0, delta * 3.2)
+	var at_work: bool = is_instance_valid(run.working) and run.working.tended_last
+	busy = move_toward(busy, 1.0 if at_work else 0.0, delta * 5)
+	var free: bool = since_shot > 0.5 and gun.reloading <= 0 and aim < 0.05 and not player.controls.fire
+	hurry = move_toward(hurry, clampf((player.moved - 6.2) / 2.2, 0, 1) if free and player.on_floor and player.lean < 0.1 else 0.0, delta * (4 if free else 9))
+	bored = bored + delta if free and player.moved < 0.3 and busy == 0 and lag.length() < 0.01 and drawn >= 1 else 0.0
+	heat = maxf(0, heat - delta * 0.55)
+	if heat > 0.35 and since_shot > 0.12 and is_inside_tree() and randf() < heat * 30 * delta:
+		run.fx.smoke(parts.muzzle.global_position)
+	_swing(delta)
 
 ## What you hear while reloading: each sound belongs to a moment of the animation.
 const CUES := [[0.14, "mag_out"], [0.52, "mag_in"], [0.77, "rack"]]
@@ -247,6 +335,13 @@ func _hear(now: float) -> void:
 	for cue in SHELL_CUES if kind == "shotgun" else CUES:
 		if heard < cue[0] and now >= cue[0]:
 			Sfx.play(cue[1])
+			# You see and feel what you hear.
+			match cue[1]:
+				"mag_out": _knock(Vector3(0, -0.16, 0), Vector3(-0.7, 0, 0.6))
+				"mag_in": _knock(Vector3(0, 0.55, 0), Vector3(1.5, 0, -0.5))
+				"rack": _knock(Vector3(0, 0, 0.30), Vector3(0.9, 0.4, 0))
+				"shell_in": _knock(Vector3(0, 0.22, -0.08), Vector3(0.6, 0, 0.3))
+				"pump": _knock(Vector3(0, -0.1, 0.5), Vector3(0.9, 0, 0))
 	heard = now
 
 func _slide_after_shot(far: float) -> float:
@@ -256,6 +351,7 @@ func _slide_after_shot(far: float) -> float:
 			pumped = true
 		if since_shot > 0.17 and before_pump <= 0.17:
 			Sfx.play("pump")
+			_knock(Vector3(0, -0.10, 0.45), Vector3(-0.8, 0.2, 0.9))
 		before_pump = since_shot
 		return at(since_shot, [[0.18, 0.0], [0.32, far], [0.40, far], [0.54, 0.0]])
 	if gun.ammo == 0 and kind != "ak47":

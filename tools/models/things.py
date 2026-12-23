@@ -66,15 +66,22 @@ def crate():
 
 
 def planter():
+    """Stiff leaves that keep inside their pot, so that they reach through nothing."""
     m, p = one("planter")
-    p.cyl(0.44, 0.8, (0, 0.4, 0), "d9d2c4", "plate", sides=8, top=0.48, bevel=0.03)
-    p.cyl(0.42, 0.04, (0, 0.8, 0), "2a1c12", "wood", sides=8)
-    for i in range(9):
-        a = TAU * i / 9
-        r = 0.35 + 0.25 * (i % 3)
-        p.tube([(0, 0.8, 0), (math.cos(a) * r * 0.4, 1.2 + 0.2 * (i % 2), math.sin(a) * r * 0.4), (math.cos(a) * r, 1.5 + 0.3 * (i % 3), math.sin(a) * r)], 0.045, ["3fae3a", "8fd62c", "1f7a54"][i % 3], "plain", end=0.01)
-    for i in range(3):
-        p.ball(0.12, (math.cos(i * 2.1) * 0.25, 1.5 + i * 0.17, math.sin(i * 2.1) * 0.25), "ff4a9c", "plain", detail=1)
+    p.cyl(0.36, 0.7, (0, 0.38, 0), "5a5470", "plate", sides=8, top=0.45, bevel=0.03)
+    p.cyl(0.47, 0.1, (0, 0.76, 0), "8a84a4", "metal", sides=8, bevel=0.02)
+    p.cyl(0.41, 0.03, (0, 0.8, 0), "2a1c12", "wood", sides=8)
+    p.cyl(0.40, 0.035, (0, 0.2, 0), "ffffff", "glow", sides=8)
+    for i in range(13):
+        ring = i % 3
+        a = TAU * (i // 3) / (5, 4, 4)[ring] + ring * 0.7
+        r = (0.06, 0.18, 0.28)[ring]
+        high = (1.25, 0.98, 0.66)[ring] + 0.09 * (i % 4)
+        lean = (2, 8, 15)[ring]
+        at = (math.cos(a) * r, 0.78 + high / 2, math.sin(a) * r)
+        turn = (lean, 90 - math.degrees(a), 0)
+        p.box((0.17, high, 0.022), at, ["2f8f4a", "3fae5a", "277a4e"][i % 3], "plain", turn=turn, bevel=0.004, top=(0.12, 1))
+        p.box((0.07, high * 0.9, 0.028), at, ["a6e04a", "c8f07a"][i % 2], "plain", turn=turn, bevel=0, top=(0.1, 1))
     m.save()
 
 
@@ -268,43 +275,106 @@ def lift_button():
 
 
 # --- Things to use.
+def arc(outer, inner, squash, low=0.0, steps=9):
+    """The outline of a curved lid seen from the side: out over the top and back on the inside."""
+    spots = [(-math.cos(math.pi * i / steps) * outer, math.sin(math.pi * i / steps) * outer * squash + low) for i in range(steps + 1)]
+    return spots + [(math.cos(math.pi * i / steps) * inner, math.sin(math.pi * i / steps) * inner * squash + low) for i in range(steps + 1)]
+
+
 def chest():
+    """Hollow, with a lid that swings open and light at the bottom."""
     m, p = one("chest")
-    p.box((1.1, 0.55, 0.7), (0, 0.29, 0), "b0482a", "metal", bevel=0.04)
-    lid = m.part("lid", (0, 0.56, -0.33), p)
-    lid.cyl(0.35, 1.1, (0, 0.0, 0.33), "c8643a", "metal", turn=(0, 0, 90), sides=12, squash=0.75)
-    for x in (-0.42, 0.42):
-        p.box((0.12, 0.6, 0.76), (x, 0.3, 0), "e8c23a", "metal", bevel=0.01)
-        lid.box((0.12, 0.27, 0.76), (x, 0.12, 0.33), "e8c23a", "metal", bevel=0.05)
-    p.box((0.24, 0.24, 0.08), (0, 0.45, 0.37), "ffffff", "glow", bevel=0.02)
-    p.box((0.24, 0.24, 0.08), (0, 0.45, -0.37), "ffffff", "glow", bevel=0.02)
+    dark, gold, steel = "3a2a4a", "e8b63a", "8a90a6"
+    # Four walls, a floor, and light on it that shows when the lid is up.
+    p.box((1.08, 0.08, 0.68), (0, 0.13, 0), "241a30", "metal", bevel=0.01)
+    for z in (-0.33, 0.33):
+        p.box((1.1, 0.46, 0.06), (0, 0.33, z), dark, "metal", bevel=0.012)
+        for k in range(3):
+            p.box((0.27, 0.24, 0.03), (-0.31 + k * 0.31, 0.32, z * 1.1), "57406e", "plate", bevel=0.012)
+    for x in (-0.53, 0.53):
+        p.box((0.06, 0.46, 0.68), (x, 0.33, 0), dark, "metal", bevel=0.012)
+        p.box((0.03, 0.22, 0.4), (x * 1.07, 0.32, 0), "57406e", "plate", bevel=0.012)
+        p.tube([(x * 1.08, 0.4, -0.13), (x * 1.18, 0.33, -0.11), (x * 1.18, 0.33, 0.11), (x * 1.08, 0.4, 0.13)], 0.022, gold, "metal")
+    p.box((0.96, 0.02, 0.58), (0, 0.19, 0), "ffffff", "glow", bevel=0)
+    # A gold frame: corners with feet, and a rim that the lid closes on.
+    for x in (-0.53, 0.53):
+        for z in (-0.33, 0.33):
+            p.box((0.13, 0.5, 0.13), (x, 0.31, z), gold, "metal", bevel=0.025)
+            p.cyl(0.075, 0.08, (x, 0.04, z), "2a2436", "rubber", sides=8, top=0.09, bevel=0.01)
+            p.ball(0.028, (x, 0.44, z * 1.21), "fff0b0", "metal", detail=1)
+            p.ball(0.028, (x, 0.18, z * 1.21), "fff0b0", "metal", detail=1)
+    for z in (-0.35, 0.35):
+        p.box((1.0, 0.045, 0.07), (0, 0.545, z), gold, "metal", bevel=0.01)
+    for x in (-0.55, 0.55):
+        p.box((0.07, 0.045, 0.6), (x, 0.545, 0), gold, "metal", bevel=0.01)
+    # The lid is hollow too.
+    lid = m.part("lid", (0, 0.58, -0.36), p)
+    lid.cut([(z + 0.36, y) for z, y in arc(0.36, 0.30, 0.8)], 1.06, (0, 0, 0), "4a3560", "metal", bevel=0)
+    for x in (-0.52, 0.52):
+        lid.cut([(z + 0.36, y) for z, y in arc(0.35, 0.0, 0.8)], 0.05, (x, 0, 0), dark, "metal", bevel=0)
+    for x, wide in ((-0.52, 0.11), (-0.17, 0.05), (0.17, 0.05), (0.52, 0.11)):
+        lid.cut([(z + 0.36, y) for z, y in arc(0.39, 0.345, 0.8)], wide, (x, 0, 0), gold, "metal", bevel=0)
+    lid.cut([(z + 0.36, y) for z, y in arc(0.366, 0.34, 0.8)], 0.10, (0, 0, 0), "ffffff", "glow", bevel=0)
+    for z in (0.0, 0.72):
+        lid.box((1.04, 0.05, 0.05), (0, 0.02, z), gold, "metal", bevel=0.01)
+    for x in (-0.3, 0.3):
+        p.cyl(0.04, 0.16, (x, 0.57, -0.4), steel, "metal", turn=(0, 0, 90), sides=8)
+    # A round lock on the front, which drops when it opens.
+    latch = m.part("latch", (0, 0.05, 0.75), lid)
+    latch.cyl(0.13, 0.06, (0, -0.07, 0.01), gold, "metal", turn=(90, 0, 0), sides=12, bevel=0.012)
+    latch.cyl(0.085, 0.07, (0, -0.07, 0.02), "2a2436", "metal", turn=(90, 0, 0), sides=12)
+    latch.cyl(0.06, 0.08, (0, -0.07, 0.025), "ffffff", "glow", turn=(90, 0, 0), sides=8)
     m.save()
 
 
 def gun_chest():
-    """A long case for guns, with a red cross of light, so that nobody takes it for a common chest."""
+    """A long case for guns, with one drawn in light on it, so that nobody takes it for a common chest."""
     m, p = one("gun_chest")
-    p.box((1.9, 0.5, 0.72), (0, 0.33, 0), "2b3a34", "metal", bevel=0.05)
-    p.box((1.94, 0.1, 0.76), (0, 0.13, 0), "15171b", "rubber", bevel=0.02)
-    lid = m.part("lid", (0, 0.58, -0.36), p)
-    lid.box((1.9, 0.2, 0.72), (0, 0.1, 0.36), "3a5046", "metal", bevel=0.06, top=(0.94, 0.8))
-    for x in (-0.95, 0.95):
-        for z in (-0.36, 0.36):
-            p.box((0.14, 0.6, 0.14), (x, 0.3, z), "8a929c", "metal", bevel=0.03)
-        p.tube([(x * 1.03, 0.4, -0.16), (x * 1.12, 0.36, -0.12), (x * 1.12, 0.36, 0.12), (x * 1.03, 0.4, 0.16)], 0.03, "15171b")
-    # A gun drawn in light on the lid and on both sides.
-    def gun(part, middle, up, flat):
-        for at, size in (((0.06, 0.06), (0.86, 0.12)), ((-0.36, -0.06), (0.2, 0.2)), ((0.02, -0.08), (0.1, 0.18)), ((0.56, 0.06), (0.16, 0.05))):
+    dark, steel, red = "26302e", "8a929c", "c8283a"
+    p.box((1.86, 0.08, 0.66), (0, 0.13, 0), "15171b", "rubber", bevel=0.01)
+    for z in (-0.33, 0.33):
+        p.box((1.9, 0.42, 0.06), (0, 0.31, z), "2f3d3a", "metal", bevel=0.012)
+        for x in (-0.68, 0.68):
+            p.box((0.36, 0.26, 0.03), (x, 0.31, z * 1.1), "3f524e", "plate", bevel=0.012)
+    for x in (-0.93, 0.93):
+        p.box((0.06, 0.42, 0.68), (x, 0.31, 0), "2f3d3a", "metal", bevel=0.012)
+        p.tube([(x * 1.03, 0.4, -0.16), (x * 1.1, 0.34, -0.13), (x * 1.1, 0.34, 0.13), (x * 1.03, 0.4, 0.16)], 0.026, "15171b")
+        for z in (-0.33, 0.33):
+            p.box((0.14, 0.5, 0.13), (x, 0.29, z), steel, "metal", bevel=0.03)
+            p.cyl(0.07, 0.07, (x, 0.035, z), "15171b", "rubber", sides=8, top=0.085)
+    # Foam with light under it, and a bed the shape of a gun.
+    p.box((1.76, 0.03, 0.56), (0, 0.19, 0), "ffffff", "glow", bevel=0)
+    for z in (-0.21, 0.21):
+        p.box((1.76, 0.16, 0.16), (0, 0.27, z), dark, "rubber", bevel=0.02)
+    for x in (-0.74, 0.74):
+        p.box((0.28, 0.16, 0.3), (x, 0.27, 0), dark, "rubber", bevel=0.02)
+    for z in (-0.35, 0.35):
+        p.box((1.76, 0.04, 0.06), (0, 0.53, z), steel, "metal", bevel=0.01)
+    lid = m.part("lid", (0, 0.56, -0.35), p)
+    lid.box((1.9, 0.05, 0.7), (0, 0.17, 0.35), "3a4c48", "metal", bevel=0.02)
+    for z in (0.02, 0.68):
+        lid.box((1.9, 0.18, 0.05), (0, 0.09, z), "3a4c48", "metal", bevel=0.012)
+    for x in (-0.93, 0.93):
+        lid.box((0.05, 0.18, 0.68), (x, 0.09, 0.35), "3a4c48", "metal", bevel=0.012)
+        lid.box((0.13, 0.21, 0.73), (x, 0.1, 0.35), steel, "metal", bevel=0.03)
+    for x in (-0.45, 0.45):
+        lid.box((0.07, 0.05, 0.7), (x, 0.19, 0.35), steel, "metal", bevel=0.012)
+    lid.box((1.7, 0.02, 0.52), (0, 0.14, 0.35), "15171b", "rubber", bevel=0)
+    def gun(part, middle, flat):
+        for at, size in (((0.06, 0.05), (0.62, 0.09)), ((-0.27, -0.05), (0.15, 0.16)), ((0.02, -0.07), (0.08, 0.15)), ((0.43, 0.05), (0.13, 0.04))):
             x, y, z = middle
             if flat:
-                part.box((size[0], 0.03, size[1]), (x + at[0], y, z - at[1]), "ffffff", "glow", bevel=0)
+                part.box((size[0], 0.02, size[1]), (x + at[0], y, z - at[1]), "ffffff", "glow", bevel=0)
             else:
-                part.box((size[0], size[1], 0.03), (x + at[0], y + at[1], z), "ffffff", "glow", bevel=0)
-    gun(lid, (0, 0.205, 0.36), 0, True)
+                part.box((size[0], size[1], 0.02), (x + at[0], y + at[1], z), "ffffff", "glow", bevel=0)
+    gun(lid, (-0.04, 0.2, 0.35), True)
     for z in (-0.365, 0.365):
-        gun(p, (0, 0.36, z), 0, False)
-    for x in (-0.62, 0.62):
-        lid.box((0.12, 0.12, 0.1), (x, 0.03, 0.74), "c8ccd4", "metal", bevel=0.02)
+        gun(p, (-0.04, 0.32, z), False)
+    # Two clasps on the front.
+    latch = m.part("latch", (0, 0.02, 0.71), lid)
+    for x in (-0.68, 0.68):
+        latch.box((0.13, 0.17, 0.04), (x, -0.03, 0.02), red, "metal", bevel=0.012)
+        latch.box((0.07, 0.04, 0.03), (x, -0.07, 0.045), "e8e2d0", "metal", bevel=0.008)
     m.save()
 
 
@@ -388,13 +458,43 @@ def cage():
 
 
 def relay():
+    """The alarm post: a cabinet with a red lamp that turns, two horns, and a big lever."""
     m, p = one("relay")
-    p.box((0.9, 0.9, 0.7), (0, 0.45, 0), "c8643a", "metal", bevel=0.05)
-    p.cyl(0.08, 2.4, (0, 2.0, 0), "5b6672", "metal", sides=8, top=0.05)
-    for i, y in enumerate((1.7, 2.2, 2.7)):
-        p.ring(0.45 - i * 0.1, 0.03, (0, y, 0), "e8c23a", "metal", sides=14)
-    p.ball(0.17, (0, 3.28, 0), "ffffff", "glow", detail=2)
-    p.box((0.5, 0.3, 0.03), (0, 0.55, 0.37), "ffffff", "glow", bevel=0)
+    p.box((0.86, 0.14, 0.56), (0, 0.07, 0), "2a2c36", "metal", bevel=0.02)
+    p.box((0.76, 1.5, 0.42), (0, 0.88, -0.02), "b8322e", "metal", bevel=0.045)
+    p.box((0.62, 0.62, 0.04), (0, 1.22, 0.2), "15171b", "plate", bevel=0.015)
+    # A bell drawn in light.
+    p.cyl(0.13, 0.2, (0, 1.25, 0.225), "ffffff", "glow", sides=10, top=0.07, squash=0.12)
+    p.box((0.34, 0.035, 0.02), (0, 1.13, 0.225), "ffffff", "glow", bevel=0)
+    p.box((0.07, 0.05, 0.02), (0, 1.075, 0.225), "ffffff", "glow", bevel=0)
+    for x in (-0.24, 0.24):
+        p.box((0.028, 0.2, 0.02), (x, 1.27, 0.225), "ffffff", "glow", turn=(0, 0, -14 if x > 0 else 14), bevel=0)
+    # Yellow and black, so that you see it from afar.
+    for i in range(5):
+        p.box((0.1, 0.13, 0.03), (-0.28 + i * 0.14, 0.72, 0.195), ["e8c23a", "15171b"][i % 2], "plate", bevel=0)
+    for z in (-0.18, 0.14):
+        for x in (-0.34, 0.34):
+            p.box((0.07, 1.54, 0.07), (x, 0.88, z), "6a7080", "metal", bevel=0.012)
+    # Cables that go into the floor.
+    for i, x in enumerate((-0.2, 0.0, 0.2)):
+        p.tube([(x, 0.62, 0.17), (x * 1.1, 0.42, 0.25), (x * 1.3, 0.16, 0.24), (x * 1.3, 0.02, 0.26)], 0.03, ["e8c23a", "15171b", "3af0ff"][i])
+    # Two horns on a short mast, and the lamp.
+    p.cyl(0.05, 0.5, (0, 1.85, -0.02), "6a7080", "metal", sides=8)
+    for x in (-1, 1):
+        p.cyl(0.05, 0.26, (x * 0.19, 1.86, 0.02), "d8d2c4", "plate", turn=(0, 0, 90 * x), sides=10, top=0.13, bevel=0)
+        p.cyl(0.13, 0.03, (x * 0.33, 1.86, 0.02), "15171b", "rubber", turn=(0, 0, 90), sides=10)
+    p.cyl(0.17, 0.06, (0, 2.1, -0.02), "2a2c36", "metal", sides=12, bevel=0.01)
+    beacon = m.part("beacon", (0, 2.13, -0.02), p)
+    beacon.ball(0.14, (0, 0.04, 0), "ffffff", "glow", detail=2, size=(1, 1.25, 1))
+    beacon.box((0.02, 0.2, 0.3), (0, 0.08, 0), "2a2c36", "metal", bevel=0)
+    for i in range(4):
+        a = TAU * i / 4 + 0.4
+        p.tube([(math.cos(a) * 0.17, 2.1, math.sin(a) * 0.17 - 0.02), (math.cos(a) * 0.18, 2.26, math.sin(a) * 0.18 - 0.02), (0, 2.38, -0.02)], 0.012, "6a7080", "metal", sides=5)
+    # The lever falls when you have cut it.
+    lever = m.part("lever", (0.4, 1.0, 0.02), p)
+    lever.cyl(0.07, 0.07, (0.02, 0, 0), "6a7080", "metal", turn=(0, 0, 90), sides=10)
+    lever.box((0.04, 0.4, 0.06), (0.04, 0.2, 0), "6a7080", "metal", bevel=0.01)
+    lever.cyl(0.05, 0.16, (0.04, 0.42, 0), "e8c23a", "rubber", sides=10, bevel=0.015)
     m.save()
 
 
@@ -430,22 +530,83 @@ def idol():
 
 
 def pod():
-    """A security camera on a stalk."""
+    """A security camera on a post, with a box at hand height where you can break into it."""
     m, p = one("camera")
-    p.cyl(0.2, 0.12, (0, 0.06, 0), "3b4452", "metal", sides=10)
-    p.cyl(0.05, 4.2, (0, 2.1, 0), "5b6672", "metal", sides=8)
-    p.box((0.34, 0.3, 0.6), (0, 4.4, 0), "e8e2d0", "plate", bevel=0.05)
-    p.cyl(0.12, 0.08, (0, 4.4, -0.33), "15171b", "rubber", turn=(90, 0, 0), sides=12)
-    p.cyl(0.08, 0.05, (0, 4.4, -0.37), "ffffff", "glow", turn=(90, 0, 0), sides=12)
+    p.cyl(0.24, 0.1, (0, 0.05, 0), "2a2c36", "metal", sides=10, bevel=0.02)
+    p.cyl(0.055, 3.3, (0, 1.7, 0), "6a7080", "metal", sides=8)
+    p.cyl(0.09, 0.12, (0, 2.3, 0), "e8c23a", "metal", sides=8, bevel=0.01)
+    p.box((0.34, 0.46, 0.2), (0, 1.2, 0.1), "e8e2d0", "plate", bevel=0.03)
+    p.box((0.24, 0.2, 0.03), (0, 1.27, 0.2), "ffffff", "glow", bevel=0.005)
+    for i in range(3):
+        p.box((0.05, 0.05, 0.03), (-0.08 + i * 0.08, 1.07, 0.2), ["c8283a", "e8c23a", "3aff8a"][i], "plate", bevel=0.005)
+    p.tube([(0, 1.42, 0.12), (0.12, 1.7, 0.08), (0.07, 2.1, 0.05), (0.07, 3.1, 0.05)], 0.018, "15171b")
+    head = m.part("head", (0, 3.42, 0), p)
+    head.cyl(0.1, 0.14, (0, 0, 0), "2a2c36", "metal", sides=10, bevel=0.015)
+    head.box((0.26, 0.26, 0.56), (0, 0.2, -0.06), "e8e2d0", "plate", bevel=0.04)
+    head.box((0.32, 0.04, 0.68), (0, 0.35, -0.1), "8a90a6", "metal", bevel=0.01)
+    head.cyl(0.11, 0.1, (0, 0.19, -0.36), "15171b", "rubber", turn=(90, 0, 0), sides=12, bevel=0.01)
+    head.cyl(0.075, 0.04, (0, 0.19, -0.41), "ffffff", "glow", turn=(90, 0, 0), sides=12)
+    head.box((0.05, 0.05, 0.02), (0.08, 0.28, 0.23), "ffffff", "glow", bevel=0)
     m.save()
 
 
 def chip():
+    """A coin with a circuit in it, standing on its edge."""
     m, p = one("chip")
-    p.box((0.42, 0.06, 0.42), (0, 0, 0), "1f3a2c", "plate", bevel=0.01, turn=(35, 45, 0))
-    p.box((0.24, 0.1, 0.24), (0, 0, 0), "ffffff", "glow", bevel=0.01, turn=(35, 45, 0))
-    p.box((0.30, 0.03, 0.52), (0, 0, 0), "e8c23a", "metal", bevel=0, turn=(35, 45, 0))
-    p.box((0.52, 0.03, 0.30), (0, 0, 0), "e8c23a", "metal", bevel=0, turn=(35, 45, 0))
+    p.cyl(0.3, 0.05, (0, 0, 0), "14382e", "plate", turn=(90, 0, 0), sides=20)
+    p.ring(0.3, 0.036, (0, 0, 0), "f0c84a", "metal", turn=(90, 0, 0), sides=20)
+    p.ring(0.225, 0.014, (0, 0, 0.026), "ffffff", "glow", turn=(90, 0, 0), sides=20)
+    p.ring(0.225, 0.014, (0, 0, -0.026), "ffffff", "glow", turn=(90, 0, 0), sides=20)
+    p.box((0.2, 0.2, 0.09), (0, 0, 0), "ffffff", "glow", turn=(0, 0, 45), bevel=0.01)
+    p.box((0.1, 0.1, 0.11), (0, 0, 0), "14382e", "plate", turn=(0, 0, 45), bevel=0)
+    for i in range(8):
+        a = TAU * i / 8
+        p.box((0.05, 0.05, 0.075), (math.cos(a) * 0.3, math.sin(a) * 0.3, 0), "fff0b0", "metal", turn=(0, 0, math.degrees(a)), bevel=0.008)
+    m.save()
+
+
+def coin():
+    """What salvage looks like when it flies out of a chest."""
+    m, p = one("coin")
+    p.cyl(0.075, 0.022, (0, 0, 0), "f0c84a", "metal", turn=(90, 0, 0), sides=12, bevel=0.005)
+    p.box((0.045, 0.045, 0.03), (0, 0, 0), "8a5a1a", "metal", turn=(0, 0, 45), bevel=0)
+    m.save()
+
+
+def fern():
+    """Wide leaves that bend over, for the beds of the greenhouse."""
+    m, p = one("fern")
+    for i in range(15):
+        a = TAU * i / 15 * 4 + (i % 3) * 0.3
+        far = (0.62, 0.45, 0.24)[i % 3]
+        high = (0.55, 0.85, 1.1)[i % 3] + 0.05 * (i % 4)
+        before = (0.0, 0.0)
+        for k in range(1, 6):
+            t = k / 5
+            here = (far * t, high * math.sin(t * 1.9) / math.sin(1.571))
+            long = math.hypot(here[0] - before[0], here[1] - before[1])
+            lean = math.degrees(math.atan2(here[0] - before[0], here[1] - before[1]))
+            mid = ((here[0] + before[0]) / 2, (here[1] + before[1]) / 2)
+            wide = (0.07, 0.13, 0.15, 0.11, 0.05)[k - 1]
+            p.box((wide, long * 1.12, 0.014), (math.cos(a) * mid[0], mid[1], math.sin(a) * mid[0]), ["2f8f4a", "4fae4a", "277a4e", "8fd04a"][(i + k // 4) % 4], "plain", turn=(lean, 90 - math.degrees(a), 0), bevel=0)
+            before = here
+    m.save()
+
+
+def ivy():
+    """Hangs down from its own place. Broad leaves in pairs, smaller towards the tips."""
+    m, p = one("ivy")
+    for i in range(4):
+        x, z = -0.27 + i * 0.18, 0.05 * (-1) ** i
+        long = (1.0, 1.35, 0.8, 1.15)[i]
+        many = int(long / 0.1)
+        points = [(x + math.sin(k * 0.9 + i) * 0.03, -long * k / many, z + math.cos(k * 0.7 + i) * 0.03) for k in range(many + 1)]
+        p.tube(points, 0.012, "2a5a34", "plain", end=0.005, sides=4)
+        for k in range(1, many + 1):
+            q = points[k]
+            size = 0.15 * (1 - 0.5 * k / many)
+            for side in (-1, 1):
+                p.box((size, size * 0.8, 0.008), (q[0] + side * size * 0.5, q[1] - 0.02, q[2] + 0.025 * side * (-1) ** k), ["3f9a4a", "2f7a44", "6abf4a"][(k + i) % 3], "plain", turn=(-25, (k * 47 + i * 31) % 70 - 35, side * 32), bevel=0, top=(0.35, 1))
     m.save()
 
 
@@ -715,7 +876,7 @@ only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for name, make in list(globals().items()):
     if only and name not in only:
         continue
-    if callable(make) and getattr(make, "__module__", "") == "__main__" and name not in ("one", "fish", "Model"):
+    if callable(make) and getattr(make, "__module__", "") == "__main__" and name not in ("one", "fish", "Model", "arc"):
         make()
 if only:
     sys.exit()

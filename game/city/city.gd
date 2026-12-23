@@ -124,6 +124,34 @@ func depth(place: Vector3) -> float:
 		best = maxf(best, within(shells[i], place))
 	return best
 
+## Whether there is only air at a place: inside the hull by so much, and in no wall.
+func airy(place: Vector3, inside_by := 0.0) -> bool:
+	if depth(place) < inside_by:
+		return false
+	var tile := _tile(place.x, place.z)
+	var pieces := solid[tile]
+	for i in range(0, pieces.size(), 4):
+		var lean := pieces[i + 2] * (place.x - floorf(place.x) - 0.5) + pieces[i + 3] * (place.z - floorf(place.z) - 0.5)
+		if place.y > pieces[i] + 0.02 and place.y < pieces[i + 1] + lean - 0.02:
+			return false
+	return true
+
+## The parts of a line that lie inside the hulls by so much: [[from, to], ...]. With open, no wall may be there either.
+func parts(from: Vector3, to: Vector3, inside_by := 0.0, open := false) -> Array:
+	var many := maxi(1, ceili(from.distance_to(to) / 0.08))
+	var found := []
+	var start := -1
+	for i in many + 2:
+		var at := from.lerp(to, minf(1, float(i) / many))
+		if i <= many and (airy(at, inside_by) if open else depth(at) >= inside_by):
+			if start < 0:
+				start = i
+		elif start >= 0:
+			if i - 1 > start:
+				found.append([from.lerp(to, float(start) / many), from.lerp(to, float(i - 1) / many)])
+			start = -1
+	return found
+
 ## How far away the nearest hull is, seen from above. Below zero you are over or under one.
 func gap(x: float, z: float) -> float:
 	var best := INF
@@ -841,14 +869,28 @@ func _choose_spots() -> void:
 				streets.append(spot)
 			if spot.distance_to(dock) > 12 and _tile_ray(spot + Vector3.UP * 1.5, Vector3.UP, 5).distance > 3.4 and depth(spot + Vector3.UP * 4.9) > 0.5:
 				high.append(spot)
-	spots.extra = take.call(loose, 4, 11)
-	spots.idol = take.call(loose, 2, 5)
-	spots.camera = take.call(high, 5, 9)
+	# What has to be used never stands in a doorway, if there is another place.
+	var clear := loose.filter(_clear_of_doors)
+	var clear_high := high.filter(_clear_of_doors)
+	spots.extra = take.call(clear, 4, 11)
+	spots.extra += take.call(clear, 3 - spots.extra.size(), 5)
+	spots.extra += take.call(loose, 3 - spots.extra.size(), 5)
+	spots.idol = take.call(clear, 2, 5)
+	spots.idol += take.call(loose, 2 - spots.idol.size(), 3)
+	spots.camera = take.call(clear_high, 5, 9)
+	spots.camera += take.call(clear_high, 3 - spots.camera.size(), 4)
 	spots.camera += take.call(high, 3 - spots.camera.size(), 4)
 	spots.ghost = take.call(streets.filter(func(s: Vector3): return s.distance_to(dock) > 24) + streets, 1, 3)
 	spots.rival = streets.filter(func(spot: Vector3): return spot.distance_to(dock) > 32)
 	if spots.rival.is_empty():
 		spots.rival = [spots.ghost[0]]
+
+func _clear_of_doors(spot: Vector3) -> bool:
+	for tunnel in tunnels:
+		for mouth in tunnel.mouths:
+			if absf(mouth.at.y - spot.y) < 3 and Vector2(mouth.at.x - spot.x, mouth.at.z - spot.z).length() < 5:
+				return false
+	return true
 
 ## A dry place somewhere in a hall, with room to walk around it.
 func _free_in(which: Dictionary) -> Vector3:

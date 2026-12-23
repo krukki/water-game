@@ -2,6 +2,7 @@ extends Node3D
 ## Pictures from chosen places: godot --path game res://tests/views.tscn -- city|house <name:x,y,z,yaw,pitch> ...
 ## <name:HALL_NAME:x,y,z,yaw,pitch> counts from the corner of a hall. HALLS=ONE,THE_OTHER makes sure that they are there.
 ## tunnels takes one of every kind of tunnel.
+## halls looks at every hall that HALLS asks for from four places, two of them on its highest floor.
 ## windows looks at the other halls through eight windows, with clear water and as it is.
 ## WATER=3 floods the market up to that height.
 ## QUICK=1 waits a few frames only, for computers without a graphics card.
@@ -58,6 +59,9 @@ func _go() -> void:
 					await get_tree().process_frame
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("res://../builds/pictures/t_%s.png" % each.kind)
+			continue
+		if word == "halls":
+			await _halls(stage, eye)
 			continue
 		if word == "windows":
 			await _windows(stage, eye)
@@ -124,3 +128,34 @@ func _windows(run: Run, eye: Camera3D) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("res://../builds/pictures/w%d_%s.png" % [seen.size(), "clear" if clear else "murky"])
 		print("window %d in shell %d: %.1f m to the next hull, frames" % [seen.size(), each.shell, far])
+
+## Four pictures of each hall: from the places that lie furthest from its middle and from each other.
+func _halls(run: Run, eye: Camera3D) -> void:
+	var city := run.city
+	for name in OS.get_environment("HALLS").split(",", false):
+		var hall := city.hall(name.replace("_", " "))
+		var which := city.halls.find(hall)
+		var here: Array = Array(city.nodes).filter(func(at): return city.hall_at(at) == which and city.depth(at + Vector3.UP) > 0.8 and Rect2(hall.cells.position * Layout.CELL, hall.cells.size * Layout.CELL).has_point(Vector2(at.x, at.z)))
+		var middle: Vector3 = here.reduce(func(a, b): return a + b) / here.size()
+		var taken: Array[Vector3] = []
+		for i in 4:
+			var top: float = here.map(func(at): return at.y).max()
+			var pool := here.filter(func(at): return at.y > top - 0.5 if i % 2 else at.y < 0.1)
+			var best := Vector3.ZERO
+			var most := -1.0
+			for at: Vector3 in pool:
+				var far := Vector2(at.x - middle.x, at.z - middle.z).length()
+				for other in taken:
+					far = minf(far, other.distance_to(at))
+				far = minf(far, city.ray(at + Vector3.UP * 1.62, (middle + Vector3.UP * 2 - at).normalized(), 30).distance)
+				if far > most:
+					most = far
+					best = at
+			taken.append(best)
+			eye.position = best + Vector3.UP * 1.62
+			eye.look_at(Vector3(middle.x, best.y + (0.2 if i % 2 else 2.2), middle.z))
+			for k in 20:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("res://../builds/pictures/h_%s_%d.png" % [name, i])
+			print("%s %d from %s" % [name, i, best])

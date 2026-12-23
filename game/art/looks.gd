@@ -31,13 +31,14 @@ static func item(kind: String, id: String) -> Node3D:
 	match kind:
 		"creature":
 			root.add_child(Models.make(id, glow, glow, true))
+		"chip", "health":
+			_loose(root, Models.make(kind, glow, glow, true), glow, 1.0)
 		"gun":
 			var gun := Models.make(id if Models.has(id) else "glock", glow, glow, true)
 			for part in ["handR", "handL"]:
 				gun.find_child(part, true, false).visible = false
-			gun.scale = Vector3.ONE * 1.8
-			gun.position = Vector3(0, 0.75, 0.2)
-			root.add_child(gun)
+			gun.position = Vector3(0, -0.04, 0.12)
+			_loose(root, gun, glow, 1.9 if id in ["glock", "deagle"] else 1.25)
 		"lift":
 			if id != "":
 				root.add_child(Models.make("lift_button", glow))
@@ -60,13 +61,124 @@ static func item(kind: String, id: String) -> Node3D:
 				for i in 20:
 					inside.pose(0.1)
 				root.add_child(inside)
+			if kind == "camera":
+				_watch(root)
 	Night.stand_out(root)
 	return root
 
+## How high loose things float over the floor.
+const FLOAT := 0.92
+
+## Something that floats and turns, over a ring on the floor and in a beam that you see from afar.
+static func _loose(root: Node3D, model: Node3D, glow: Color, size: float) -> void:
+	var inner := Node3D.new()
+	inner.name = "float"
+	inner.position.y = FLOAT
+	var sized := Node3D.new()
+	sized.scale = Vector3.ONE * size
+	sized.add_child(model)
+	inner.add_child(sized)
+	root.add_child(inner)
+	var mark := Node3D.new()
+	mark.name = "mark"
+	root.add_child(mark)
+	for far: float in [0.46, 0.34]:
+		var ring := MeshInstance3D.new()
+		var shape := TorusMesh.new()
+		shape.outer_radius = far
+		shape.inner_radius = far - 0.035
+		shape.rings = 24
+		shape.ring_segments = 4
+		ring.mesh = shape
+		ring.scale.y = 0.4
+		ring.position.y = 0.03
+		ring.material_override = Paint.glow(glow, 1.4)
+		mark.add_child(ring)
+	var beam := MeshInstance3D.new()
+	var tall := CylinderMesh.new()
+	tall.top_radius = 0.3
+	tall.bottom_radius = 0.36
+	tall.height = 2.7
+	tall.radial_segments = 16
+	tall.cap_top = false
+	tall.cap_bottom = false
+	beam.mesh = tall
+	beam.position.y = 1.36
+	beam.material_override = Paint.ray(glow, 0.13)
+	mark.add_child(beam)
+	var light := OmniLight3D.new()
+	light.light_color = glow
+	light.omni_range = 3.2
+	light.light_energy = 1.1
+	light.position.y = 0.8
+	mark.add_child(light)
+	for each: GeometryInstance3D in mark.find_children("*", "GeometryInstance3D", true, false):
+		each.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## What a camera sees: a cone in the air, and a spot of light on the floor.
+static func _watch(root: Node3D) -> void:
+	var head: Node3D = root.find_child("head", true, false)
+	var cone := MeshInstance3D.new()
+	cone.name = "cone"
+	var shape := CylinderMesh.new()
+	var far := 8.0
+	shape.top_radius = 0.06
+	shape.bottom_radius = far * 0.44
+	shape.height = far
+	shape.radial_segments = 20
+	shape.cap_top = false
+	shape.cap_bottom = false
+	cone.mesh = shape
+	cone.rotation.x = PI / 2
+	cone.position = Vector3(0, 0.19, -0.42 - far / 2)
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Its own material, since each camera has a colour of its own.
+	cone.material_override = Paint.ray(Color.WHITE, 0.08).duplicate()
+	(cone.material_override as StandardMaterial3D).albedo_texture = Paint.fading(true)
+	head.add_child(cone)
+	var lamp := SpotLight3D.new()
+	lamp.name = "lamp"
+	lamp.spot_range = 15
+	lamp.spot_angle = 24
+	lamp.light_energy = 2.2
+	lamp.position = Vector3(0, 0.19, -0.45)
+	head.add_child(lamp)
+
+## The lid flies open, light breaks out, and then it slowly goes dark.
+static func burst_open(look: Node3D, glow: Color) -> void:
+	var lid: Node3D = look.find_child("lid", true, false)
+	var latch: Node3D = look.find_child("latch", true, false)
+	if not look.is_inside_tree():
+		lid.rotation.x = -1.9
+		_dim(look)
+		return
+	var light := OmniLight3D.new()
+	light.light_color = glow
+	light.omni_range = 6
+	light.light_energy = 0
+	light.position = Vector3(0, 0.7, 0.1)
+	look.add_child(light)
+	var stood := look.scale
+	var play := look.create_tween()
+	# It ducks for a moment, as if something in it wants to get out.
+	play.tween_property(look, "scale", stood * Vector3(1.07, 0.86, 1.07), 0.07)
+	play.parallel().tween_property(latch, "rotation:x", -1.4, 0.07)
+	play.tween_property(look, "scale", stood * Vector3(0.95, 1.12, 0.95), 0.08)
+	play.parallel().tween_property(lid, "rotation:x", -2.15, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	play.parallel().tween_property(light, "light_energy", 6.0, 0.1)
+	play.tween_property(look, "scale", stood, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	play.parallel().tween_property(lid, "rotation:x", -1.9, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	play.tween_property(light, "light_energy", 0.0, 1.4)
+	play.tween_callback(_dim.bind(look))
+	play.tween_callback(light.queue_free)
+
+static func _dim(look: Node3D) -> void:
+	Models.dress(look, Color(0.16, 0.2, 0.22), Color(0.3, 0.3, 0.3))
+
 ## Dims something that has been used.
 static func spend(look: Node3D) -> void:
-	Models.dress(look, Color(0.16, 0.2, 0.22), Color(0.3, 0.3, 0.3))
-	for pair in [["lid", Vector3(-1.9, 0, 0)], ["wheel", Vector3(0, 0, 4.7)]]:
+	_dim(look)
+	for pair in [["lid", Vector3(-1.9, 0, 0)], ["wheel", Vector3(0, 0, 4.7)], ["lever", Vector3(2.3, 0, 0)]]:
 		var part := look.find_child(pair[0], true, false)
 		if part and part.is_inside_tree():
 			part.create_tween().tween_property(part, "rotation", pair[1], 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

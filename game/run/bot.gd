@@ -24,7 +24,7 @@ func play(delta: float) -> void:
 	me.controls.fire = false
 	me.controls.use = false
 	me.controls.aim = false
-	if me.puppet or me.camera_spot:
+	if me.puppet:
 		me.controls.move = Vector2(0, 1)
 		return
 	var foe := _nearest_foe()
@@ -61,7 +61,7 @@ func play(delta: float) -> void:
 		return
 	doing = goal.label
 	if _go(goal.position, delta, 1.7):
-		me.controls.use = true
+		me.controls.use = goal.kind not in Item.QUICK or not run.used_last
 
 func _nearest_foe() -> Body:
 	var best: Body = null
