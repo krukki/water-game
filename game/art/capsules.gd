@@ -237,27 +237,19 @@ static func _facing(at: Vector3, out: Vector3, size: float) -> Transform3D:
 	var side := out.cross(Vector3.FORWARD if absf(out.z) < 0.9 else Vector3.RIGHT).normalized()
 	return Transform3D(Basis(side, out, side.cross(out)) * Basis.from_scale(Vector3.ONE * size), at)
 
-func _ring(thick: float, wide := 1.0) -> TorusMesh:
+func _ring(thick: float, wide := 1.0) -> Mesh:
 	var ring := TorusMesh.new()
 	ring.inner_radius = wide - thick
 	ring.outer_radius = wide + thick
 	ring.rings = 28
 	ring.ring_segments = 6
-	return ring
+	return Thin.steps("ring" + str(thick) + "x" + str(wide), ring)
 
 func _copies(mesh: Mesh, paint: Material, spots: Array) -> void:
-	if spots.is_empty():
-		return
-	var many := MultiMeshInstance3D.new()
-	many.multimesh = MultiMesh.new()
-	many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	many.multimesh.mesh = mesh
-	many.multimesh.instance_count = spots.size()
-	many.material_override = paint
-	many.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in spots.size():
-		many.multimesh.set_instance_transform(i, spots[i])
-	add_child(many)
+	for group in Thin.groups(spots, 28):
+		var many := Thin.many(mesh, group, paint)
+		many.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(many)
 
 func _steel() -> StandardMaterial3D:
 	if not Paint.kept.has("capsule_steel"):

@@ -248,7 +248,11 @@ func step(delta: float) -> void:
 	_tick_lifts(delta)
 	for body in bodies.duplicate():
 		if is_instance_valid(body) and body.alive:
-			body.tick(delta * black.pace(body))
+			var time := delta * black.pace(body)
+			if body is Enemy:
+				time = body.sleep_on(time)
+			if time > 0:
+				body.tick(time)
 		if over:
 			return
 	_make_room(delta)
@@ -371,6 +375,20 @@ func view_from() -> Vector3:
 		return player.puppet.position + Vector3.UP * player.puppet.tall * 0.92 + player.aim_way() * player.puppet.radius
 	return player.eyes()
 
+## Which way the eye looks, and how far to the side of that you still see something.
+var eye_way := Vector3.FORWARD
+var eye_edge := -1.0
+
+## For how many seconds the limbs of someone may rest, because you would not see them move.
+func rest_of(body: Body) -> float:
+	var gap := body.position - eye.position
+	var far := gap.length()
+	if far < 7 or body == player:
+		return 0.0
+	if gap.dot(eye_way) < far * eye_edge:
+		return 0.25
+	return 0.0 if far < 28 else (0.03 if far < 45 else 0.06)
+
 func _move_eye(delta: float) -> void:
 	shake = maxf(0, shake - delta * 2.5)
 	var jolt: float = shake * shake * 0.12 * save.data.settings.shake
@@ -379,17 +397,48 @@ func _move_eye(delta: float) -> void:
 	eye.rotation = Vector3(player.pitch + rng.randf_range(-jolt, jolt), player.yaw + rng.randf_range(-jolt, jolt), 0)
 	if not player.puppet:
 		eye.rotation.z = -player.controls.move.x * 0.022 - 0.06 * player.lean
+	eye_way = -eye.basis.z
+	var shape := Vector2.ONE if not is_inside_tree() else get_viewport().get_visible_rect().size
+	# From the middle of the screen to its corner, and room for a whole body more.
+	eye_edge = cos(minf(PI, atan(tan(deg_to_rad(eye.fov) / 2) * sqrt(1 + pow(shape.x / maxf(shape.y, 1), 2))) + 0.27))
 
 func steps_to(node: int, _who: Body) -> PackedInt32Array:
+	if thinking >= 0 and WorkerThreadPool.is_task_completed(thinking):
+		_think_done()
 	if paths.has(node):
 		return paths[node]
-	if path_budget <= 0:
+	if thinking >= 0 or path_budget <= 0:
 		return PackedInt32Array()
 	path_budget -= 1
+	if manual:
+		thought_of = node
+		_think()
+		_think_done()
+		return paths[node]
+	# It takes a few milliseconds, and nobody should see the game wait for it.
+	thought_of = node
+	thinking = WorkerThreadPool.add_task(_think)
+	return PackedInt32Array()
+
+## The way to one place is worked out beside the game: which place, what came out, and the task that does it.
+var thought_of := -1
+var thought := PackedInt32Array()
+var thinking := -1
+
+func _think() -> void:
+	thought = city.reach_from(thought_of)
+
+func _think_done() -> void:
+	if thinking >= 0:
+		WorkerThreadPool.wait_for_task_completion(thinking)
+		thinking = -1
 	if paths.size() > 200:
 		paths.erase(paths.keys()[0])
-	paths[node] = city.reach_from(node)
-	return paths[node]
+	paths[thought_of] = thought
+
+func _exit_tree() -> void:
+	if thinking >= 0:
+		_think_done()
 
 # --- Who is here.
 
@@ -1615,6 +1664,8 @@ func _move_things(delta: float) -> void:
 			item.look.rotation.y += delta * 1.8
 			item.look.position.y = 0.1 + 0.08 * sin(clock.left * 3 + item.position.x)
 			item.look.visible = item.kind == "creature" or usable(item)
+		elif item.kind == "valve":
+			Looks.turn_wheel(item.look, item.part())
 		elif item.kind == "relay":
 			var beacon: Node3D = item.look.find_child("beacon", true, false)
 			beacon.rotation.y += delta * (13.0 if alarm_left > 0 else 1.6)

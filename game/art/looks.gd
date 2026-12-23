@@ -71,6 +71,8 @@ static func item(kind: String, id: String) -> Node3D:
 				root.add_child(core)
 			if kind == "camera":
 				_watch(root)
+			if kind in ["chest", "crate"]:
+				root.add_child(Shine.new())
 			if kind == "market":
 				var seller := figure("seller", glow, glow, 1.0)
 				seller.name = "seller"
@@ -162,12 +164,18 @@ static func _watch(root: Node3D) -> void:
 static func burst_open(look: Node3D, glow: Color) -> void:
 	var lid: Node3D = look.find_child("lid", true, false)
 	var latch: Node3D = look.find_child("latch", true, false)
+	var shine: Shine = look.get_node_or_null("shine")
 	if not look.is_inside_tree():
+		if shine:
+			shine.free()
 		lid.rotation.x = -1.9
 		_dim(look)
 		return
+	if shine:
+		shine.end()
 	var light := OmniLight3D.new()
 	light.light_color = glow
+	light.light_specular = 0.0
 	light.omni_range = 6
 	light.light_energy = 0
 	light.position = Vector3(0, 0.7, 0.1)
@@ -192,7 +200,26 @@ static func _dim(look: Node3D) -> void:
 ## Dims something that has been used.
 static func spend(look: Node3D) -> void:
 	_dim(look)
-	for pair in [["lid", Vector3(-1.9, 0, 0)], ["wheel", Vector3(0, 0, 4.7)], ["lever", Vector3(2.3, 0, 0)]]:
+	for pair in [["lid", Vector3(-1.9, 0, 0)], ["lever", Vector3(2.3, 0, 0)]]:
 		var part := look.find_child(pair[0], true, false)
 		if part and part.is_inside_tree():
 			part.create_tween().tween_property(part, "rotation", pair[1], 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var wheel: Node3D = look.find_child("wheel", true, false)
+	if wheel and wheel.is_inside_tree():
+		# One last pull until it sits tight, and it springs back a little.
+		wheel.create_tween().tween_property(wheel, "rotation:y", wheel.rotation.y - 0.7, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+## A valve is shut hand over hand: so many pulls, and so far with each of them.
+const PULLS := 6
+const PULL := 1.9
+
+## How far the wheel of a valve has gone around, when that much of the work is done.
+static func wheel_turn(part: float) -> float:
+	var pulls := clampf(part, 0, 1) * PULLS
+	return (floorf(pulls) + smoothstep(0.0, 0.8, pulls - floorf(pulls))) * PULL
+
+## Shuts to the right, like every tap, and screws itself down while it does.
+static func turn_wheel(look: Node3D, part: float) -> void:
+	var wheel: Node3D = look.find_child("wheel", true, false)
+	wheel.rotation.y = -wheel_turn(part)
+	wheel.position.y = 1.3 - 0.12 * clampf(part, 0, 1)

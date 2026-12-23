@@ -39,6 +39,8 @@ var last_place := Vector3.ZERO
 var waypoint := Vector3.ZERO
 var look_wait := 0.0
 var last_steps := PackedInt32Array()
+## Seconds since the limbs last moved.
+var owed := 0.0
 
 ## How strongly enemies are drawn to them.
 func pull() -> float:
@@ -76,7 +78,11 @@ func pace() -> float:
 func settle(delta: float) -> void:
 	position = place
 	rotation.y = lerp_angle(rotation.y, heading, minf(1, 12 * delta))
-	show_pose(delta)
+	# Limbs that nobody can see may rest for a while, and then catch up.
+	owed += delta
+	if look and owed > run.rest_of(self):
+		show_pose(owed)
+		owed = 0
 
 func aiming_at() -> Body:
 	return null

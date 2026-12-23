@@ -76,13 +76,13 @@ func test_the_helmet_closes_under_water_and_opens_again() -> void:
 	var visor := Visor.new()
 	root.add_child(visor)
 	for i in 60:
-		visor.live(1 / 30.0, 0.1, 0.0)
+		visor.live(1 / 30.0, 0.0)
 	near(visor.shut, 0.0, "being hurt does not close it", 0.01)
 	for i in 30:
-		visor.live(1 / 30.0, 1.0, 9.0, 0.0, true)
+		visor.live(1 / 30.0, 9.0, true)
 	near(visor.shut, 1.0, "closed within a second", 0.01)
 	for i in 30:
-		visor.live(1 / 30.0, 1.0, 9.0, 0.0, false)
+		visor.live(1 / 30.0, 9.0, false)
 	near(visor.shut, 0.0, "open within a second", 0.01)
 	check(visor.drops > 0, "the last drops run off")
 	root.free()
@@ -108,29 +108,55 @@ func test_the_run_knows_when_your_head_is_under() -> void:
 	check(highest > run.water + 0.2, "swimming up brings you to the air, at %.2f" % highest)
 	run.free()
 
-func test_the_glass_cracks_and_mends() -> void:
+func test_the_bowl_cracks_leaks_and_mends() -> void:
 	var root := _screen()
-	var visor := Visor.new()
-	root.add_child(visor)
-	visor.live(0.03, 1.0, 9.0)
-	same(visor.cracks_shown(), 0, "whole glass")
-	visor.live(0.03, 0.5, 0.0)
-	var some := visor.cracks_shown()
+	var bowl := Bowl.new()
+	bowl.size = Vector2(200, 200)
+	root.add_child(bowl)
+	var live := func(part: float, steps: int):
+		for i in steps:
+			bowl.live(1 / 30.0, part)
+	live.call(1.0, 30)
+	same(bowl.open, 0, "whole glass")
+	same(bowl.leaks().size(), 0, "nothing runs out")
+	near(Bowl.level(bowl.shown), Bowl.level(1), "full")
+	live.call(0.55, 4)
+	var some := bowl.open
 	check(some > 0, "cracked")
-	check(visor.flinch > 0.5, "it feels every hit")
-	visor.live(0.03, 0.1, 0.0)
-	check(visor.cracks_shown() > some, "worse when nearly dead")
-	visor.live(0.03, 1.0, 9.0)
-	same(visor.cracks_shown(), 0, "mended")
+	check(bowl.leaks().size() > 0 and bowl.drops.size() > 0, "water runs out")
+	check(bowl.shown > 0.56, "it needs a moment to run out")
+	live.call(0.55, 150)
+	near(bowl.shown, 0.55, "then it stands where your health is", 0.01)
+	check(bowl.leaks().size() > 0, "and the newest crack still drips")
+	live.call(0.1, 150)
+	check(bowl.open > some, "worse when nearly dead")
+	check(bowl.danger() > 0.4, "and the water is red")
+	live.call(1.0, 300)
+	same(bowl.open, 0, "mended")
+	near(bowl.shown, 1.0, "and full again", 0.01)
+	same(bowl.danger(), 0.0, "and blue again")
 	root.free()
 
-func test_the_middle_of_the_glass_stays_clear() -> void:
-	var visor := Visor.new()
-	visor.size = Vector2(1600, 900)
-	for crack in visor.cracks:
-		for point in crack:
-			check(Vector2((point.x - 0.5) * 1.6, point.y - 0.5).length() > 0.3, "a crack where you aim: %s" % point)
-	visor.free()
+func test_every_amount_of_health_looks_different() -> void:
+	var before := 9.0
+	for i in range(0, 21):
+		check(Bowl.level(i / 20.0) < before - 0.04, "more health, more water")
+		before = Bowl.level(i / 20.0)
+	for i in Bowl.CRACKS - 1:
+		check(Bowl.breaks_at(i) > Bowl.breaks_at(i + 1), "one crack after the other")
+	same(Bowl.cracks_at(1), 0, "none")
+	same(Bowl.cracks_at(0), Bowl.CRACKS, "all of them")
+	var bowl := Bowl.new()
+	for crack in bowl.cracks:
+		check(crack.at.length() <= 1 and crack.lines.size() >= 2, "on the glass")
+		for line in crack.lines:
+			for point in line:
+				check(point.length() < 1, "the lines too")
+	bowl.free()
+
+func test_no_number_tells_your_health() -> void:
+	var words := FileAccess.get_file_as_string("res://ui/hud.gd")
+	check(not "player.max_health)]" in words and not "HEALTH" in words, "only the bowl does")
 
 func _breach(options := {}) -> Run:
 	var run := Run.new()

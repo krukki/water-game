@@ -4,7 +4,7 @@ extends "res://tests/suite.gd"
 ## Words that are the same everywhere, or that no player ever reads.
 const SAME := ["WATER GAME", "NESW", "24H", "World", "MeshInstance3D", "GeometryInstance3D", "Node3D", "Frames", "FrameLines", "Belts", "Ribs", "Rails", "Beams", "Pipes", "Planks", "Plates", "Names",
 	"Boards", "Neon", "Cables", "Laundry", "ShopLight", "Moss", "Vex", "Juno", "Pike", "Tally", "English", "Label3D", "Control", "Master", "KEY",
-	"no market fits", "Could not save: %s", "backing off", "fighting the boss", "[E] %s", "%s %dm"]
+	"no market fits", "Could not save: %s", "backing off", "fighting the boss", "[E] %s", "%s %dm", "%d FPS"]
 
 func _texts() -> Dictionary:
 	var found := {}

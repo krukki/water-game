@@ -28,12 +28,13 @@ You live in an ocean house. You take your submarine to the market, finish the ob
 - **Nights that go wrong.** Power cuts, toxic leaks, gang wars, and something huge that rams the capsules.
 - **A home that grows.** Hire a crew, open new rooms, keep sea creatures, put barrels, sights and colours on your guns, and put your own diver together at the mirror.
 - **English and Portuguese.** Choose in the settings.
+- **Made to run on weak computers too.** The video settings have the resolution, gamma, brightness, four qualities and a limit for the frames per second. The automatic quality fits your computer, and turns itself down when the game runs slowly.
 
-You look out of a diving helmet. Hits crack the glass and healing mends it. The halls are dry, apart from the pools and wells you can dive in, until the clock runs out. The helmet closes by itself when you go under water, and opens again when you come up.
+You look out of a diving helmet. Your health is a round fishbowl, and there is no number: each hit cracks its glass, the water runs out, and healing mends it. Closed chests shine in gold, so you see them from afar. The halls are dry, apart from the pools and wells you can dive in, until the clock runs out. The helmet closes by itself when you go under water, and opens again when you come up.
 
 ## Play
 
-**[Download WaterGame.exe](https://github.com/krukki/water-game/releases/latest/download/WaterGame.exe)** for 64-bit Windows and start it. There is nothing to install. Windows may warn you, because the game is not signed: choose *More info*, then *Run anyway*.
+**[Download WaterGame.exe](https://github.com/krukki/water-game/releases/latest/download/WaterGame.exe)** for 64-bit Windows and start it. There is nothing to install. If it runs slowly, choose *Settings*, *Video*, *Quality: Lowest*. Windows may warn you, because the game is not signed: choose *More info*, then *Run anyway*.
 
 To run it from the source, open `game/project.godot` in Godot 4.8 and press F5. To make a Windows program, put `windows_release_x86_64.exe` from Godot's export templates in `builds/templates/` and run `sh game/build.sh`.
 
@@ -59,8 +60,9 @@ The five divers in `PEOPLE` in `game/core/data.gd` are stand-ins. Change their n
 | Command | Checks |
 |---|---|
 | `sh game/check.sh` | Every rule, the house, and an automatic player that finishes whole Breaches |
-| `godot --path game -- --hands` | Every screen and key, with real key presses |
+| `godot --path game -- --hands` | Every screen and key, with real key presses. Needs a window |
 | `godot --path game -- --tour 7 calm` | Takes pictures and measures the frame rate |
+| `godot --path game res://tests/weight.tscn -- high lowest` | Measures how heavy each quality is |
 | `godot --path game res://tests/story.tscn -- chest market second screens` | Pictures of things, fights and menus |
 
 - [Design](docs/superpowers/specs/2026-12-22-water-game-roguelike-design.md)

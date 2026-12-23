@@ -425,7 +425,7 @@ The owner played the rebuild. It was too close to its example, too bright, too m
 | Question | Choice |
 |---|---|
 | Neon | Pink and cyan on dark purple |
-| Display | You look out of a diving helmet. The glass cracks when you are hit, and water rises inside |
+| Display | You look out of a diving helmet. The glass cracks when you are hit, and water rises inside. Later changed: see sections 18 and 24 |
 | Pace | Unchanged. Only light, colours, textures and display are new |
 | House | Always night, with neon inside and city lights in the dark sea |
 
@@ -437,7 +437,7 @@ The owner played the rebuild. It was too close to its example, too bright, too m
 | City | Neon tubes, tall signs, holograms, and lit towers outside the dome |
 | Enemies | People, guns and items have a light of their own that never touches the scenery |
 | Textures | 32 dots wide with at most eight colours. Scenery loses most of its colour, people keep theirs |
-| Water in the helmet | Never higher than about a third of the screen, and cracks never reach the middle, so that you can always aim |
+| Water in the helmet | Never higher than about a third of the screen, and cracks never reach the middle, so that you can always aim. Later changed: see sections 18 and 24 |
 | Power Cut | The neon dies and only red emergency lamps burn |
 | Blackwater | Green, teal and red neon instead of pink and cyan |
 
@@ -463,7 +463,7 @@ The owner played the neon version and liked the market and its light. Where this
 | Market | Ten halls joined by round tunnels: docks, bazaar, reactor, food court, arcade, sink, clinic, stores, cooling and pumps. Two floors and a lift |
 | Hulls | Metal with many round windows, or large panes in a metal frame. The sea, its fish and the other halls show through |
 | Water | Two pools and a drain under the floor. You walk on the bottom or swim up. Everywhere else stays dry until the clock runs out and the glass breaks |
-| Helmet | Closes under water with bubbles along the edge, opens in the air with drops running off. Health is the cracks in the glass and a number |
+| Helmet | Closes under water with bubbles along the edge, opens in the air with drops running off. Health was the cracks in the glass and a number, and is now the bowl of section 24 |
 | House | Dry, with five round windows on the sea and four in the roof. Rooms you have not repaired are sealed |
 | Sounds | Water against the hull, pools, bubbles, creaking metal, whales, swimming, and everything muffled when your head is under |
 | Toxic Leak | Replaces Acid Rain: pipes burst over the bazaar, and only there |
@@ -572,3 +572,45 @@ The owner chose these from [the plan of 23 December](2026-12-23-next-features.md
 
 - `game/core/portuguese.gd` holds every Portuguese line. A test finds any text without one, and any letter that the font does not have
 - `tests/story.tscn -- screens` shows every menu. `SAY=pt` takes the pictures in Portuguese
+
+## 24. A lighter game, video settings, the bowl and golden chests
+
+A friend of the owner has a weak computer. The owner asked for video settings, a faster game, a better valve, a new display of health, and chests that shine. The numbers are proposals.
+
+| Topic | What was built |
+|---|---|
+| Quality | Lowest, low, medium and high. Automatic picks one from the graphics card, and goes one lower after 5 slow seconds, if the graphics card is what holds the game up |
+| Video menu | Quality, resolution, full screen, brightness, gamma, how large the world is drawn, details, reflections, glow, light in the air, shadows, smooth edges, V-Sync, a limit of frames per second, and a counter. Changes show at once |
+| Smaller world, sharp words | The world can be drawn at 40% to 100% of the size. The display and the menus stay sharp |
+| Health | A round fishbowl at the bottom left, with a fish. It is the only thing that tells your health. There is no number |
+| Damage | Up to nine cracks. Water spurts out of the new ones and drips from them later, and the water level falls to your health. Near death the glass and the water turn red. Healing fills the bowl and mends the cracks |
+| Helmet | Its glass no longer cracks and its light no longer changes colour. It still flashes red at a hit and closes under water |
+| Valve | The wheel has a red handle and turns flat, hand over hand, with your left hand on it. It sinks as it closes, and springs back when you let go |
+| Chests | Closed chests, also those with guns, stand in golden light with slow rays, glitter that rises and a pool of light on the floor. You see it from across a hall. It flashes and goes out when you open one |
+
+**What makes it faster**
+
+- Things that look the same are drawn together, and far things have fewer faces
+- Fish move on the graphics card. Limbs, eyes and paths of enemies who are far away are worked out less often, and paths are found on another thread
+- The display is only drawn again when something on it changes
+
+**Measured** with a Ryzen 5 5500 and an RX 7600 at 1920 x 1080, in a fight, before the bowl and the golden light were added:
+
+| | Before | After |
+|---|---|---|
+| Frames per second in the test build | 66 to 75 | 120 to 133 |
+| Things drawn in each frame | about 1500 | about 577 |
+| Faces in each frame | 1.37 million | 0.34 million |
+
+| Quality | Time of the graphics card for one frame at double size | Video memory |
+|---|---|---|
+| High | 10.9 ms | 249 MB |
+| Medium | 5.7 ms | 214 MB |
+| Low | 3.8 ms | 174 MB |
+| Lowest | 3.0 ms | 126 MB |
+
+**How it is kept in order**
+
+- `game/core/video.gd` holds all qualities and what belongs to them
+- `tests/weight.tscn` measures how heavy the game is
+- `--hands` walks through the video menu with real keys

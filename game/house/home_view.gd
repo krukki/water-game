@@ -105,7 +105,6 @@ func _add_sea() -> void:
 	sea = Sea.new()
 	add_child(sea)
 	sea.start({seed = 12, floor = -3.4, middle = Vector3(0, 0, 0), keep_out = Rect2(-18, -10, 36, 24), reach = 105.0, plants = 170, bubbles = 11, fish = 1.25, front = Vector3(0, 0, -1), pass_high = 3.0})
-	sea.environment.adjustment_brightness = save.data.settings.brightness
 	for each in [["wreck", Vector3(-19, 0, -36), 0.7, 1.35], ["sea_lamp", Vector3(-5, 0, -13), 0.0, 1.0], ["sea_lamp", Vector3(4.5, 0, -17), PI, 1.0], ["sea_lamp", Vector3(-7, 0, -23), 0.4, 1.0], ["sea_lamp", Vector3(9, 0, -28), PI, 1.0], ["statue", Vector3(15, 0, -21), 0.35, 1.9]]:
 		var one := Models.make(each[0], Color(1, 0.8, 0.5))
 		one.position = Vector3(each[1].x, sea.height_at(each[1].x, each[1].z) - 0.1, each[1].z)

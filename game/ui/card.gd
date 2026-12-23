@@ -30,6 +30,8 @@ var below := 200.0
 var boxes: Array[Dictionary] = []
 ## The black chip that wakes up now, and for how long already.
 var waking := ""
+## Whether something was there a moment ago, that has to be wiped off.
+var drawn := false
 var woke := 0.0
 ## How long the two coins fly, and how long you see all of it.
 const CRASH := 0.42
@@ -90,7 +92,10 @@ func step(delta: float) -> void:
 		if woke > WAKING:
 			waking = ""
 	_step_boxes(delta)
-	queue_redraw()
+	var busy := waking != "" or not boxes.is_empty() or fade > 0
+	if busy or drawn:
+		queue_redraw()
+	drawn = busy
 
 func _step_boxes(delta: float) -> void:
 	boxes.clear()

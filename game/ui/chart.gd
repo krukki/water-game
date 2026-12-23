@@ -26,8 +26,10 @@ func watch(which: Hud) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 func step(delta: float) -> void:
+	var before := open
 	open = move_toward(open, 1.0 if run.show_map and not run.over else 0.0, delta * 7)
-	queue_redraw()
+	if open > 0 or before > 0:
+		queue_redraw()
 
 ## The part of the screen that the city takes up.
 func paper() -> Rect2:

@@ -42,6 +42,9 @@ func test_the_sizes_of_things_are_those_of_their_models() -> void:
 func _corners(node: Node, up := Transform3D.IDENTITY, found := PackedVector3Array()) -> PackedVector3Array:
 	if node is Node3D:
 		up = up * node.transform
+	# Light may reach into a wall.
+	if node is Shine:
+		return found
 	if node is MeshInstance3D:
 		for i in node.mesh.get_surface_count():
 			for each in node.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:

@@ -24,14 +24,14 @@ const SOUNDS := {
 	"work_cradle": [1, 0.5], "done_cradle": [1, 0.75], "done_core": [1, 0.6], "settle_core": [1, 0.6], "work_hatch": [1, 0.5], "done_hatch": [1, 0.75],
 	"change": [1, 0.9], "tide": [1, 0.75], "sweep": [1, 0.6], "anchor": [2, 0.85], "feather": [1, 0.6], "whip": [3, 0.4],
 	"weld": [3, 0.32], "plate": [1, 0.5], "mine": [1, 0.42], "eel": [1, 0.6], "eel_bite": [2, 0.6], "hunter": [1, 0.8],
-	"creak": [3, 0.5], "pool": [1, 0.6], "under": [1, 0.75],
+	"bowl_crack": [3, 0.55], "creak": [3, 0.5], "pool": [1, 0.6], "under": [1, 0.75],
 	"market": [1, 0.55], "house": [1, 0.55], "tension": [1, 0.5], "engine": [1, 0.5], "music_fight": [1, 0.42], "music_house": [1, 0.42],
 }
 const LOOPS := ["market", "pool", "under", "house", "tension", "engine", "music_fight", "music_house", "alarm_loop"]
 ## These start and stop at once. All others fade.
 const SUDDEN := ["alarm_loop"]
 ## Repeats of these are left out when they come too close together.
-const APART := {"step": 90, "casing": 60, "fall": 60, "shout": 700, "hurt": 160, "bolt": 45, "splash": 110, "swim": 200, "coin": 28, "leap": 60, "settle_chip": 60, "power_line": 400, "hive": 70, "tesla": 300, "plague": 120, "boom": 40, "weld": 100, "plate": 90, "whip": 40, "anchor": 60, "mine": 45, "eel": 500}
+const APART := {"bowl_crack": 60, "step": 90, "casing": 60, "fall": 60, "shout": 700, "hurt": 160, "bolt": 45, "splash": 110, "swim": 200, "coin": 28, "leap": 60, "settle_chip": 60, "power_line": 400, "hive": 70, "tesla": 300, "plague": 120, "boom": 40, "weld": 100, "plate": 90, "whip": 40, "anchor": 60, "mine": 45, "eel": 500}
 
 var spare: Array[AudioStreamPlayer] = []
 var spare_3d: Array[AudioStreamPlayer3D] = []

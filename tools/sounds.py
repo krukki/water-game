@@ -604,6 +604,9 @@ def deep():
     horn = sum(drive(sweep(1.9, p * 0.97, p, 0.12), 2.6) * loud for p, loud in ((65.4, 1), (98, 0.7), (92.5, 0.55), (130.8, 0.35))) * np.minimum(1, t(1.9) / 0.10) * np.minimum(1, (1.9 - t(1.9)) / 0.9)
     save("hunter", room(mix(horn * 0.5, (0.0, thud(44, 0.2) * 1.6), (0.55, thud(44, 0.2) * 1.3), (1.05, bell(3100, 0.9, 0.25, 1.48, 2.2) * 0.35), (1.05, hiss(0.5, 0.12, 4000, 13000) * 0.4)), 2.0, 0.6, 2600))
     save("echo", mix(clank((1700, 3100), 0.02, 0.8) * 0.6, (0.02, bell(1244, 0.35, 0.07, 1.41, 3) * 0.7), (0.10, bell(1244, 0.3, 0.05, 1.41, 3) * 0.35)))
+    # The bowl with your health: a sharp crack in thick glass, and a first gush of water.
+    for i in range(1, 4):
+        save("bowl_crack_%d" % i, mix(crackle(0.10, 260) * 1.2, (0.0, clank((2100 + 240 * i, 3900 + 310 * i, 6100), 0.018, 0.9, 1.5)), (0.03, bell(2600 + 350 * i, 0.28, 0.05, 2.76, 2.2) * 0.45), (0.05, splashy(0.32) * 0.45), (0.10, blubs(4, 0.3, 160, 420) * 0.3)))
 
 
 def save(name, x, peak=0.93, rate=R):

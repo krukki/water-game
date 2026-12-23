@@ -30,11 +30,30 @@ void fragment() {
 }"
 const FISH_SHADER := "
 shader_type spatial;
-render_mode diffuse_lambert;
+render_mode diffuse_lambert, skip_vertex_transform;
 uniform sampler2D skin : source_color, filter_nearest_mipmap;
+uniform vec3 centre;
+uniform vec2 spread = vec2(1.0);
+uniform float wide = 1.0;
+// Which way they swim around, 1 or -1, and how far they climb on the way.
+uniform float way = 1.0;
+uniform float climb = 0.0;
+uniform float size = 1.0;
+uniform float turn = 0.0;
+uniform float wave = 0.0;
+// The same sums as fish_at. An instance holds only its place in the school.
 void vertex() {
 	float beat = TIME * (7.0 + INSTANCE_CUSTOM.y * 5.0) + INSTANCE_CUSTOM.x * 40.0;
 	VERTEX.x += sin(beat + VERTEX.z * 7.0) * 0.07 * (VERTEX.z + 0.3);
+	vec3 off = MODEL_MATRIX[3].xyz;
+	float angle = turn + off.z / wide * way;
+	vec2 far = spread + off.x + sin(wave + INSTANCE_CUSTOM.z) * 0.4;
+	vec3 at = centre + vec3(cos(angle) * far.x, off.y + sin(angle * 3.0) * climb, sin(angle) * far.y);
+	vec3 back = -normalize(vec3(-sin(angle) * spread.x, cos(angle * 3.0) * 1.2 * climb, cos(angle) * spread.y) * way);
+	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), back));
+	mat3 turned = mat3(side, cross(back, side), back);
+	VERTEX = (VIEW_MATRIX * vec4(at + turned * VERTEX * size, 1.0)).xyz;
+	NORMAL = normalize(mat3(VIEW_MATRIX) * (turned * NORMAL));
 }
 void fragment() {
 	ALBEDO = COLOR.rgb * (0.7 + 0.5 * texture(skin, UV * 2.0).r);
@@ -108,6 +127,8 @@ var nearest := Callable()
 var front := Vector3.ZERO
 ## How far above the floor they go by.
 var pass_high := 9.0
+## Behind panes with thick water you see nothing that is further out than this. It is not made at all.
+var sight := INF
 
 ## How much of what lies this far behind a pane is lost in the water, from 0 to 1.
 static func murk(far: float, reach: float) -> float:
@@ -141,6 +162,7 @@ func start(options := {}) -> void:
 	nearest = options.get("nearest", nearest)
 	front = options.get("front", front)
 	pass_high = options.get("pass_high", pass_high)
+	sight = options.get("sight", sight)
 	ground = FastNoiseLite.new()
 	ground.seed = rng.seed
 	ground.frequency = 0.028
@@ -179,9 +201,15 @@ func _add_air() -> void:
 	holder.environment = environment
 	add_child(holder)
 	sun = DirectionalLight3D.new()
-	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60
 	add_child(sun)
+	add_to_group("video")
+	on_video()
+
+## The video settings have changed.
+func on_video() -> void:
+	if sun:
+		sun.shadow_enabled = Video.now.shadows
 
 func _shader(code: String) -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
@@ -229,7 +257,8 @@ func _add_floor(reach: float) -> void:
 				var px: float = middle.x - reach + (x + step.x) * each
 				var pz: float = middle.z - reach + (z + step.y) * each
 				corners.append(Vector3(px, height_at(px, pz), pz))
-			if _outside(corners[0].x + 1.5, corners[0].z + 1.5) < -4:
+			var out := _outside(corners[0].x + 1.5, corners[0].z + 1.5)
+			if out < -4 or out > sight + 6:
 				continue
 			for i in [0, 1, 2, 0, 2, 3]:
 				var p: Vector3 = corners[i]
@@ -246,11 +275,12 @@ func _add_floor(reach: float) -> void:
 		var stone := SphereMesh.new()
 		stone.radial_segments = 7
 		stone.rings = 4
-		var many := _many(stone, painted(kind, Color(1.2, 1.2, 1.3)), 46)
+		var spots := []
 		for i in 46:
 			var at := _spot(reach * 0.8, 4)
 			var size := rng.randf_range(0.8, 3.6)
-			many.multimesh.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(rng.randf() * 3, rng.randf() * 6, 0)) * Basis.from_scale(Vector3(size, size * rng.randf_range(0.6, 1.5), size)), at))
+			spots.append(Transform3D(Basis.from_euler(Vector3(rng.randf() * 3, rng.randf() * 6, 0)) * Basis.from_scale(Vector3(size, size * rng.randf_range(0.6, 1.5), size)), at))
+		_grow(stone, spots, painted(kind, Color(1.2, 1.2, 1.3)))
 
 func _spot(reach: float, clear: float) -> Vector3:
 	for i in 40:
@@ -258,9 +288,22 @@ func _spot(reach: float, clear: float) -> Vector3:
 		var far := reach * sqrt(rng.randf_range(0.02, 1))
 		var x := middle.x + cos(angle) * far
 		var z := middle.z + sin(angle) * far
-		if _outside(x, z) > clear:
+		var out := _outside(x, z)
+		if out > clear and out < maxf(sight, clear + 6):
 			return Vector3(x, height_at(x, z), z)
 	return Vector3(middle.x + reach, floor_at, middle.z)
+
+## In groups, so that what is behind you or far away costs little.
+func _grow(mesh: Mesh, spots: Array, paint: Material) -> void:
+	for group in Thin.groups(spots, 36):
+		var shown := Thin.many(mesh, group, paint)
+		shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# They bend a little further than they reach.
+		shown.extra_cull_margin = 1
+		if sight < INF:
+			# As far as a hall is long, and then the water.
+			shown.visibility_range_end = 45 + sight
+		add_child(shown)
 
 func _many(mesh: Mesh, paint: Material, count: int) -> MultiMeshInstance3D:
 	var many := MultiMeshInstance3D.new()
@@ -285,7 +328,7 @@ func _add_plants(reach: float, count: int) -> void:
 	for each in [["kelp", count, 0.7, 2.6], ["coral", count / 2, 0.8, 2.0]]:
 		var paint := _shader(PLANT_SHADER)
 		paint.set_shader_parameter("skin", Paint.picture("plain"))
-		var many := _many(mesh_of(each[0]), paint, each[1])
+		var spots := []
 		var clump := Vector3.ZERO
 		for i in int(each[1]):
 			if i % 6 == 0:
@@ -295,7 +338,8 @@ func _add_plants(reach: float, count: int) -> void:
 				at = clump
 			at.y = height_at(at.x, at.z) - 0.1
 			var size := rng.randf_range(each[2], each[3])
-			many.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * size), at))
+			spots.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * size), at))
+		_grow(mesh_of(each[0]), spots, paint)
 
 ## Drowned towers with their lights still on, somewhere inside this part of the floor.
 func add_city(part: Rect2, count: int) -> void:
@@ -326,14 +370,16 @@ func _add_fish(share: float) -> void:
 			var count := int(rng.randi_range(18, 34) * share)
 			if count < 1:
 				continue
-			var many := _many(_whole_fish(kind), paint, count)
+			# They stay far out, where nobody counts their faces.
+			var many := _many(Thin.coarse(kind, _whole_fish(kind), 0.3), paint, count)
 			many.custom_aabb = AABB(middle - Vector3.ONE * 120, Vector3.ONE * 240)
 			var offsets := PackedVector3Array()
 			for k in count:
 				offsets.append(Vector3(rng.randfn(0, 1.5), rng.randfn(0, 0.8), rng.randfn(0, 2.6)))
-				many.multimesh.set_instance_custom_data(k, Color(rng.randf(), rng.randf(), 0, 0))
+				_put_fish(many, k, offsets[k])
 			schools.append({many = many, offsets = offsets, wide = rng.randf_range(16, 40), high = rng.randf_range(1.5, 13), speed = rng.randf_range(1.8, 4.2) * (1 if rng.randf() < 0.5 else -1),
 				phase = rng.randf() * TAU, size = rng.randf_range(1.2, 2.4)})
+			_teach(schools[-1])
 	for i in 7:
 		var jelly := Models.make("jelly", [Color(1, 0.35, 0.85), Color(0.35, 0.95, 1), Color(1, 0.8, 0.3)][i % 3])
 		jelly.scale = Vector3.ONE * rng.randf_range(0.8, 2.2)
@@ -345,6 +391,16 @@ func _add_fish(share: float) -> void:
 	add_child(angler)
 	drifters.append({node = angler, at = middle, phase = 0.0, kind = "angler"})
 
+func _put_fish(many: MultiMeshInstance3D, i: int, off: Vector3) -> void:
+	many.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, off))
+	many.multimesh.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), i, 0))
+
+## Tells the shader of a school everything about its way that stays the same.
+func _teach(school: Dictionary) -> void:
+	var paint: ShaderMaterial = school.many.material_override
+	for part in [["centre", _centre(school)], ["spread", _spread(school)], ["wide", school.wide], ["way", signf(school.speed)], ["climb", _climb(school)], ["size", school.size]]:
+		paint.set_shader_parameter(part[0], part[1])
+
 ## A small school that keeps circling one place, right outside its windows.
 func _add_near_fish(around: Vector3, wide: float) -> void:
 	var paint := _shader(FISH_SHADER)
@@ -354,8 +410,9 @@ func _add_near_fish(around: Vector3, wide: float) -> void:
 	var offsets := PackedVector3Array()
 	for k in 14:
 		offsets.append(Vector3(clampf(rng.randfn(0, 0.5), -1, 1), clampf(rng.randfn(0, 0.5), -1, 1), rng.randfn(0, 2.0)))
-		many.multimesh.set_instance_custom_data(k, Color(rng.randf(), rng.randf(), 0, 0))
+		_put_fish(many, k, offsets[k])
 	schools.append({many = many, offsets = offsets, wide = wide, around = around, high = 0.0, speed = rng.randf_range(1.6, 2.8) * (1 if rng.randf() < 0.5 else -1), phase = rng.randf() * TAU, size = rng.randf_range(0.9, 1.4)})
+	_teach(schools[-1])
 
 static var fish_meshes := {}
 
@@ -375,7 +432,7 @@ static func _whole_fish(kind: String) -> Mesh:
 		for i in part.mesh.get_surface_count():
 			tool.append_from(part.mesh, i, at)
 	made.free()
-	fish_meshes[kind] = tool.commit()
+	fish_meshes[kind] = Thin.steps(kind, tool.commit())
 	return fish_meshes[kind]
 
 func _add_bubbles(count: int) -> void:
@@ -460,13 +517,22 @@ func light() -> void:
 func _around_all(spare: float) -> Vector2:
 	return keep_out.size * 0.63 + Vector2.ONE * spare
 
+func _centre(school: Dictionary) -> Vector3:
+	return school.around if school.has("around") else middle + Vector3(0, floor_at - middle.y + school.high, 0)
+
+func _spread(school: Dictionary) -> Vector2:
+	return Vector2.ONE * school.wide if school.has("around") else _around_all(school.wide)
+
+func _climb(school: Dictionary) -> float:
+	return 0.4 if school.has("around") else 1.6
+
 ## Where one fish of a school is, once the school has turned this far around its middle.
+## The shader does the same sums for the ones you see.
 func fish_at(school: Dictionary, i: int, turn: float) -> Transform3D:
 	var way := signf(school.speed)
-	var close: bool = school.has("around")
-	var centre: Vector3 = school.around if close else middle + Vector3(0, floor_at - middle.y + school.high, 0)
-	var spread: Vector2 = Vector2.ONE * school.wide if close else _around_all(school.wide)
-	var climb := 0.4 if close else 1.6
+	var centre := _centre(school)
+	var spread := _spread(school)
+	var climb := _climb(school)
 	var off: Vector3 = school.offsets[i]
 	var angle: float = turn + off.z / school.wide * way
 	var wobble := sin(time * 0.6 + i) * 0.4
@@ -478,10 +544,9 @@ func _process(delta: float) -> void:
 	time += delta
 	light()
 	for school in schools:
-		var turn: float = school.phase + time * school.speed / school.wide
-		var many: MultiMesh = school.many.multimesh
-		for i in many.instance_count:
-			many.set_instance_transform(i, fish_at(school, i, turn))
+		var paint: ShaderMaterial = school.many.material_override
+		paint.set_shader_parameter("turn", fposmod(school.phase + time * school.speed / school.wide, TAU))
+		paint.set_shader_parameter("wave", fposmod(time * 0.6, TAU))
 	for each in drifters:
 		var node: Node3D = each.node
 		if each.kind == "jelly":

@@ -8,6 +8,10 @@ var seen := 0
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
+	if DisplayServer.get_name() == "headless":
+		print("HANDS needs a window: without one there is no mouse and no picture")
+		get_tree().quit(1)
+		return
 	_go.call_deferred()
 
 func _check(fine: bool, what: String) -> void:
@@ -192,7 +196,8 @@ func _go() -> void:
 	_check(me.puppet == enemy, "Q possesses")
 	await _press(KEY_Q)
 	_check(me.puppet == null, "Q lets go")
-	run.remove(enemy)
+	if is_instance_valid(enemy):
+		run.remove(enemy)
 	# One press takes a chip, and one press opens a chest.
 	var chip: String = Data.CHIPS.keys()[8]
 	run.drop("chip", chip, me.place)
@@ -213,6 +218,7 @@ func _go() -> void:
 	var left := run.clock.left
 	await _wait(0.4)
 	_check(run.clock.left == left, "the clock stops while paused")
+	await _video(run)
 	await _press(KEY_ESCAPE)
 	_check(not get_tree().paused and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Escape resumes")
 	me.guns = [me.guns[0]] as Array[Gun]
@@ -236,3 +242,63 @@ func _go() -> void:
 	_check(main.stage == "house" and Game.save.data.escapes == 1, "Enter goes home, and it is saved")
 	print("HANDS done: %d checks, %d wrong" % [seen, wrong])
 	get_tree().quit(1 if wrong else 0)
+
+## The video menu, over a paused Breach. Every change has to show in the real window.
+func _video(run: Run) -> void:
+	var settings: Dictionary = Game.save.data.settings
+	await _press(KEY_ENTER)
+	await _wait(0.2)
+	await _press(KEY_ENTER)
+	await _wait(0.2)
+	_check(main.menu.heading.text == Lang.t("Video"), "two times Enter opens the video menu")
+	var air := run.view.environment
+	for wanted in Video.LEVELS:
+		await _press(KEY_RIGHT)
+		_check(settings.quality == wanted, "the right arrow chooses %s" % wanted)
+		_check(air.glow_enabled == Video.PRESETS[wanted].glow and air.ssr_enabled == Video.PRESETS[wanted].mirrors and air.volumetric_fog_enabled == Video.PRESETS[wanted].haze, "%s shows at once" % wanted)
+		_check(is_equal_approx(get_tree().root.scaling_3d_scale, Video.PRESETS[wanted].scale), "%s: the world is drawn smaller" % wanted)
+		await _wait(0.25)
+		await _picture("video_" + wanted)
+	await _press(KEY_RIGHT)
+	_check(settings.quality == "auto", "and around to automatic")
+	await _press(KEY_DOWN)
+	var root := get_tree().root
+	var screen := DisplayServer.screen_get_size(root.current_screen)
+	settings.screen = "1280x720"
+	await _press(KEY_LEFT)
+	await _press(KEY_RIGHT)
+	await _wait(0.5)
+	_check(settings.screen == "1280x720", "there and back again")
+	_check(root.size == Vector2i(1280, 720) or screen.y < 800, "a small window: %s" % root.size)
+	await _picture("video_window")
+	await _press(KEY_DOWN)
+	await _press(KEY_ENTER)
+	await _wait(1.0)
+	_check(root.mode == Window.MODE_FULLSCREEN, "the whole screen")
+	_check(get_viewport().get_visible_rect().size.y == 720, "the menus keep their size: %s" % get_viewport().get_visible_rect().size)
+	await _picture("video_small_on_whole_screen")
+	await _press(KEY_ENTER)
+	await _wait(0.8)
+	_check(root.mode == Window.MODE_WINDOWED, "and a window again")
+	settings.gamma = 1.8
+	Game.apply_settings()
+	await _wait(0.2)
+	_check(air.adjustment_color_correction != null, "gamma")
+	await _picture("video_gamma")
+	settings.gamma = 1.0
+	settings.counter = true
+	Game.apply_settings()
+	await _wait(0.6)
+	_check("FPS" in Game.counter.text, "how fast it runs")
+	settings.counter = false
+	settings.screen = ""
+	Game.apply_settings()
+	_check(Game.counter == null, "and away with it")
+	await _press(KEY_ESCAPE)
+	_check(main.menu.heading.text == Lang.t("Settings"), "Escape goes back to the settings")
+	await _press(KEY_ESCAPE)
+	_check(main.menu.heading.text == Lang.t("Paused"), "and back to the pause")
+
+func _picture(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../builds/pictures/h_%s.png" % name).simplify_path())

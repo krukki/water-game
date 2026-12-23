@@ -164,6 +164,12 @@ func _go() -> void:
 				main._settings(main.title)
 				await _wait(0.3)
 				await _picture("menu_settings")
+				main._video(main.title)
+				await _wait(0.3)
+				await _picture("menu_video")
+				main.menu.column.get_parent().scroll_vertical = 900
+				await _wait(0.2)
+				await _picture("menu_video2")
 				main.home()
 				await _wait(1.0)
 				await _picture("home")
@@ -593,6 +599,45 @@ func _go() -> void:
 				run.player.controls.move = Vector2.ZERO
 				await _play(10.6)
 				await _picture("gun_11")
+			"qualities":
+				# The same places with each quality of the video menu, switched while the game runs.
+				_start()
+				run.quiet = true
+				var settings: Dictionary = Game.save.data.settings
+				for place in ["street", "chest"]:
+					if place == "chest":
+						_stand(_first("chest"), 5.0, 0.5)
+					for quality in Video.LEVELS:
+						settings.quality = quality
+						Game.apply_settings()
+						await _play(0.5)
+						await _picture("quality_%s_%s" % [place, quality])
+				settings.quality = "auto"
+				Game.apply_settings()
+			"shine":
+				# A closed chest from near and far, from both sides and from above.
+				_start()
+				run.quiet = true
+				for each in [["chest", 1.3], ["chest", 5.0], ["chest", 11.0], ["crate", 5.0]]:
+					var item := _first(each[0], int(OS.get_environment("WHICH")))
+					for side in [-0.9, 0.0, 0.9]:
+						_stand(item, each[1], 0.5, side)
+						await _play(0.3)
+						await _picture("shine_%s_%d_%d" % [each[0], each[1], side * 10])
+			"bowl":
+				# Your health, from a whole bowl to an empty one, right after each hit and a while later.
+				_start()
+				run.quiet = true
+				await _play(1)
+				await _picture("bowl_0a")
+				for part in [0.85, 0.6, 0.35, 0.12, 0.8]:
+					run.player.health = run.player.max_health * part
+					run.player.since_hurt = 0.0 if part < 0.8 or part > 0.82 else 9.0
+					await _play(0.25)
+					await _picture("bowl_%da" % (part * 100))
+					run.player.since_hurt = 1.0
+					await _play(2.0)
+					await _picture("bowl_%db" % (part * 100))
 			"reload":
 				for id in ["glock", "deagle", "ak47", "shotgun"]:
 					_start()
@@ -618,4 +663,16 @@ func _go() -> void:
 				run.player.controls.use = false
 				await _play(0.5)
 				await _picture(what + "_2")
+				if what == "valve":
+					run.player.controls.use = true
+					for i in 40:
+						await _play(item.hold * 0.05)
+						if i % 2 == 0 and i < 12:
+							await _picture("valve_turn%d" % (i / 2))
+						if not is_instance_valid(item) or item.done or item not in run.items:
+							break
+					await _play(0.2)
+					await _picture("valve_3")
+					await _play(0.8)
+					await _picture("valve_4")
 	get_tree().quit()

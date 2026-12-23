@@ -17,6 +17,10 @@ var sees_target := false
 var strafe := 1.0
 var worth := 5.0
 var salvage := 1.0
+## Counts up to the next time that it makes room for the others.
+var spread := 0
+## Seconds that have gone by while it slept out of sight.
+var slept := 0.0
 ## What a Welder has put on it. It takes the hits first.
 var plate := 0.0
 
@@ -64,6 +68,15 @@ func tick(delta: float) -> void:
 		elif hunting:
 			go_to(run.player.place, delta, 2)
 	settle(delta)
+
+## Whoever sleeps far from everyone needs no thinking in every single frame. Gives the time it has to make up for, or 0.
+func sleep_on(delta: float) -> float:
+	slept += delta
+	if not awake and slept < 0.1 and push.length_squared() < 0.01 and run.rest_of(self) > 0.2:
+		return 0.0
+	var all := slept
+	slept = 0
+	return all
 
 func aiming_at() -> Body:
 	return target if awake and target and is_instance_valid(target) and target.alive else null
@@ -117,7 +130,9 @@ func _fight(delta: float) -> void:
 	else:
 		# Near enough to shoot is not near enough when something is in between.
 		go_to(target.place, delta, reach * 0.8 if sees_target else 1.5)
-	_spread_out(delta)
+	spread += 1
+	if spread % 3 == 0:
+		_spread_out(delta * 3)
 
 func _spread_out(delta: float) -> void:
 	for other in run.bodies:

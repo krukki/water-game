@@ -70,6 +70,40 @@ func test_every_thing_you_can_use_has_a_look() -> void:
 		check(one.find_children("*", "MeshInstance3D", true, false).size() > 0, "%s is invisible" % id)
 		one.free()
 
+func test_closed_chests_shine_and_open_ones_do_not() -> void:
+	for kind in ["chest", "crate"]:
+		var one := Looks.item(kind, "")
+		var other := Looks.item(kind, "")
+		var shine: Shine = one.get_node_or_null("shine")
+		check(shine != null, "the %s shines" % kind)
+		for i in shine.sheets.size():
+			var twin: Shine = other.get_node("shine")
+			check(shine.sheets[i].mesh == twin.sheets[i].mesh and shine.sheets[i].material_override == twin.sheets[i].material_override, "all chests share it")
+		Looks.burst_open(one, Color.WHITE)
+		check(one.get_node_or_null("shine") == null, "an open %s does not" % kind)
+		one.free()
+		other.free()
+
+func test_the_wheel_of_a_valve_turns_flat() -> void:
+	var run := _run()
+	var valve := run.add_item("valve", "", "Shut the cooling valve", run.player.place + run.player.facing() * 1.6, 5)
+	var wheel: Node3D = valve.look.find_child("wheel", true, false)
+	var before := 0.0
+	run.player.controls.use = true
+	for i in 60:
+		run.focus = valve
+		run.step(0.05)
+		check(wheel.basis.y.normalized().y > 0.999, "it never tips over")
+		check(wheel.rotation.y <= before + 0.001, "it only goes the way that shuts it")
+		before = wheel.rotation.y
+	check(before < -TAU / 2, "it has gone around: %.1f" % before)
+	run.player.controls.use = false
+	for i in 120:
+		run.step(0.05)
+	near(wheel.rotation.y, 0.0, "and back when you let go", 0.01)
+	near(Looks.wheel_turn(1), Looks.PULLS * Looks.PULL, "all the way")
+	run.free()
+
 func test_the_hands_play_a_whole_reload() -> void:
 	var run := _run()
 	var hands := Hands.new()

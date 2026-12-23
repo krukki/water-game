@@ -1,7 +1,7 @@
 class_name Menu
 extends Control
 ## One panel with a title and rows. Every menu in the game is this.
-## A row: {text, note, price, off, picked, colour, look, do}, with turn(by) as well if left and right change it, or {text, slider: [low, high, value], do}.
+## A row: {text, note, price, off, picked, colour, look, do}, with turn(by) as well if left and right change it, say() and hint() instead of words that change, or {text, slider: [low, high, value], do}.
 
 signal closed
 
@@ -13,6 +13,8 @@ var heading: Label
 var can_close := true
 ## The row that was in focus before the menu was made again.
 var kept := -1
+## Buttons whose words change while the menu is open.
+var talkers := []
 
 static func open(parent: Node, title: String, about: String, rows: Array, close_text := "Close") -> Menu:
 	var menu := Menu.new()
@@ -49,6 +51,7 @@ func _fill(title: String, about: String, rows: Array, close_text: String) -> voi
 		whole.add_child(_label(about, 16, Color(0.72, 0.82, 0.85)))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	whole.add_child(scroll)
 	column = VBoxContainer.new()
 	column.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -105,6 +108,9 @@ func _button(row: Dictionary) -> Button:
 	if row.get("note", ""):
 		text += "\n" + Lang.t(row.note)
 	button.text = text
+	if row.has("say"):
+		talkers.append([button, row])
+		_talk(button, row)
 	if row.has("turn"):
 		button.turned = row.turn
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -127,6 +133,14 @@ func _button(row: Dictionary) -> Button:
 			Sfx.play("ui")
 			row.do.call())
 	return button
+
+func _talk(button: Button, row: Dictionary) -> void:
+	button.text = row.say.call() + ("\n" + row.hint.call() if row.hint.is_valid() else "")
+
+## Something has changed that the rows talk about.
+func refresh() -> void:
+	for each in talkers:
+		_talk(each[0], each[1])
 
 ## One of the panel pictures, stretched without stretching its edges.
 static func _art(name: String, edge: int, space: int) -> StyleBoxTexture:

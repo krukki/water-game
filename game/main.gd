@@ -81,13 +81,10 @@ func _settings(back: Callable) -> void:
 	var set_to := func(key: String) -> Callable: return func(value: float):
 		settings[key] = value
 		Game.apply_settings()
-		if key == "brightness" and run and run.view:
-			run.view.environment.adjustment_brightness = value
-		if key == "brightness" and world is House:
-			world.sea.environment.adjustment_brightness = value
 		if key == "view" and run:
 			run.eye.fov = value
 	menu = Menu.open(root, "Settings", "", [
+		{text = "Video", note = "Resolution, gamma, quality and speed.", do = func(): _video(back)},
 		{text = Lang.t("Language: %s") % Lang.NAMES[Lang.now], do = func():
 			settings.language = "en" if Lang.now == "pt" else "pt"
 			Game.apply_settings()
@@ -95,18 +92,63 @@ func _settings(back: Callable) -> void:
 			_settings(back)},
 		{text = "Mouse speed", slider = [0.2, 3.0, settings.mouse], do = set_to.call("mouse")},
 		{text = "Field of view", slider = [60.0, 110.0, settings.view], do = set_to.call("view")},
-		{text = "Brightness", slider = [0.6, 2.0, settings.brightness], do = set_to.call("brightness")},
 		{text = "Screen shake", slider = [0.0, 1.5, settings.shake], do = set_to.call("shake")},
 		{text = "Volume", slider = [0.0, 1.0, settings.volume], do = set_to.call("volume")},
 		{text = "Music", slider = [0.0, 1.0, settings.music], do = set_to.call("music")},
-		{text = Lang.t("Fullscreen: %s") % Lang.t("on" if settings.fullscreen else "off"), do = func():
-			settings.fullscreen = not settings.fullscreen
-			Game.apply_settings()
-			_settings(back)}], "Done")
+		], "Done")
 	menu.closed.connect(func():
 		Game.save.store()
 		menu = null
 		back.call())
+
+## Resolution, light and how much work the picture may be. Everything shows at once behind the menu.
+func _video(back: Callable) -> void:
+	menu.queue_free()
+	var settings: Dictionary = Game.save.data.settings
+	var screen := DisplayServer.screen_get_size(get_window().current_screen)
+	var yes := func(is_on: bool) -> String: return Lang.t("Yes") if is_on else Lang.t("No")
+	var part := func(name: String) -> Variant: return (settings.parts if settings.quality == "own" else Video.PRESETS[Video.level(settings)])[name]
+	# A row that goes one step further with every click, and both ways with the arrow keys.
+	var row := func(words: Callable, turn: Callable, note := Callable()) -> Dictionary:
+		var turned := func(by: int):
+			turn.call(by)
+			Game.apply_settings()
+			menu.refresh()
+		return {text = "", say = words, hint = note, turn = turned, do = turned.bind(1)}
+	var whether := func(words: String, name: String) -> Dictionary:
+		return row.call(func(): return Lang.t(words) % yes.call(part.call(name)), func(_by): Video.change(settings, name, not part.call(name)))
+	var set_to := func(key: String) -> Callable: return func(value: float):
+		settings[key] = value
+		Game.apply_settings()
+	menu = Menu.open(root, "Video", "", [
+		row.call(func(): return Lang.t("Quality: %s") % Lang.t(Video.NAMES[settings.quality]) + (" (%s)" % Lang.t(Video.NAMES[Video.level(settings)]) if settings.quality == "auto" else ""),
+			func(by: int):
+				settings.quality = Video.next(Video.QUALITIES, settings.quality, by)
+				settings.guess = "",
+			func(): return Lang.t(Video.ABOUT[settings.quality])),
+		row.call(func(): return Lang.t("Resolution: %s") % ("%d x %d" % [Video.wanted(settings, screen).x, Video.wanted(settings, screen).y]),
+			func(by: int):
+				var one: Vector2i = Video.next(Video.sizes(screen), Video.wanted(settings, screen), by)
+				settings.screen = "%dx%d" % [one.x, one.y]),
+		row.call(func(): return Lang.t("Fullscreen: %s") % Lang.t("on" if settings.fullscreen else "off"), func(_by): settings.fullscreen = not settings.fullscreen),
+		{text = "Brightness", slider = [0.6, 2.0, settings.brightness], do = set_to.call("brightness")},
+		{text = "Gamma", slider = [0.6, 1.8, settings.gamma], do = set_to.call("gamma")},
+		row.call(func(): return Lang.t("The world is drawn at %d%%") % roundi(part.call("scale") * 100),
+			func(by: int): Video.change(settings, "scale", Video.next(Video.SCALES, Video.nearest(Video.SCALES, part.call("scale")), by)),
+			func(): return Lang.t("Less is faster. Words stay sharp.")),
+		row.call(func(): return Lang.t("Details: %s") % Lang.t(Video.NAMES[part.call("detail")]), func(by: int): Video.change(settings, "detail", Video.next(Video.DETAILS, part.call("detail"), by))),
+		whether.call("Reflections: %s", "mirrors"),
+		whether.call("Glow: %s", "glow"),
+		whether.call("Light in the air: %s", "haze"),
+		whether.call("Shadows: %s", "shadows"),
+		row.call(func(): return Lang.t("Smooth edges: %s") % Lang.t(Video.EDGES[part.call("edges")]), func(by: int): Video.change(settings, "edges", Video.next(Video.EDGES.keys(), part.call("edges"), by))),
+		row.call(func(): return Lang.t("V-Sync: %s") % yes.call(settings.vsync), func(_by): settings.vsync = not settings.vsync),
+		row.call(func(): return Lang.t("Most frames a second: %s") % (str(settings.limit) if settings.limit else Lang.t("No limit")), func(by: int): settings.limit = Video.next(Video.LIMITS, settings.limit, by)),
+		row.call(func(): return Lang.t("Show frames a second: %s") % yes.call(settings.counter), func(_by): settings.counter = not settings.counter),
+		], "Done")
+	menu.closed.connect(func():
+		Game.save.store()
+		_settings(back))
 
 ## After a change of language: what hangs on the walls is written again.
 func _say_it_again() -> void:
@@ -119,7 +161,6 @@ func _say_it_again() -> void:
 func _sea(depth := 1) -> Node3D:
 	var sea := Sea.new()
 	sea.start({seed = 21, floor = -8.0, middle = Vector3(0, 0, -60), keep_out = Rect2(-3.9, -150, 7.8, 175), reach = 150.0, plants = 420, bubbles = 9, fish = 1.4, pass_high = 7.0})
-	sea.environment.adjustment_brightness = Game.save.data.settings.brightness
 	if depth > 1:
 		# Darker and greener, the further down you go.
 		var much := minf(1, 0.65 + 0.2 * (depth - 2))
@@ -287,6 +328,9 @@ func _result() -> void:
 	menu = Menu.open(root, (Lang.t("ESCAPED FROM DEPTH %d") % r.depth if r.depth > 1 else "ESCAPED") if r.won else ("BARELY OUT" if r.left else "YOU DIED"), "The chips burn out. Everything at home is yours." if r.left else "You keep half of the salvage. Everything at home is safe.", rows, "")
 
 func _process(delta: float) -> void:
+	if stage == "breach" and run and not run.over and not get_tree().paused and get_window().has_focus():
+		if Video.watch(delta, Game.save.data.settings, get_tree()):
+			run.say("The picture is simpler now, so that the game runs smoothly.", Color(0.6, 1, 0.9))
 	if stage in ["ride", "title"] and world:
 		ride_sub.find_child("screw", true, false).rotation.z += delta * (14 if stage == "ride" else 2)
 		ride_sub.position.y = sin(Time.get_ticks_msec() * 0.0008) * 0.3

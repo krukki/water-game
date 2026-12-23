@@ -405,6 +405,9 @@ def valve():
     for i in range(3):
         wheel.box((0.95, 0.06, 0.08), (0, 0, 0), "e8c23a", "metal", turn=(0, i * 60, 0), bevel=0.01)
     wheel.cyl(0.07, 0.3, (0, -0.12, 0), "e8c23a", "metal", sides=8)
+    # A handle, so that you see it go around.
+    wheel.cyl(0.045, 0.24, (0.5, 0.15, 0), "e8c23a", "metal", sides=8)
+    wheel.ball(0.095, (0.5, 0.3, 0), "d8283a", "plain", detail=1)
     m.save()
 
 

@@ -7,7 +7,8 @@ const ABYSS: Array[Color] = [Color(0.1, 1, 0.6), Color(0.05, 0.75, 0.9), Color(1
 ## The layer of everyone and everything that must stand out of the dark.
 const PEOPLE := 2
 
-static func air(fog: Color, ambient: Color) -> Environment:
+## damp: you can see the light of the lamps in the air.
+static func air(fog: Color, ambient: Color, damp := false) -> Environment:
 	var made := Environment.new()
 	made.background_mode = Environment.BG_COLOR
 	made.background_color = fog * 0.3
@@ -15,7 +16,6 @@ static func air(fog: Color, ambient: Color) -> Environment:
 	made.ambient_light_color = ambient
 	made.ambient_light_energy = 0.24
 	made.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	made.glow_enabled = true
 	made.glow_intensity = 0.6
 	made.glow_strength = 1.1
 	made.glow_bloom = 0.05
@@ -23,10 +23,10 @@ static func air(fog: Color, ambient: Color) -> Environment:
 	made.fog_enabled = true
 	made.fog_mode = Environment.FOG_MODE_DEPTH
 	made.fog_light_color = fog * 0.6
-	made.ssr_enabled = true
 	made.ssr_max_steps = 40
 	made.adjustment_enabled = true
 	made.adjustment_saturation = 1.1
+	Video.dress(made, damp)
 	return made
 
 ## Shines from your eyes, and only on people and things: the scenery stays dark behind them.

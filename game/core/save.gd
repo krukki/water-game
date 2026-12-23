@@ -11,7 +11,10 @@ const DEFAULTS := {
 	# What you put on each gun.
 	bench = {},
 	reputation = 0, deaths = 0, escapes = 0, ghost = [], breach = {}, dive = {}, daily = {},
-	settings = {mouse = 1.0, view = 85.0, brightness = 1.0, shake = 1.0, volume = 0.7, music = 0.6, fullscreen = false, language = ""},
+	settings = {mouse = 1.0, view = 85.0, brightness = 1.0, shake = 1.0, volume = 0.7, music = 0.6, fullscreen = false, language = "",
+		# The picture. See Video for what the words mean. guess is what "auto" stands for on this card, and parts is what "own" is made of.
+		quality = "auto", guess = "", card = "", screen = "", gamma = 1.0, vsync = true, limit = 0, counter = false,
+		parts = {scale = 1.0, shadows = true, mirrors = true, glow = true, haze = true, detail = "high", edges = "off"}},
 }
 const KNOWN := {
 	augmentations = Data.AUGMENTATIONS, rooms = Data.ROOMS, skins = Data.SKINS, people = Data.PEOPLE,
@@ -38,6 +41,7 @@ func _init(file := "user://save.json") -> void:
 			data[key] = DEFAULTS[key]
 	data.dive = Dive.tidy(data.dive)
 	data.bench = Bench.tidy(data.bench)
+	Video.tidy(data.settings, DEFAULTS.settings)
 	for part in data.look:
 		if not Data.LOOKS[part].has(data.look[part]):
 			data.look[part] = DEFAULTS.look[part]

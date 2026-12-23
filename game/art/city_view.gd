@@ -528,15 +528,8 @@ func _add_props() -> void:
 		_many_of(Sea.mesh_of(kind), greens[kind])
 
 func _many_of(mesh: Mesh, spots: Array) -> void:
-	var many := MultiMeshInstance3D.new()
-	many.multimesh = MultiMesh.new()
-	many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	many.multimesh.mesh = mesh
-	many.multimesh.instance_count = spots.size()
-	many.material_override = Paint.surface("plain", Color.WHITE, Color.WHITE)
-	for i in spots.size():
-		many.multimesh.set_instance_transform(i, spots[i])
-	add_child(many)
+	for group in Thin.groups(spots, 14):
+		add_child(Thin.many(mesh, group, Paint.surface("plain", Color.WHITE, Color.WHITE)))
 
 ## The tank in the middle of the aquarium: as high as the hall, and something big lives in it.
 func _add_great_tank(at: Vector3, wide: float) -> void:
@@ -838,13 +831,20 @@ func _lamp(at: Vector3, colour: Color, reach: float, power: float) -> void:
 	lamp.light_energy = power
 	lamp.light_specular = 0.6
 	lamp.distance_fade_enabled = true
-	lamp.distance_fade_begin = 50
+	lamp.distance_fade_begin = Video.DETAIL[Video.now.detail][1]
 	lamp.distance_fade_length = 15
 	add_child(lamp)
 	lamps.append(lamp)
 	bright.append(power)
 
-## Schools that circle the halls, right outside their windows.
+## The video settings have changed.
+func on_video() -> void:
+	for lamp in lamps:
+		lamp.distance_fade_begin = Video.DETAIL[Video.now.detail][1]
+
+## Through this much water nothing is left of what lies behind it.
+const SIGHT := 22.0
+
 ## Places for small schools of fish: {middle, how wide they circle}, clear of every hull.
 func _schools() -> Array:
 	var found := []
@@ -872,11 +872,9 @@ func _free_ring(middle: Vector3, wide: float) -> bool:
 func _add_sky() -> void:
 	sea = Sea.new()
 	add_child(sea)
-	sea.start({seed = 5, floor = -7.0, middle = Vector3(City.WIDE / 2.0, 5, City.DEEP / 2.0), keep_out = Rect2(0, 0, City.WIDE, City.DEEP), nearest = city.gap, reach = 120.0, plants = 260, bubbles = 14, fish = 0.8, air = false,
+	sea.start({seed = 5, floor = -7.0, middle = Vector3(City.WIDE / 2.0, 5, City.DEEP / 2.0), keep_out = Rect2(0, 0, City.WIDE, City.DEEP), nearest = city.gap, reach = 90.0, plants = 200, bubbles = 14, fish = 0, air = false, sight = SIGHT,
 		near_fish = _schools()})
-	for part in [Rect2(-60, -75, City.WIDE + 120, 40), Rect2(-60, City.DEEP + 35, City.WIDE + 120, 40), Rect2(-75, -20, 40, City.DEEP + 40), Rect2(City.WIDE + 35, -20, 40, City.DEEP + 40)]:
-		sea.add_city(part, 14)
-	environment = Night.air(palette.fog, palette.ambient)
+	environment = Night.air(palette.fog, palette.ambient, true)
 	if dark:
 		environment.ambient_light_energy = 0.17
 	calm = environment.ambient_light_energy
@@ -884,21 +882,19 @@ func _add_sky() -> void:
 	environment.fog_depth_end = 150
 	environment.fog_density = 0.85
 	# The air is damp enough to see the light in it.
-	environment.volumetric_fog_enabled = true
 	environment.volumetric_fog_density = 0.013
 	environment.volumetric_fog_albedo = Color(0.8, 0.8, 0.9)
 	environment.volumetric_fog_ambient_inject = 0.1
 	environment.volumetric_fog_length = 60
-	environment.adjustment_brightness = run.save.data.settings.brightness
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
+	add_to_group("video")
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-66, 38, 0)
 	sun.light_color = Color(0.4, 0.55, 1)
+	# So weak that nobody ever saw its shadows, which cost as much as everything else together.
 	sun.light_energy = 0.12
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80
 	add_child(sun)
 
 func _add_water() -> void:
@@ -1030,9 +1026,9 @@ func _change_air(delta: float) -> void:
 			environment.fog_light_color = (palette.fog * 0.6).lerp(Color(0.05, 0.22, 0.16), mist)
 
 func _process(delta: float) -> void:
-	# The panes cannot hide what is see-through itself. One of them a frame is enough.
+	# The panes cannot hide what is see-through itself. One of them every second frame is enough.
 	var eye := get_viewport().get_camera_3d()
-	if eye and not ghosts.is_empty():
+	if eye and not ghosts.is_empty() and Engine.get_process_frames() % 2 == 0:
 		ghost = (ghost + 1) % ghosts.size()
 		var one := ghosts[ghost]
 		one.visible = eye.global_position.distance_to(one.global_position) < 6 or dry_between(eye.global_position, one.global_position)

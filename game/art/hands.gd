@@ -262,6 +262,10 @@ func move(delta: float) -> void:
 		# A look into the chamber.
 		back = maxf(back, at(drawn, [[0.45, 0.0], [0.62, hold.slide * 0.7], [0.70, hold.slide * 0.7], [0.80, 0.0]]))
 	var left := Vector3(-0.05, 0.07, -0.17) * reach + Vector3(-0.07, 0.035 + 0.012 * sin(breath * 11), -0.12) * busy
+	if busy > 0 and is_instance_valid(run.working) and run.working is Item and run.working.kind == "valve":
+		# The hand goes around with the wheel.
+		var around := Looks.wheel_turn(run.working.part())
+		left += Vector3(cos(around) * 0.06, 0, sin(around) * 0.05) * busy
 	var left_turn := Vector3.ZERO
 	var mag := Vector3.ZERO
 	parts.mag.visible = kind not in SHELLS

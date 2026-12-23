@@ -1,17 +1,15 @@
 class_name Visor
 extends ColorRect
-## The glass of your helmet. Hits crack it, and its light tells how you are doing.
+## The glass of your helmet. It flashes when you are hit, but only the bowl tells how you are doing.
 ## It closes by itself when the water comes over your eyes, and opens again in the air.
 
-const CRACKS := 10
 const GLASS := "
 shader_type canvas_item;
 uniform vec2 pixels = vec2(480.0, 270.0);
-uniform vec4 mood : source_color = vec4(0.2, 0.95, 1.0, 1.0);
+const vec4 mood = vec4(0.2, 0.95, 1.0, 1.0);
 // How far the outer glass has come down, from 0 to 1.
 uniform float shut = 0.0;
 uniform float hurt = 0.0;
-uniform float clock = 0.0;
 float rim(vec2 at) {
 	vec2 half_size = pixels * 0.5 - vec2(6.0);
 	vec2 q = abs(at - pixels * 0.5) - half_size + vec2(58.0);
@@ -52,15 +50,13 @@ var under := false
 var drops := 0.0
 var flinch := 0.0
 var clock := 0.0
-var part_left := 1.0
+## What the shader knows already, and whether the glass was wet a moment ago.
+var told := {}
+var wet := true
 var last_hurt := 9.0
-## Lines from the rim towards the middle, from 0 to 1 across the screen.
-var cracks: Array[PackedVector2Array] = []
 var bubbles: Array[Vector3] = []
 var glass: Control
 var rng := RandomNumberGenerator.new()
-## The colour that goes with how you are doing.
-var mood := Color(0.2, 0.95, 1)
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -75,38 +71,12 @@ func _init() -> void:
 	glass.draw.connect(_draw_glass)
 	add_child(glass)
 	rng.seed = 12
-	for i in CRACKS:
-		cracks.append(_crack(TAU * (i * 0.382 + 0.09)))
 	for i in 16:
 		bubbles.append(Vector3(rng.randf_range(0.06, 0.94), rng.randf(), rng.randf_range(0.5, 1.2)))
 
-## One jagged line and its branches, joined into one path that goes back on itself.
-func _crack(angle: float) -> PackedVector2Array:
-	var out := Vector2(cos(angle), sin(angle))
-	# From the rim inwards, and never as far as where you aim.
-	var from := Vector2(0.5, 0.5) + Vector2(out.x * 0.60, out.y * 0.58).clamp(Vector2(-0.485, -0.475), Vector2(0.485, 0.475))
-	var path := PackedVector2Array([from])
-	var at := from
-	var way := -out
-	for step in 5:
-		way = (-out).rotated(rng.randf_range(-0.8, 0.8))
-		var next := _outside(at + way * Vector2(0.022, 0.036))
-		var twig := _outside(next + way.rotated(rng.randf_range(0.7, 1.3) * (1 if rng.randf() < 0.5 else -1)) * Vector2(0.02, 0.034))
-		path.append_array([next, twig, next])
-		at = next
-	return path
-
-func _outside(at: Vector2) -> Vector2:
-	var gap := (at - Vector2(0.5, 0.5)) * Vector2(1.6, 1)
-	return Vector2(0.5, 0.5) + gap.normalized() * maxf(gap.length(), 0.32) / Vector2(1.6, 1)
-
-func cracks_shown() -> int:
-	return clampi(ceili((0.95 - part_left) / 0.95 * CRACKS), 0, CRACKS)
-
-## part is how much health is left, from 0 to 1. since_hurt is in seconds. in_water: the water is over your eyes.
-func live(delta: float, part: float, since_hurt: float, _turned := 0.0, in_water := false) -> void:
+## since_hurt is in seconds. in_water: the water is over your eyes.
+func live(delta: float, since_hurt: float, in_water := false) -> void:
 	clock += delta
-	part_left = clampf(part, 0, 1)
 	if since_hurt < last_hurt:
 		flinch = 1
 	last_hurt = since_hurt
@@ -118,20 +88,16 @@ func live(delta: float, part: float, since_hurt: float, _turned := 0.0, in_water
 			drops = 3.5
 	shut = move_toward(shut, 1.0 if under else 0.0, delta * 3.2)
 	drops = maxf(0, drops - delta)
-	mood = Color(0.2, 0.95, 1).lerp(Color(1, 0.72, 0.2), clampf((1 - part_left) * 2 - 0.4, 0, 1)).lerp(Color(1, 0.12, 0.3), clampf((0.5 - part_left) * 3, 0, 1))
-	var low := clampf(1 - part_left * 3, 0, 1) * (0.45 + 0.25 * sin(clock * 6)) if part_left < 0.33 else 0.0
-	for pair in [["mood", mood], ["shut", shut], ["hurt", maxf(flinch * 0.9, low)], ["clock", clock]]:
-		material.set_shader_parameter(pair[0], pair[1])
-	glass.queue_redraw()
+	for pair in [["shut", shut], ["hurt", flinch * 0.9]]:
+		if told.get(pair[0]) != pair[1]:
+			told[pair[0]] = pair[1]
+			material.set_shader_parameter(pair[0], pair[1])
+	if under or drops > 0 or wet:
+		wet = under or drops > 0
+		glass.queue_redraw()
 
 func _draw_glass() -> void:
 	var dot := maxf(2, roundf(size.y / 270.0))
-	for i in cracks_shown():
-		var path := PackedVector2Array()
-		for point in cracks[i]:
-			path.append((point * size / dot).round() * dot)
-		glass.draw_polyline(path, Color(0.03, 0.05, 0.12, 0.6), dot * 2)
-		glass.draw_polyline(path, Color(0.8, 0.97, 1, 0.9), dot)
 	if under:
 		# Your own breath, rising past both sides of the glass in bursts.
 		for each in bubbles:
