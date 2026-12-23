@@ -536,6 +536,76 @@ def things():
     save("smash", mix(*[(rng.uniform(0, 0.14), bell(rng.uniform(2200, 6200), 0.3, 0.05, 2.76, 2.5) * rng.uniform(0.3, 0.9)) for _ in range(12)], hiss(0.25, 0.04, 2500, 12000) * 1.4, (0.04, crackle(0.5, 90) * 0.6), (0, clank((700, 1300), 0.03, 1.0, 1.4) * 0.7)))
 
 
+# ---- black chips, and what lives deeper
+
+def splashy(seconds):
+    return fade(band(noise(seconds), 500, 6000), seconds / 4, 0.01) + blubs(4, seconds)[:int(seconds * R)] * 0.5
+
+
+def deep():
+    # Two coins that fly in, and hit each other. Under it a choir that nobody should hear.
+    save("black_fly", mix(whoosh(0.45, 400, 7000, 0.93), whoosh(0.45, 200, 1500, 0.93) * 0.7, fade(sweep(0.45, 180, 900, 0.3), 0.6, 0.2) * 0.25))
+    save("black_crash", room(mix(
+        clank((720, 1310, 2290, 3480), 0.10, 1.0, 2.4) * 1.2,
+        (0.0, thud(41, 0.26) * 2.6),
+        (0.01, hiss(0.7, 0.14, 1800, 12000) * 0.9),
+        *[(0.03 + rng.uniform(0, 0.25), bell(rng.uniform(1800, 5200), 0.6, 0.09, 2.76, 2.2) * rng.uniform(0.2, 0.5)) for _ in range(10)]), 1.8, 0.6, 4200))
+    choir = sum(voice(2.4, [p, p * 1.01, p * 0.995, p], "uoa", 0.12, 0.95) * loud for p, loud in ((73.4, 1), (110, 0.8), (146.8, 0.7), (174.6, 0.6), (220, 0.35)))
+    save("black", room(mix((0, choir * 0.35), (0.40, drive(chord((73.4, 146.8, 220, 349.2, 440), 2.2, 0.7, 3.5), 3) * 0.7), (0.40, thud(36, 0.3) * 1.6)), 2.2, 0.7, 2600))
+    for i in range(1, 3):
+        save("power_line_%d" % i, mix(crackle(0.42, 210), drive(np.sin(TAU * 100 * t(0.42) + 5 * np.sin(TAU * 50 * t(0.42))), 7) * np.exp(-t(0.42) / 0.16) * 0.7, (0.02, fade(sweep(0.3, 2400, 300, 0.05), 0.07) * 0.4)))
+        save("tesla_%d" % i, mix(hum(0.22, 90, 420) * 0.45, (0.10, crackle(0.35, 260) * 1.2), (0.10, clank((1900, 3300), 0.02, 1.0) * 0.4), (0.11, thud(70, 0.05))))
+        v = (1, 1.12)[i - 1]
+        save("hive_%d" % i, mix(drive(np.sin(TAU * np.cumsum(230 * v + 900 * np.exp(-t(0.13) / 0.02)) / R) * (1 + np.sin(TAU * 170 * t(0.13))), 4) * np.exp(-t(0.13) / 0.035), fade(band(noise(0.1), 2500, 9000), 0.012) * 0.8))
+    save("smart", mix(bell(2490, 0.5, 0.10, 1.5, 1.8), (0.0, fade(sweep(0.28, 900, 3300, 0.07), 0.09, 0.002) * 0.7), (0.05, bell(3730, 0.4, 0.08, 1.5, 1.2) * 0.6)))
+    save("plague", room(mix(fade(band(noise(0.4), 200, 1600), 0.07, 0.003) * 1.8, *[(rng.uniform(0, 0.28), blub(rng.uniform(120, 420), rng.uniform(0.08, 0.16)) * rng.uniform(0.5, 1)) for _ in range(9)], (0.03, voice(0.5, [140, 90, 60], "xou", 0.9, 0.7) * 0.6), (0, thud(60, 0.09) * 1.4)), 0.7, 0.35, 2600))
+    save("overclock", room(mix(fade(sweep(1.1, 880, 55, 0.28), 0.6, 0.003), (0.0, thud(48, 0.25) * 1.8), (0.10, drive(sweep(0.9, 440, 27, 0.3), 4) * np.exp(-t(0.9) / 0.4) * 0.4), (0.0, hiss(0.5, 0.1, 3000, 11000) * 0.6)), 1.1, 0.5))
+    save("overclock_end", mix(whoosh(0.5, 300, 5000, 0.8), (0.0, fade(sweep(0.5, 70, 620, 0.2), 0.5, 0.05) * 0.6), (0.42, thud(80, 0.05))))
+    # The black market: a shutter that rattles, a voice from under a hat, and coins.
+    rattle = mix(*[(0.045 * i, clank((620 + 45 * (i % 4), 1180, 2300 + 60 * i), 0.014, 1.0) * rng.uniform(0.5, 0.9)) for i in range(15)])
+    save("market_open", room(mix(rattle, (0.0, band(noise(0.7), 300, 1800) * np.minimum(1, t(0.7) / 0.05) * np.minimum(1, (0.7 - t(0.7)) / 0.1) * 0.35), (0.70, clank((380, 720, 1400), 0.05, 0.9, 1.8)), (0.95, bell(1568, 0.9, 0.22, 2.0, 1.5) * 0.6), (1.10, bell(2093, 0.9, 0.22, 2.0, 1.5) * 0.5)), 1.0, 0.35))
+    save("market_shut", room(mix(rattle[::-1], (0.62, clank((260, 520, 1100), 0.07, 1.0, 2.2) * 1.4), (0.62, thud(58, 0.08))), 0.8, 0.35))
+    save("done_market", room(mix(voice(0.75, [92, 118, 84, 96], "uoae", 0.75, 0.72), (0.05, sum_bubbles(5) * 0.35), (0.5, bell(1318, 0.5, 0.12, 2.0, 1.4) * 0.35)), 0.6, 0.3))
+    save("buy", mix(clank((900, 1700), 0.02, 0.8) * 0.6, *[(0.05 + 0.055 * i, bell(p, 0.35, 0.07, 1.5, 2.0) * 0.6) for i, p in enumerate((1760, 2217, 1976, 2637))], (0.30, clank((520, 1040, 2080), 0.04, 0.9, 1.6)), (0.32, bell(2637, 0.6, 0.16, 2.0, 1.2) * 0.5)))
+    save("chart", mix(hiss(0.16, 0.05, 1500, 7000) * 0.7, (0.03, band(noise(0.12), 700, 3000) * np.exp(-t(0.12) / 0.03) * 0.7), (0.10, bubble(820) * 0.4)))
+    for i in range(1, 5):
+        v = 1 + (i - 2.5) * 0.02
+        save("shot_harpoon_%d" % i, room(mix(shot(0.012, (900, 6000), 0.045, (170 * v, 50), 0.075, [(0.03, (1700 * v, 3100, 5200), 0.5)], 0.7, 0.4, 2.6) * 0.8, (0.0, drive(np.sin(TAU * np.cumsum(620 * v * np.exp(-t(0.35) / 0.12) + 90) / R), 2) * np.exp(-t(0.35) / 0.09) * 0.7), (0.02, fade(band(noise(0.3), 2500, 11000), 0.05, 0.2) * 0.5)), 0.8, 0.3))
+        save("shot_launcher_%d" % i, room(mix(np.sin(TAU * np.cumsum(230 * v * np.exp(-t(0.28) / 0.06) + 62) / R) * np.exp(-t(0.28) / 0.07) * 1.9, (0.0, fade(band(noise(0.18), 200, 2200), 0.002, 0.10) * 1.2), (0.03, clank((620 * v, 1400, 2300), 0.04, 0.8) * 0.4)), 0.9, 0.45))
+    for i in range(1, 3):
+        save("stick_%d" % i, mix(thud(120 + 20 * i, 0.05), clank((760 + 90 * i, 1900, 3300), 0.10, 1.0, 1.5) * 0.8))
+        save("clink_%d" % i, clank((1500 + 240 * i, 2900, 4700), 0.05, 0.9, 1.3))
+    save("reel", mix(*[(0.028 * k, clank((1800 + 40 * k, 3600), 0.008, 0.7) * 0.5) for k in range(16)], (0.0, fade(band(noise(0.5), 1200, 6000), 0.1, 0.25) * 0.4)))
+    # The core of a heist: it hums and rings like glass.
+    save("work_cradle", mix(clank((520, 990, 1700), 0.03, 0.8, 1.6) * 0.7, (0.03, hum(0.24, 160, 320) * 0.5)))
+    save("done_cradle", room(mix(clank((300, 560, 1050), 0.06, 0.9, 2.2), (0.10, fade(sweep(0.7, 110, 620), 0.05, 0.3) * 0.5), (0.45, bell(784, 0.8, 0.3, 2.76, 1.6))), 0.9, 0.4))
+    save("done_core", mix(bell(784, 0.5, 0.16, 2.76, 1.6), (0.02, hum(0.4, 140, 420) * 0.4)))
+    save("settle_core", mix(thud(80, 0.07), (0.02, bell(587, 0.7, 0.2, 2.76, 1.4) * 0.8)))
+    save("work_hatch", mix(clank((380, 720, 1300), 0.035, 0.9, 1.8) * 0.8, (0.06, hiss(0.2, 0.10, 800, 5000) * 0.4)))
+    save("done_hatch", room(mix(clank((260, 480, 900), 0.08, 0.9, 2.2), (0.12, hiss(0.7, 0.2, 700, 5000) * 0.5), (0.25, bell(1175, 0.8, 0.3, 2.76, 1.6))), 0.9, 0.4))
+    # The second half of a boss: it breaks open, a wall of water, a great lamp that turns, iron from the roof, and blades.
+    save("change", room(mix(voice(1.5, [95, 190, 150, 60], "aoxa", 0.95, 1.7) * 1.1, (0.0, thud(40, 0.3) * 1.8), (0.0, fade(band(noise(1.4), 200, 5000), 0.02, 1.2) * 0.6), (0.18, clank((210, 480, 830), 0.12, 1.0) * 0.8), (0.0, drive(sweep(1.4, 60, 240, 1.2), 4) * np.minimum(1, t(1.4) / 0.4) * np.minimum(1, (1.4 - t(1.4)) / 0.3) * 0.35)), 1.6, 0.4, 3200))
+    save("tide", mix(fade(band(noise(1.5), 120, 2600), 0.25, 1.0) * 1.1, (0.0, blubs(16, 1.3, 70, 300) * 0.8), (0.05, fade(band(noise(1.2), 2500, 9000), 0.35, 0.7) * 0.4), (0.0, thud(52, 0.2) * 1.2)))
+    save("sweep", mix(np.sin(TAU * np.cumsum(120 + 60 * np.minimum(1, t(4.2) / 0.5)) / R) * (0.6 + 0.4 * np.sin(TAU * 8 * t(4.2))) * np.minimum(1, t(4.2) / 0.3) * np.minimum(1, (4.2 - t(4.2)) / 0.5) * 0.6, (0.0, fade(band(noise(4.2), 1500, 7000), 0.4, 0.6) * 0.12), (0.0, clank((900, 1900), 0.06, 0.9) * 0.6)))
+    for i in range(1, 3):
+        save("anchor_%d" % i, room(mix(thud(38 + 5 * i, 0.22) * 1.8, clank((160 + 20 * i, 390, 710, 1330), 0.35, 1.0, 1.4) * 0.9, (0.04, fade(band(noise(0.6), 100, 3000), 0.005, 0.5) * 0.7), (0.15, clank((900, 1700), 0.05, 0.8) * 0.35)), 1.0, 0.35))
+    save("feather", mix(*[(0.05 * i, clank((1900 + 160 * i, 3300 + 210 * i), 0.09, 0.9, 1.3) * 0.5) for i in range(9)]))
+    for i in range(1, 4):
+        save("whip_%d" % i, mix(fade(band(noise(0.22), 1800 + 300 * i, 9000), 0.03, 0.16) * 0.9, (0.0, clank((2600 + 200 * i, 4300), 0.03, 0.7) * 0.4)))
+    # A torch that spits, a plate that comes off, a mine that counts, and what lives in the canals.
+    for i in range(1, 4):
+        save("weld_%d" % i, mix(crackle(0.22, 330) * 0.9, drive(np.sin(TAU * (118 + 6 * i) * t(0.22)), 6) * np.minimum(1, (0.22 - t(0.22)) / 0.08) * 0.30, band(noise(0.22), 3500, 12000) * np.minimum(1, (0.22 - t(0.22)) / 0.1) * 0.35))
+    save("plate", room(mix(clank((840, 1530, 2710), 0.07, 1.0, 1.7), (0.03, clank((1210, 2320), 0.05, 0.9) * 0.6), (0.11, clank((690, 1480), 0.05, 0.9) * 0.45), (0, thud(90, 0.05))), 0.4, 0.25))
+    save("mine", mix(drive(np.sin(TAU * 1480 * t(0.07)), 2) * np.exp(-t(0.07) / 0.03), (0.0, clank((2600, 4100), 0.01, 0.7) * 0.5), (0.0, bubble(700) * 0.3)))
+    save("eel", room(mix(voice(0.95, [70, 58, 96, 48], "oxau", 0.95, 1.5), (0.0, blubs(9, 0.9, 80, 240) * 0.7), (0.05, fade(band(noise(0.7), 300, 1500), 0.3, 0.15) * 0.7)), 1.0, 0.45, 1800))
+    for i in range(1, 3):
+        save("eel_bite_%d" % i, mix(clank((430 + 60 * i, 900, 1700), 0.018, 1.0) * 1.1, (0.0, thud(74, 0.06) * 1.2), (0.02, splashy(0.30) * 0.8), (0.0, voice(0.2, [110, 70], "xo", 0.95, 1.3) * 0.5)))
+    # Someone with a name: a horn from far away, a heartbeat, and a blade.
+    horn = sum(drive(sweep(1.9, p * 0.97, p, 0.12), 2.6) * loud for p, loud in ((65.4, 1), (98, 0.7), (92.5, 0.55), (130.8, 0.35))) * np.minimum(1, t(1.9) / 0.10) * np.minimum(1, (1.9 - t(1.9)) / 0.9)
+    save("hunter", room(mix(horn * 0.5, (0.0, thud(44, 0.2) * 1.6), (0.55, thud(44, 0.2) * 1.3), (1.05, bell(3100, 0.9, 0.25, 1.48, 2.2) * 0.35), (1.05, hiss(0.5, 0.12, 4000, 13000) * 0.4)), 2.0, 0.6, 2600))
+    save("echo", mix(clank((1700, 3100), 0.02, 0.8) * 0.6, (0.02, bell(1244, 0.35, 0.07, 1.41, 3) * 0.7), (0.10, bell(1244, 0.3, 0.05, 1.41, 3) * 0.35)))
+
+
 def save(name, x, peak=0.93, rate=R):
     """Loops keep their edges. Everything else gets a short fade so that it never clicks."""
     if WANTED and not any(name.startswith(w) for w in WANTED):
@@ -560,7 +630,7 @@ def save(name, x, peak=0.93, rate=R):
     print("%-18s %5.2f s" % (name, len(x) / rate))
 
 
-GROUPS = {"guns": guns, "fights": fights, "machines": machines, "places": places, "music": music, "things": things}
+GROUPS = {"guns": guns, "fights": fights, "machines": machines, "places": places, "music": music, "things": things, "deep": deep}
 words = sys.argv[1:]
 WANTED = [w for w in words if w not in GROUPS]
 for name, make in GROUPS.items():

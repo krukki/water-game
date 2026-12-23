@@ -31,6 +31,14 @@ var puppet: Body
 var puppet_left := 0.0
 var puppet_wait := 0.0
 var bot: Bot
+## What you shoot with while you carry the core.
+var pistol := Gun.new(Data.gun("glock"))
+## Where a harpoon pulls you, or infinity.
+var hook := Vector3.INF
+var hook_left := 0.0
+var hook_near := INF
+var hook_still := 0.0
+const REEL := 25.0
 var kick := Vector2.ZERO
 var slide := Vector3.ZERO
 ## How low the eyes are, from 0 to 1.
@@ -72,6 +80,9 @@ func _key(key: Key) -> void:
 		KEY_F: run.place_turret(place + facing() * 1.6)
 		KEY_G: run.use_power()
 		KEY_C: run.order_crew()
+		KEY_M:
+			run.show_map = not run.show_map
+			Sfx.play("chart")
 		KEY_X:
 			for friend in run.crew:
 				friend.follow = not friend.follow
@@ -95,13 +106,16 @@ func _read_held_keys() -> void:
 	controls.crouch = ready and Input.is_physical_key_pressed(KEY_CTRL)
 
 func hold(slot: int) -> void:
+	if run.carrying:
+		run.put_down()
+		return
 	if slot < guns.size() and slot != held:
 		gun().reloading = 0
 		held = slot
 		Sfx.play("tick")
 
 func gun() -> Gun:
-	return guns[held]
+	return pistol if run and run.carrying else guns[held]
 
 func aim_way() -> Vector3:
 	return Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
@@ -145,6 +159,7 @@ func tick(delta: float) -> void:
 		kick -= part
 	for each in guns:
 		each.tick(delta, run.build)
+	pistol.tick(delta, run.build)
 	if puppet:
 		_play_puppet(delta)
 	else:
@@ -180,7 +195,7 @@ func _wish() -> Vector3:
 func _walk(delta: float) -> void:
 	var build := run.build
 	var depth := run.water - place.y
-	var quick := SPEED * (1 - 0.35 * aiming) * build.of("speed") * (1 + (build.of("adrenal") if rush > 0 else 0.0))
+	var quick := SPEED * (1 - (0.35 if not gun().data.has("light") else 0.05) * aiming) * build.of("speed") * (1 + (build.of("adrenal") if rush > 0 else 0.0))
 	if depth > 0.4:
 		quick *= 1 - clampf(depth / 1.2, 0, 1) * clampf(build.of("water_drag"), 0, 0.8)
 	if stun > 0:
@@ -198,6 +213,8 @@ func _walk(delta: float) -> void:
 		slide = Vector3.ZERO
 	var by := (_wish() * quick * (1 - 0.6 * lean) * (1 - 0.3 * maxf(0, low - lean)) + slide + push) * delta
 	push *= maxf(0, 1 - 6 * delta)
+	if hook != Vector3.INF:
+		by = _reel_in(delta) * delta
 	if not _clear(place.x, place.z, place.y, tall) or run.city.fenced(place.x, place.z, place.y, radius):
 		# Should not happen, but nobody should ever be stuck in a wall.
 		place = place.move_toward(run.city.node_position(run.city.node_at(place)), 3 * delta)
@@ -214,8 +231,9 @@ func _walk(delta: float) -> void:
 		fall_speed = JUMP if on_floor or depth < 1.6 else STROKE
 		Sfx.play("swim" if swimming else "jump")
 		on_floor = false
-	fall_speed -= (WATER_GRAVITY if swimming else GRAVITY) * delta
-	if swimming:
+	if hook == Vector3.INF:
+		fall_speed -= (WATER_GRAVITY if swimming else GRAVITY) * delta
+	if swimming and hook == Vector3.INF:
 		fall_speed = clampf(fall_speed, -3.0, 5.5)
 	var up := place.y + fall_speed * delta
 	var ground := _floor(place.x, place.z, place.y)
@@ -237,6 +255,24 @@ func _walk(delta: float) -> void:
 	position = place
 	heading = yaw
 	rotation.y = yaw
+
+## Along the line of the harpoon. Let go of the aim, and you fly on.
+func _reel_in(delta: float) -> Vector3:
+	var gap := hook - (place + Vector3.UP * 1.1)
+	hook_left -= delta
+	hook_still = hook_still + delta if gap.length() > hook_near - 0.03 else 0.0
+	hook_near = minf(hook_near, gap.length())
+	var way := gap.normalized()
+	if gap.length() < 1.3 or hook_still > 0.2 or hook_left <= 0 or not controls.aim:
+		hook = Vector3.INF
+		slide = way * Vector3(1, 0, 1) * 9
+		# A hop at the end, onto the edge above.
+		fall_speed = 8.0 if way.y > -0.2 else 2.0
+		on_floor = false
+		return slide
+	on_floor = false
+	fall_speed = way.y * REEL
+	return way * Vector3(1, 0, 1) * REEL
 
 func _slide(by: Vector3) -> void:
 	for step in [by, Vector3(by.x, 0, 0), Vector3(0, 0, by.z)]:
@@ -309,4 +345,4 @@ func soften(amount: float, _from: Body, _head: bool) -> float:
 	return amount
 
 func pull() -> float:
-	return 0.7 if puppet else 1.25
+	return 0.7 if puppet else (2.6 if run.carrying else 1.25)

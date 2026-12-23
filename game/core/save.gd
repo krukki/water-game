@@ -6,13 +6,17 @@ const DEFAULTS := {
 	person = "moss", people = ["moss"], gun = "glock", hack = "shock", helper = "turret",
 	crew = [], team = [], hurt = [], pets = [], powers = [], power = "", bosses = [],
 	look = {helmet = "bubble", suit = "jacket", back = "tanks", colour = "orange", light = "cyan"}, looked = 0,
-	reputation = 0, deaths = 0, escapes = 0, ghost = [], breach = {}, daily = {},
-	settings = {mouse = 1.0, view = 85.0, brightness = 1.0, shake = 1.0, volume = 0.7, music = 0.6, fullscreen = false},
+	# Enemies you have been told about.
+	met = [],
+	# What you put on each gun.
+	bench = {},
+	reputation = 0, deaths = 0, escapes = 0, ghost = [], breach = {}, dive = {}, daily = {},
+	settings = {mouse = 1.0, view = 85.0, brightness = 1.0, shake = 1.0, volume = 0.7, music = 0.6, fullscreen = false, language = ""},
 }
 const KNOWN := {
 	augmentations = Data.AUGMENTATIONS, rooms = Data.ROOMS, skins = Data.SKINS, people = Data.PEOPLE,
 	crew = Data.CREW, team = Data.CREW, hurt = Data.CREW, pets = Data.PETS, powers = Data.POWERS,
-	bosses = Data.BOSSES, ghost = Data.CHIPS, skin = Data.SKINS, person = Data.PEOPLE,
+	bosses = Data.BOSSES, met = Data.ENEMIES, ghost = Data.CHIPS, skin = Data.SKINS, person = Data.PEOPLE,
 	gun = Data.GUNS, hack = Data.HACKS, helper = {turret = 1, drone = 1}, power = Data.POWERS,
 }
 
@@ -32,6 +36,8 @@ func _init(file := "user://save.json") -> void:
 			data[key] = data[key].filter(func(id): return id is String and KNOWN[key].has(id))
 		elif data[key] != "" and not KNOWN[key].has(data[key]):
 			data[key] = DEFAULTS[key]
+	data.dive = Dive.tidy(data.dive)
+	data.bench = Bench.tidy(data.bench)
 	for part in data.look:
 		if not Data.LOOKS[part].has(data.look[part]):
 			data.look[part] = DEFAULTS.look[part]
@@ -47,14 +53,19 @@ func store() -> void:
 		DirAccess.rename_absolute(path, path + ".bak")
 	DirAccess.rename_absolute(path + ".tmp", path)
 
-func begin_breach(chips: Array) -> void:
-	data.breach = {chips = chips}
+## carried: the salvage that would be cut in half if you died now.
+func begin_breach(chips: Array, carried := 0) -> void:
+	data.breach = {chips = chips, pot = carried}
 
 ## Closing the game during a Breach counts as dying in it.
 func settle_abandoned() -> bool:
 	if data.breach.is_empty():
 		return false
-	die(data.breach.get("chips", []))
+	var carried = data.breach.get("pot", 0)
+	if carried is float or carried is int:
+		data.salvage += maxi(0, int(carried * 0.5))
+	var chips = data.breach.get("chips", [])
+	die(chips if chips is Array else [])
 	return true
 
 func die(chips: Array) -> void:

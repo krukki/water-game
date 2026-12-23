@@ -19,9 +19,10 @@ static func hero(look: Dictionary, glow := Color.TRANSPARENT) -> Rig:
 				rig.joints[joint].visible = joint == "%s_%s" % [part, look[part]]
 	return rig
 
+const CORE := Color(1, 0.62, 0.12)
 const GLOWS := {chest = Color(1, 0.75, 0.2), crate = Color(1, 0.25, 0.3), reactor = Color(1, 0.3, 0.25), terminal = Color(0.3, 0.8, 1), valve = Color(0.35, 0.7, 1), seal = Color(1, 0.35, 0.9),
 	vault = Color(0.4, 1, 0.5), bomb = Color(1, 0.25, 0.15), prisoner = Color(1, 0.9, 0.4), relay = Color(1, 0.55, 0.15), bench = Color(1, 0.5, 0.1), idol = Color(0.95, 0.2, 0.65),
-	camera = Color(1, 0.2, 0.2), chip = Color(0.3, 1, 0.9), gun = Color(1, 0.8, 0.4), health = Color(0.4, 1, 0.35), dock = Color(0.4, 1, 0.7), lift = Color(1, 0.8, 0.2),
+	camera = Color(1, 0.2, 0.2), chip = Color(0.3, 1, 0.9), gun = Color(1, 0.8, 0.4), health = Color(0.4, 1, 0.35), dock = Color(0.4, 1, 0.7), lift = Color(1, 0.8, 0.2), market = Color(0.62, 1, 0.45), cradle = CORE, core = CORE, hatch = CORE,
 	lamp_squid = Color(1, 0.9, 0.4), coin_crab = Color(1, 0.75, 0.2), volt_shrimp = Color(0.5, 0.85, 1), dart_ray = Color(0.7, 1, 0.6), blackwater_eel = Color(0.75, 0.3, 1)}
 const MODELS := {reactor = "reactor_core", prisoner = "cage", crate = "gun_chest"}
 
@@ -42,7 +43,9 @@ static func item(kind: String, id: String) -> Node3D:
 		"lift":
 			if id != "":
 				root.add_child(Models.make("lift_button", glow))
-		"dock":
+		"core":
+			_loose(root, Models.make("core", glow), glow, 1.0)
+		"dock", "hatch":
 			var arrow := MeshInstance3D.new()
 			var shape := CylinderMesh.new()
 			shape.top_radius = 0.32
@@ -61,8 +64,19 @@ static func item(kind: String, id: String) -> Node3D:
 				for i in 20:
 					inside.pose(0.1)
 				root.add_child(inside)
+			if kind == "cradle":
+				var core := Models.make("core", glow)
+				core.name = "core"
+				core.position.y = 1.32
+				root.add_child(core)
 			if kind == "camera":
 				_watch(root)
+			if kind == "market":
+				var seller := figure("seller", glow, glow, 1.0)
+				seller.name = "seller"
+				seller.position.z = -0.12
+				seller.rotation.y = PI
+				root.add_child(seller)
 	Night.stand_out(root)
 	return root
 

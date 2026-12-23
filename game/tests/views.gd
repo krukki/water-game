@@ -8,6 +8,8 @@ extends Node3D
 ## QUICK=1 waits a few frames only, for computers without a graphics card.
 ## In the house, <name=station,seconds[,row]> uses a station and waits that long first.
 func _ready() -> void:
+	# SAY=pt takes the pictures in Portuguese.
+	Lang.use(OS.get_environment("SAY") if OS.has_environment("SAY") else "en")
 	_go.call_deferred()
 
 func _go() -> void:

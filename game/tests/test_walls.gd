@@ -7,7 +7,7 @@ func _run(number: int, halls := []) -> Run:
 	var run := Run.new()
 	run.manual = true
 	run.quiet = true
-	run.setup(save, {number = number, objective = ["data", "reactor", "hunt"][number % 3], boss = "warden", event = "calm", rivals = [], halls = halls})
+	run.setup(save, {number = number, objective = ["data", "reactor", "hunt", "heist"][number % 4], boss = "warden", event = "calm", rivals = [], halls = halls})
 	tree.root.add_child(run)
 	return run
 

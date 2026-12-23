@@ -53,7 +53,7 @@ func test_the_fallen_lie_there_for_a_while() -> void:
 	run.free()
 
 func test_every_gun_has_a_model_with_moving_parts() -> void:
-	same(Data.GUNS.keys(), ["glock", "deagle", "shotgun", "ak47"], "the four guns")
+	same(Data.GUNS.keys(), ["glock", "deagle", "shotgun", "ak47", "harpoon", "launcher"], "the six guns")
 	for id in Data.GUNS:
 		var gun := Models.make(id)
 		for part in ["slide", "mag", "muzzle", "handR", "handL"]:
@@ -61,7 +61,7 @@ func test_every_gun_has_a_model_with_moving_parts() -> void:
 		gun.free()
 
 func test_every_thing_you_can_use_has_a_look() -> void:
-	for kind in ["chest", "reactor", "terminal", "valve", "seal", "vault", "bomb", "prisoner", "relay", "bench", "idol", "camera", "chip", "health", "dock"]:
+	for kind in ["chest", "reactor", "terminal", "valve", "seal", "vault", "bomb", "prisoner", "relay", "bench", "idol", "camera", "chip", "health", "dock", "market", "cradle", "core", "hatch"]:
 		var one := Looks.item(kind, "")
 		check(one.find_children("*", "MeshInstance3D", true, false).size() > 0, "%s is invisible" % kind)
 		one.free()

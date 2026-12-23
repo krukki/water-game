@@ -126,7 +126,7 @@ Usual groups are 5 to 15 enemies. Large fights have 20 to 50 at once.
 Black-market chips were suggested as the alternative to cards. The owner was told they would be used unless another option was preferred.
 
 - Pulled from elites, terminals and vaults, and slotted into your arm
-- There is no limit, and two of the same chip add up (section 22)
+- There is no limit, and two of the same chip add up (section 22), also Leaky Pipes, Live Wire and Contagion. Some pairs wake up a black chip (section 23)
 - They are overclocked, so they burn out when the mission ends
 - Picking one up shows it on your arm in the world, without stopping the game **(proposal)**
 
@@ -192,7 +192,7 @@ Skins only change how it looks. They are earned by doing things, such as beating
 - Colour is never the only sign of something important
 - Settings for brightness, field of view, screen shake and mouse speed
 - Muffled deep-sea ambience that becomes heavier as the water rises
-- Text in English, stored so that Portuguese can be added
+- Text in English and Portuguese, chosen in the settings (section 23)
 
 ## 10. Approaches
 
@@ -538,3 +538,37 @@ The owner asked for all of this after playing. The numbers are proposals.
 | Guns in your hands | They hang on springs. They kick, sway with your steps, drop when you land, hang low while you run and smoke when hot. Your left hand reaches for what you use |
 | Halls | Props, beams and cables end at the walls. Stairs, plants and chests have new models. Lanterns hang above your head |
 | Pictures | `tests/story.tscn` shows what happens when you use things |
+
+## 23. Black chips, deeper dives and much to fight with
+
+The owner chose these from [the plan of 23 December](2026-12-23-next-features.md): two of its three big features, all smaller additions, and all changes except the controller. The numbers are proposals.
+
+| Topic | What was built |
+|---|---|
+| Black chips | Six pairs of chips each wake up a third one. You keep both. Time slows, the two coins crash together, and a black coin shows its card. Tab and the label of a chip on the floor say what it would wake up |
+| More chips | 10 new ones, so 23 in all. A second copy of any chip does something |
+| Dive deeper | At the submarine you go home, dive on, or stop until another day. You keep chips, guns, Surge and health. There is no last depth |
+| Depths | Each one adds 50% salvage, 6 more levels of Surge and more danger. The second starts 0.6 higher, and each after that 0.8 more. From the third on there are two bosses |
+| Black market | A booth in one hall opens 70 to 130 seconds after you arrive, for 190 seconds. Three chips, healing, a gun, and a secret about the boss that makes you hit it 25% harder. The first chip fits one you own, if it can |
+| Map | M shows the halls you have been in, what lies next to them, the goals, the lifts, the bench, the market and the submarine |
+| New enemies | The Welder heals others and puts plates on them. The Mine Crab blows up whoever stands around it. The Eel hunts only in water |
+| Hunters | The third alarm calls one of three: Red Mako, Lady Lantern or Old Nine Fingers. Each has a trick of their own and drops a black chip |
+| Bosses | From half their health each has a second form, with a new name, a new attack and a changed arena. A short line says how to get away. The Owner uses all the tricks |
+| Harpoon | Pins enemies to walls. Aim at a wall and shoot, and its line pulls you there |
+| Grenade Launcher | Grenades roll, bounce and explode. With both guns there are nine new fusions, 15 in all |
+| Heist | A fourth job: carry a glowing core to the submarine. You hold only a pistol, and enemies see you from 45 metres. The boss waits until the core is on board |
+| Surge | From level 5 your bullets burn. From level 10 they are white-hot and splash onto others. The gun glows |
+| Gun bench | In the shooting range at home. Four barrels, three sights and eight colours for each gun, from 60 to 2500 salvage. You see them in your hands |
+| Result screen | Also shows your chips, your best moment and what killed you. The result of a daily dive can be copied for friends |
+| Language | English and Portuguese, also on signs, posters and labels. The game starts in Portuguese on a Portuguese computer. A change in the settings shows at once |
+
+**Where it differs from the plan**
+
+- Bosses change at half their health, not at 40%
+- The market sells one gun and one secret, and healing costs more each time
+- Nothing breaks windows, because Break the glass was not chosen
+
+**How it is kept in order**
+
+- `game/core/portuguese.gd` holds every Portuguese line. A test finds any text without one, and any letter that the font does not have
+- `tests/story.tscn -- screens` shows every menu. `SAY=pt` takes the pictures in Portuguese

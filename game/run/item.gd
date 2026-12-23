@@ -3,9 +3,9 @@ extends Node3D
 ## Something in the city that a diver can use, by pressing a key or by holding it.
 
 ## These need only one press. Everything else has to be held.
-const QUICK := ["chest", "crate", "chip", "gun", "lift"]
+const QUICK := ["chest", "crate", "chip", "gun", "lift", "market", "core"]
 ## These lie around, and float over the floor so that you see them.
-const LOOSE := ["chip", "gun", "health"]
+const LOOSE := ["chip", "gun", "health", "core"]
 ## How long something flies when it jumps out of a chest.
 const FLIGHT := 0.75
 

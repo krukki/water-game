@@ -46,9 +46,24 @@ G = {
 "$": "..#../.####/#.#../.###./..#.#/####./..#..", "^": "..#../.#.#./#...#/...../...../...../.....", "~": "...../...../.#..#/#.##./...../...../.....",
 "`": "#./.#/../../../../..",
 }
+# Letters with a mark: the mark stands two rows high over the letter, with one empty row between them.
+MARKS = {"acute": "...#./..#..", "grave": ".#.../..#..", "hat": "..#../.#.#.", "wave": ".#..#/#.##."}
+SMALL_I = {"acute": "..#/.#.", "grave": "#../.#.", "hat": ".#./#.#", "wave": ".../..."}
+MARKED = {}
+for mark, letters in {"acute": "\u00e1a\u00e9e\u00edi\u00f3o\u00fau", "grave": "\u00e0a", "hat": "\u00e2a\u00eae\u00f4o", "wave": "\u00e3a\u00f5o"}.items():
+    for new, old in zip(letters[::2], letters[1::2]):
+        over = SMALL_I[mark] if old == "i" else MARKS[mark]
+        rows = ["...", "..."] + [".#."] * 5 if old == "i" else G[old].split("/")
+        # A small letter has two empty rows of its own.
+        MARKED[new] = ("/".join(over.split("/") + rows[1:]), 1)
+        big = over if old != "i" else SMALL_I[mark]
+        MARKED[new.upper()] = ("/".join(big.split("/") + ["." * len(over.split("/")[0])] + G[old.upper()].split("/")), 3)
+MARKED["\u00e7"] = (G["c"] + "/..#./.#..", 0)
+MARKED["\u00c7"] = (G["C"] + "/..#../.#...", 0)
 P = 100
 
-def draw(text):
+def draw(text, over=0):
+    """over: how many rows stand higher than a capital letter."""
     pen = TTGlyphPen(None)
     for y, row in enumerate(text.split("/")):
         x = 0
@@ -59,7 +74,7 @@ def draw(text):
             end = x
             while end < len(row) and row[end] == "#":
                 end += 1
-            top, low = (7 - y) * P, (6 - y) * P
+            top, low = (7 + over - y) * P, (6 + over - y) * P
             for i, spot in enumerate([(x * P, low), (x * P, top), (end * P, top), (end * P, low)]):
                 (pen.lineTo if i else pen.moveTo)(spot)
             pen.closePath()
@@ -77,6 +92,13 @@ for letter, text in G.items():
     glyphs[name] = draw(text)
     left = min((r.find("#") for r in rows if "#" in r), default=0) * P
     wide[name] = ((len(rows[0]) + 1) * P, left)
+for letter, (text, over) in MARKED.items():
+    rows = text.split("/")
+    assert len({len(r) for r in rows}) == 1, letter
+    name = "g%d" % ord(letter)
+    names[ord(letter)] = name
+    glyphs[name] = draw(text, over)
+    wide[name] = ((len(rows[0]) + 1) * P, min(r.find("#") for r in rows if "#" in r) * P)
 missing = [chr(c) for c in range(33, 127) if c not in names]
 assert not missing, missing
 font = FontBuilder(1000, isTTF=True)

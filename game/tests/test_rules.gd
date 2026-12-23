@@ -56,7 +56,7 @@ func test_builds_combine() -> void:
 
 func test_every_item_changes_something_real() -> void:
 	var base := Build.BASE
-	for group in [Data.CHIPS, Data.AUGMENTATIONS, Data.PETS, Data.DEALS]:
+	for group in [Data.CHIPS, Data.BLACK, Data.AUGMENTATIONS, Data.PETS, Data.DEALS]:
 		for id in group:
 			check(not group[id].mods.is_empty(), "%s does nothing" % id)
 			for key in group[id].mods:

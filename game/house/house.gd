@@ -84,12 +84,17 @@ func start(from: Save, on: Control) -> void:
 	layer.add_child(purse)
 	_refresh()
 
+## After a change of language.
+func speak() -> void:
+	view.speak()
+	_refresh()
+
 func _open(room: String) -> bool:
 	return not Data.ROOMS.has(room) or room in save.data.rooms
 
 func _refresh() -> void:
 	view.refresh(_open)
-	purse.text = "Salvage %d\nEscapes %d     Deaths %d     Reputation %+d" % [save.data.salvage, save.data.escapes, save.data.deaths, save.data.reputation]
+	purse.text = Lang.t("Salvage %d\nEscapes %d     Deaths %d     Reputation %+d") % [save.data.salvage, save.data.escapes, save.data.deaths, save.data.reputation]
 
 func _stands(at: Vector3) -> bool:
 	const R := 0.35
@@ -154,7 +159,7 @@ func step(delta: float) -> void:
 		_step_chair(delta)
 	_step_camera(delta)
 	near = _nearest(place)
-	prompt.text = "" if near == "" or not free else ("[E] %s" % STATIONS[near].name if _open(near) else "[E] Repair the %s   %d salvage" % [Data.ROOMS[near].name.to_lower(), Data.ROOMS[near].cost])
+	prompt.text = "" if near == "" or not free else ("[E] %s" % Lang.t(STATIONS[near].name) if _open(near) else Lang.t("[E] Repair the %s   %d salvage") % [Lang.t(Data.ROOMS[near].name).to_lower(), Data.ROOMS[near].cost])
 	view.tick(delta, scene, eye.position)
 	bubbles -= delta
 	if bubbles < 0:
@@ -267,6 +272,7 @@ func _show(title: String, about: String, rows: Array) -> void:
 	menu.closed.connect(func():
 		menu = null
 		view.picked = -1
+		view.lay_down("", save.data)
 		if scene == "chair":
 			leaving = 0.0
 			scene_time = 0
@@ -310,10 +316,13 @@ func _open_menu(id: String) -> void:
 	var data := save.data
 	if not _open(id):
 		var room: Dictionary = Data.ROOMS[id]
-		_show(room.name, "Sealed and broken. %s once repaired. You have %d salvage." % [room.about, data.salvage], [{text = "Open it up and repair it", price = room.cost, off = data.salvage < room.cost, do = func():
+		_show(room.name, Lang.t("Sealed and broken. %s once repaired. You have %d salvage.") % [Lang.t(room.about), data.salvage], [{text = "Open it up and repair it", price = room.cost, off = data.salvage < room.cost, do = func():
 			if _pay(room.cost):
 				data.rooms.append(id)
 				_changed(id)}])
+		return
+	if id.begins_with("bench"):
+		_bench(id.get_slice(" ", 1) if " " in id else "")
 		return
 	match id:
 		"board":
@@ -323,7 +332,7 @@ func _open_menu(id: String) -> void:
 				var note := Board.details(offer)
 				var best: Dictionary = data.daily.get(Game.today(), {})
 				if offer.get("daily", "") and best:
-					note += "\nYour best today: %d" % int(best.score)
+					note += "\n" + (Lang.t("Your best today: %d, at depth %d") % [best.score, best.get("depth", 1)])
 				rows.append({text = Board.title(offer), note = note, look = func(): view.picked = i, do = func():
 					menu = null
 					leave.emit(offer)})
@@ -338,27 +347,27 @@ func _open_menu(id: String) -> void:
 					if from.part != part:
 						continue
 					var owned: bool = aug in data.augmentations
-					rows.append({text = from.name + ("  (installed)" if owned else "   [%d]" % from.cost), note = from.about, picked = owned, off = owned or not before or data.salvage < from.cost, do = func():
+					rows.append({text = Lang.t(from.name) + ("  " + Lang.t("(installed)") if owned else "   [%d]" % from.cost), note = from.about, picked = owned, off = owned or not before or data.salvage < from.cost, do = func():
 						if _pay(from.cost):
 							data.augmentations.append(aug)
 							view.work(1.6)
 							_changed("chair")})
 					before = owned
-			_show("Augmentation chair", "Yours forever. Each body part goes in order. You have %d salvage." % data.salvage, rows)
+			_show("Augmentation chair", Lang.t("Yours forever. Each body part goes in order. You have %d salvage.") % data.salvage, rows)
 		"mirror":
 			var rows := []
-			for part in [["helmet", "Helmet"], ["suit", "Suit"], ["back", "Back"], ["colour", "Colour"], ["light", "Lights"]]:
+			for part in [["helmet", "Helmet"], ["suit", "Suit"], ["back", "On your back"], ["colour", "Colour"], ["light", "Lights"]]:
 				var turn := func(by: int):
 					var all: Array = Data.LOOKS[part[0]].keys()
 					data.look[part[0]] = all[posmod(all.find(data.look[part[0]]) + by, all.size())]
 					_changed("mirror")
 				var now: String = data.look[part[0]]
-				rows.append({text = "%s:   < %s >" % [part[1], Data.LOOKS[part[0]][now]], colour = Data.COLOURS[now].lightened(0.3) if Data.COLOURS.has(now) else Color.TRANSPARENT, turn = turn, do = turn.bind(1)})
+				rows.append({text = "%s:   < %s >" % [Lang.t(part[1]), Lang.t(Data.LOOKS[part[0]][now])], colour = Data.COLOURS[now].lightened(0.3) if Data.COLOURS.has(now) else Color.TRANSPARENT, turn = turn, do = turn.bind(1)})
 			rows.append({text = "Surprise me", do = func():
 				for part in Data.LOOKS:
 					data.look[part] = Data.LOOKS[part].keys().pick_random()
 				_changed("mirror")})
-			rows.append({text = "Friends", note = "%s taught you: %s" % [Data.PEOPLE[data.person].name, Data.PEOPLE[data.person].about], do = func(): _open_menu("friends")})
+			rows.append({text = "Friends", note = Lang.t("%s taught you: %s") % [Data.PEOPLE[data.person].name, Lang.t(Data.PEOPLE[data.person].about)], do = func(): _open_menu("friends")})
 			_show("Your diver", "This is you, in the mirror and in the water. Enter or the arrow keys change a row.", rows)
 		"friends":
 			var rows := [{text = "Back to the mirror", do = func(): _open_menu("mirror")}]
@@ -371,26 +380,27 @@ func _open_menu(id: String) -> void:
 							data.gun = from.gun
 						_changed("friends")})
 				else:
-					rows.append({text = "Hire %s" % from.name, note = from.about, price = from.cost, off = data.salvage < from.cost, do = func():
+					rows.append({text = Lang.t("Hire %s") % from.name, note = from.about, price = from.cost, off = data.salvage < from.cost, do = func():
 						if _pay(from.cost):
 							data.people.append(person)
 							_changed("friends")})
-			_show("Friends", "They live here once you hire them. The one you pick teaches you what they know. You have %d salvage." % data.salvage, rows)
+			_show("Friends", Lang.t("They live here once you hire them. The one you pick teaches you what they know. You have %d salvage.") % data.salvage, rows)
 		"skins":
 			_choose("Submarine paint", "Only looks. Earned, never sold.", Data.SKINS, data.skins, "skin", id, func(s): return s.need, "")
 		"range":
-			_choose("Gun range", "Pick the gun you start with.", Data.GUNS, Data.GUNS.keys(), "gun", id, func(g): return "Damage %d x%d   %.1f shots a second   %d in the magazine" % [g.damage, g.pellets, g.rate, g.magazine], "")
+			view.lay_down("", data)
+			_choose("Gun range", "Pick the gun you start with.", Data.GUNS, Data.GUNS.keys(), "gun", id, func(g): return Lang.t("Damage %d x%d   %.1f shots a second   %d in the magazine") % [g.damage, g.pellets, g.rate, g.magazine] + ("\n" + Lang.t(g.about_it) if g.has("about_it") else ""), "", [{text = "Gun bench", note = "Barrels, sights and colours, for each gun", colour = Color(1, 0.7, 0.3), do = func(): _open_menu("bench")}])
 		"den":
-			_choose("Hacker den", "Pick the hack that runs by itself.", Data.HACKS, Data.HACKS.keys(), "hack", id, func(h): return "%s. Every %d seconds" % [h.about, h.cooldown], "")
+			_choose("Hacker den", "Pick the hack that runs by itself.", Data.HACKS, Data.HACKS.keys(), "hack", id, func(h): return Lang.t("%s. Every %d seconds") % [Lang.t(h.about), h.cooldown], "")
 		"workshop":
 			_choose("Workshop", "Pick what fights beside you.", {turret = {name = "Turret", about = "Tough. Place it with F"}, drone = {name = "Drone", about = "Follows you and shoots what you shoot"}}, ["turret", "drone"], "helper", id, func(h): return h.about, "")
 		"trophies":
-			_choose("Trophy wall", "Install one boss power. Use it with G.", Data.POWERS, data.powers, "power", id, func(p): return "%s. Every %d seconds" % [p.about, p.cooldown], "Beat its boss first")
+			_choose("Trophy wall", "Install one boss power. Use it with G.", Data.POWERS, data.powers, "power", id, func(p): return Lang.t("%s. Every %d seconds") % [Lang.t(p.about), p.cooldown], "Beat its boss first")
 		"aquarium":
 			var rows := []
 			for pet in Data.PETS:
 				var owned: bool = pet in data.pets
-				rows.append({text = "%s: %s" % [Data.PETS[pet].name, Data.PETS[pet].about] if owned else "An empty tank", colour = Color(0.5, 1, 0.9) if owned else Color(0.5, 0.55, 0.6)})
+				rows.append({text = "%s: %s" % [Lang.t(Data.PETS[pet].name), Lang.t(Data.PETS[pet].about)] if owned else "An empty tank", colour = Color(0.5, 1, 0.9) if owned else Color(0.5, 0.55, 0.6)})
 			_show("Aquarium", "Creatures you catch in a Breach help you from here.", rows)
 		"crew":
 			var rows := []
@@ -398,7 +408,7 @@ func _open_menu(id: String) -> void:
 			for member in Data.CREW:
 				var from: Dictionary = Data.CREW[member]
 				if member not in data.crew:
-					rows.append({text = "Hire %s" % from.name, note = from.about, price = from.cost, off = data.salvage < from.cost, do = func():
+					rows.append({text = Lang.t("Hire %s") % Lang.t(from.name), note = from.about, price = from.cost, off = data.salvage < from.cost, do = func():
 						if _pay(from.cost):
 							data.crew.append(member)
 							if data.team.size() < room:
@@ -406,7 +416,7 @@ func _open_menu(id: String) -> void:
 							_changed("crew")})
 				else:
 					var hurt: bool = member in data.hurt
-					rows.append({text = from.name + ("  (hurt, misses the next Breach)" if hurt else ("  (coming with you)" if member in data.team else "")), note = from.about, picked = member in data.team, do = func():
+					rows.append({text = Lang.t(from.name) + ("  " + Lang.t("(hurt, misses the next Breach)") if hurt else ("  " + Lang.t("(coming with you)") if member in data.team else "")), note = from.about, picked = member in data.team, do = func():
 						if member in data.team:
 							data.team.erase(member)
 						else:
@@ -414,10 +424,46 @@ func _open_menu(id: String) -> void:
 								data.team.pop_front()
 							data.team.append(member)
 						_changed("crew")})
-			_show("Crew quarters", "%d can come with you. They never die for good. You have %d salvage." % [room, data.salvage], rows)
+			_show("Crew quarters", Lang.t("%d can come with you. They never die for good. You have %d salvage.") % [room, data.salvage], rows)
 
-func _choose(title: String, about: String, all: Dictionary, owned: Array, key: String, again: String, note: Callable, locked: String) -> void:
-	var rows := []
+## First the guns, then everything for one of them.
+func _bench(gun: String) -> void:
+	var data := save.data
+	view.lay_down(gun, data)
+	if gun == "":
+		var rows := [{text = "Back to the range", do = func(): _open_menu("range")}]
+		for id in Data.GUNS:
+			var names := []
+			for slot in Bench.PARTS:
+				var now: String = Bench.on(data, id)[slot]
+				if now:
+					names.append(Lang.t(Bench.PARTS[slot][now].name))
+			rows.append({text = Data.GUNS[id].name, note = ", ".join(names) if names else Lang.t("Nothing on it yet"), look = func(): view.lay_down(id, data), do = func(): _open_menu("bench " + id)})
+		_show("Gun bench", Lang.t("What you put on a gun stays on it, in every Breach. You have %d salvage.") % data.salvage, rows)
+		return
+	var rows := [{text = "Another gun", do = func(): _open_menu("bench")}]
+	for slot in Bench.PARTS:
+		rows.append({text = {barrel = "Barrel", sight = "Sight", paint = "Colour"}[slot], colour = Color(1, 0.7, 0.3)})
+		for part in Bench.PARTS[slot]:
+			var from: Dictionary = Bench.PARTS[slot][part]
+			var row := {text = from.name, note = from.get("about", ""), picked = Bench.on(data, gun)[slot] == part}
+			if Bench.owns(data, gun, part):
+				row.do = func():
+					Bench.put(data, gun, slot, part)
+					Sfx.play("settle_gun")
+					_changed("bench " + gun)
+			else:
+				row.price = from.cost
+				row.off = data.salvage < from.cost
+				row.do = func():
+					if Bench.buy(data, gun, slot, part):
+						Sfx.play("level")
+						_changed("bench " + gun)
+			rows.append(row)
+	_show(Data.GUNS[gun].name, Lang.t("Pick a part again to take it off. You have %d salvage.") % data.salvage, rows)
+
+func _choose(title: String, about: String, all: Dictionary, owned: Array, key: String, again: String, note: Callable, locked: String, more := []) -> void:
+	var rows := more.duplicate()
 	for id in all:
 		var mine: bool = id in owned
 		rows.append({text = all[id].name, note = note.call(all[id]) if mine or locked == "" else locked, picked = save.data[key] == id, off = not mine, do = func():

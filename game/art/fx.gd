@@ -62,6 +62,17 @@ func tracer(from: Vector3, to: Vector3, colour: Color, life := 0.07, thick := 0.
 func beam(from: Vector3, to: Vector3, colour: Color, life: float) -> void:
 	tracer(from, to, colour, life, 0.05)
 
+## A crooked line of electricity.
+func lightning(from: Vector3, to: Vector3, colour: Color, life := 0.18, thick := 0.045) -> void:
+	var many := clampi(int(from.distance_to(to) / 1.1), 2, 12)
+	var at := from
+	for i in many:
+		var next := from.lerp(to, (i + 1.0) / many)
+		if i < many - 1:
+			next += Vector3(randf_range(-0.4, 0.4), randf_range(-0.35, 0.45), randf_range(-0.4, 0.4))
+		tracer(at, next, colour.lightened(randf() * 0.5), life * randf_range(0.7, 1.2), thick)
+		at = next
+
 func ring(at: Vector3, size: float, colour: Color, life: float) -> void:
 	var count := clampi(int(size * 4), 16, 48)
 	for i in count:
@@ -76,6 +87,12 @@ func puff(at: Vector3, colour: Color, size: float) -> void:
 ## Thin smoke out of a hot barrel, also right in front of your eyes.
 func smoke(at: Vector3) -> void:
 	_add(Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf())) * Basis.from_scale(Vector3.ONE * randf_range(0.006, 0.014)), at), Color(0.42, 0.45, 0.52), randf_range(0.35, 0.8), Vector3(randf_range(-0.06, 0.06), randf_range(0.18, 0.4), randf_range(-0.06, 0.06)), -0.2)
+	if sparks:
+		sparks[-1].shell = true
+
+## A tiny flame on a hot gun.
+func ember(at: Vector3, colour: Color) -> void:
+	_add(Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf())) * Basis.from_scale(Vector3.ONE * randf_range(0.004, 0.010)), at), colour, randf_range(0.2, 0.5), Vector3(randf_range(-0.05, 0.05), randf_range(0.15, 0.4), randf_range(-0.05, 0.05)), -0.3)
 	if sparks:
 		sparks[-1].shell = true
 

@@ -1,4 +1,4 @@
-"""The four guns, each with the hands that hold it.
+"""The guns, each with the hands that hold it.
 
 The grip is at the origin and the muzzle points to -z. Pieces that move on their own:
 slide (or pump, or bolt), mag, handR, handL. "muzzle" only marks where the flash goes.
@@ -188,7 +188,107 @@ def ak47():
     m.save()
 
 
-glock()
-deagle()
-shotgun()
-ak47()
+
+def harpoon():
+    """A spear gun from a dive shop: a long rail, rubber bands, and a gas bottle."""
+    m = Model("harpoon")
+    b = m.part("body", (0, 0, 0))
+    b.box((0.042, 0.060, 0.26), (0, 0.030, -0.08), "15a0a8", "metal", bevel=0.010)
+    b.box((0.044, 0.018, 0.20), (0, 0.030, -0.08), "ffd23a", "plate", bevel=0.003)
+    b.cut([(-0.010, 0.006), (0.038, 0.008), (0.070, -0.100), (0.026, -0.110)], 0.034, (0, 0, 0), "20242e", "rubber", bevel=0.007)
+    for i in range(5):
+        b.box((0.037, 0.004, 0.038), (0, -0.020 - i * 0.016, 0.022 + i * 0.004), "ff7a1a", "rubber", bevel=0)
+    b.tube([(0, 0.0, -0.085), (0, -0.036, -0.08), (0, -0.040, -0.04), (0, -0.028, -0.008)], 0.0055, "20242e", "metal", sides=6)
+    b.box((0.008, 0.028, 0.008), (0, -0.012, -0.045), "ff3ad0", "plain", turn=(-14, 0, 0), bevel=0.002)
+    # A skeleton stock.
+    b.tube([(0, 0.045, 0.04), (0, 0.035, 0.22), (0, -0.055, 0.24), (0, -0.030, 0.06)], 0.009, "8a93a3", "metal", sides=8)
+    b.box((0.034, 0.12, 0.018), (0, -0.010, 0.245), "ff7a1a", "rubber", bevel=0.007)
+    # The rail, with a prong at the mouth where the bands are tied.
+    b.box((0.026, 0.026, 0.52), (0, 0.040, -0.45), "15a0a8", "metal", bevel=0.005)
+    b.box((0.012, 0.007, 0.50), (0, 0.055, -0.45), "20242e", "rubber", bevel=0)
+    b.box((0.105, 0.024, 0.028), (0, 0.040, -0.690), "ffd23a", "metal", bevel=0.008)
+    b.ring(0.022, 0.007, (0, 0.066, -0.700), "ffd23a", "metal", sides=12)
+    for s in (1, -1):
+        b.tube([(0.050 * s, 0.044, -0.69), (0.030 * s, 0.056, -0.45), (0.010 * s, 0.062, -0.22)], 0.0075, "ff7a1a", "rubber", sides=6)
+        b.box((0.005, 0.012, 0.16), (0.024 * s, 0.030, -0.09), "ffffff", "glow", bevel=0)
+    b.box((0.016, 0.040, 0.012), (0, 0.082, -0.16), "20242e", "metal", bevel=0.002)
+    b.ring(0.013, 0.003, (0, 0.108, -0.16), "20242e", "metal", turn=(90, 0, 0), sides=12)
+    b.ball(0.0045, (0, 0.108, -0.660), "3aff6a", "lit", detail=1)
+    b.box((0.004, 0.036, 0.004), (0, 0.090, -0.660), "20242e", "metal", bevel=0)
+    # A reel of line under the rail.
+    b.cyl(0.040, 0.030, (0, 0.000, -0.235), "20242e", "metal", turn=(0, 0, 90), sides=14)
+    b.cyl(0.032, 0.036, (0, 0.000, -0.235), "9af0ff", "cloth", turn=(0, 0, 90), sides=14)
+    b.cyl(0.010, 0.050, (0, 0.000, -0.235), "ffd23a", "metal", turn=(0, 0, 90), sides=8)
+    # The harpoon itself.
+    s = m.part("slide", (0, 0.064, -0.30), b)
+    s.cyl(0.0065, 0.62, (0, 0, -0.14), "dfe8ee", "metal", turn=(90, 0, 0), sides=8)
+    s.cyl(0.016, 0.085, (0, 0, -0.490), "dfe8ee", "metal", turn=(-90, 0, 0), sides=6, top=0.001)
+    for side in (1, -1):
+        s.box((0.005, 0.007, 0.060), (0.015 * side, 0, -0.435), "ffffff", "glow", turn=(0, 24 * side, 0), bevel=0)
+        s.box((0.022, 0.003, 0.045), (0.010 * side, 0, 0.145), "ff3ad0", "plain", bevel=0)
+    # A gas bottle that you change with every reload.
+    g = m.part("mag", (0, -0.030, -0.125), b)
+    g.cyl(0.021, 0.100, (0, -0.040, 0), "ffd23a", "metal", sides=12, bevel=0.006)
+    g.cyl(0.012, 0.022, (0, 0.018, 0), "8a93a3", "metal", sides=10)
+    g.ring(0.0212, 0.003, (0, -0.040, 0), "ff3a3a", "plain", sides=14)
+    muzzle(m, b, (0, 0.064, -0.80))
+    hand(m, b, "handR", (0, -0.012, 0.026), 1, (26, 9), wrap=0.026)
+    hand(m, b, "handL", (0, 0.010, -0.390), -1, (20, -24), wrap=0.030)
+    m.save()
+
+
+def launcher():
+    """A pump-action grenade launcher, as wide as your arm."""
+    m = Model("launcher")
+    b = m.part("body", (0, 0, 0))
+    b.box((0.066, 0.090, 0.22), (0, 0.040, -0.09), "4a8a3a", "metal", bevel=0.014)
+    b.box((0.068, 0.020, 0.16), (0, 0.058, -0.09), "ffb02a", "plate", bevel=0.003)
+    b.cut([(-0.012, 0.004), (0.044, 0.010), (0.076, -0.100), (0.026, -0.112)], 0.038, (0, 0, 0), "20242e", "rubber", bevel=0.008)
+    b.cut([(0.0, 0.074), (0.27, 0.036), (0.28, -0.085), (0.215, -0.09), (0.05, 0.004)], 0.046, (0, 0, 0.01), "3a2a5a", "wood", bevel=0.010)
+    b.box((0.050, 0.130, 0.024), (0, -0.024, 0.298), "20242e", "rubber", bevel=0.007, turn=(-3, 0, 0))
+    b.tube([(0, 0.0, -0.10), (0, -0.036, -0.095), (0, -0.040, -0.05), (0, -0.03, -0.012)], 0.006, "20242e", "metal", sides=6)
+    b.box((0.009, 0.03, 0.008), (0, -0.012, -0.052), "ff3a3a", "metal", turn=(-14, 0, 0), bevel=0.002)
+    # One very wide barrel over the tube with the grenades.
+    b.cyl(0.040, 0.34, (0, 0.066, -0.36), "4a8a3a", "metal", turn=(90, 0, 0), sides=16)
+    b.cyl(0.046, 0.045, (0, 0.066, -0.535), "ffb02a", "metal", turn=(90, 0, 0), sides=16)
+    b.cyl(0.033, 0.006, (0, 0.066, -0.559), "0a0a0c", "rubber", turn=(90, 0, 0), sides=16)
+    b.cyl(0.027, 0.32, (0, -0.002, -0.35), "8a93a3", "metal", turn=(90, 0, 0), sides=12)
+    b.cyl(0.031, 0.03, (0, -0.002, -0.515), "ffb02a", "metal", turn=(90, 0, 0), sides=12)
+    for z in (-0.25, -0.44):
+        b.ring(0.041, 0.005, (0, 0.066, z), "20242e", "metal", turn=(90, 0, 0), sides=16)
+    b.box((0.008, 0.012, 0.18), (0.044, 0.066, -0.36), "ffffff", "glow", bevel=0, mirror=True)
+    b.box((0.010, 0.034, 0.008), (0, 0.120, -0.500), "20242e", "metal", bevel=0.001)
+    b.ball(0.006, (0, 0.140, -0.500), "ff3a3a", "lit", detail=1)
+    b.box((0.036, 0.040, 0.006), (0, 0.112, -0.040), "20242e", "metal", bevel=0.002)
+    b.box((0.010, 0.022, 0.008), (0, 0.128, -0.040), "3affc0", "lit", bevel=0)
+    # Somebody painted teeth on it.
+    for side in (1, -1):
+        for i in range(4):
+            b.cut([(-0.010, 0.012), (0.010, 0.012), (0.0, -0.012)], 0.004, (0.0345 * side, 0.020, -0.03 - i * 0.022), "fff6d8", "plain", bevel=0)
+    s = m.part("slide", (0, -0.002, -0.32), b)
+    s.cyl(0.040, 0.15, (0, 0, 0), "3a2a5a", "wood", turn=(90, 0, 0), sides=12, bevel=0.008)
+    for i in range(5):
+        s.ring(0.040, 0.005, (0, 0, -0.052 + i * 0.026), "5a3a90", "wood", turn=(90, 0, 0), sides=12)
+    s.box((0.006, 0.008, 0.16), (0.030, 0.010, 0.13), "8a93a3", "metal", bevel=0, mirror=True)
+    g = m.part("mag", (0, -0.026, -0.12), b)
+    g.cyl(0.019, 0.050, (0, 0, 0.006), "ffd23a", "metal", turn=(90, 0, 0), sides=10)
+    g.ball(0.019, (0, 0, -0.022), "ff5a2a", "plain", detail=2)
+    muzzle(m, b, (0, 0.066, -0.585))
+    hand(m, b, "handR", (0, -0.012, 0.03), 1, (26, 9), wrap=0.029)
+    hand(m, b, "handL", (0, -0.012, -0.305), -1, (20, -24), wrap=0.046)
+    m.save()
+
+
+def core_hand():
+    """Your left hand under the core that you carry. The core itself is a thing of its own."""
+    m = Model("core_hand")
+    b = m.part("body", (0, 0, 0))
+    b.box((0.05, 0.02, 0.05), (0, 0.0, 0), "20242e", "rubber", bevel=0.004)
+    hand(m, b, "handL", (0, -0.02, 0.01), -1, (20, -24), wrap=0.046)
+    m.save()
+
+
+only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+for make in (glock, deagle, shotgun, ak47, harpoon, launcher, core_hand):
+    if not only or make.__name__ in only:
+        make()

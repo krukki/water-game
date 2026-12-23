@@ -18,6 +18,12 @@ const SOUNDS := {
 	"done_valve": [1, 0.65], "done_terminal": [1, 0.55], "done_seal": [1, 0.7], "done_vault": [1, 0.8], "done_bomb": [1, 0.55], "done_prisoner": [1, 0.6], "done_relay": [1, 0.7],
 	"done_bench": [1, 0.65], "done_creature": [1, 0.55], "done_camera": [1, 0.5], "done_reactor": [1, 0.7], "done_dock": [1, 0.65], "done_revive": [1, 0.6],
 	"alarm_start": [1, 0.75], "alarm_stop": [1, 0.55], "alarm_loop": [1, 0.42], "spot": [1, 0.35], "smash": [1, 0.65],
+	"black": [1, 0.85], "black_fly": [1, 0.6], "black_crash": [1, 0.9], "power_line": [2, 0.5], "smart": [1, 0.55], "hive": [2, 0.4], "plague": [1, 0.7], "overclock": [1, 0.75], "overclock_end": [1, 0.55], "tesla": [2, 0.5], "echo": [1, 0.45],
+	"market_open": [1, 0.7], "market_shut": [1, 0.65], "done_market": [1, 0.65], "buy": [1, 0.6], "chart": [1, 0.35],
+	"shot_harpoon": [4, 0.85], "shot_launcher": [4, 0.8], "stick": [2, 0.6], "reel": [1, 0.55], "clink": [2, 0.35],
+	"work_cradle": [1, 0.5], "done_cradle": [1, 0.75], "done_core": [1, 0.6], "settle_core": [1, 0.6], "work_hatch": [1, 0.5], "done_hatch": [1, 0.75],
+	"change": [1, 0.9], "tide": [1, 0.75], "sweep": [1, 0.6], "anchor": [2, 0.85], "feather": [1, 0.6], "whip": [3, 0.4],
+	"weld": [3, 0.32], "plate": [1, 0.5], "mine": [1, 0.42], "eel": [1, 0.6], "eel_bite": [2, 0.6], "hunter": [1, 0.8],
 	"creak": [3, 0.5], "pool": [1, 0.6], "under": [1, 0.75],
 	"market": [1, 0.55], "house": [1, 0.55], "tension": [1, 0.5], "engine": [1, 0.5], "music_fight": [1, 0.42], "music_house": [1, 0.42],
 }
@@ -25,7 +31,7 @@ const LOOPS := ["market", "pool", "under", "house", "tension", "engine", "music_
 ## These start and stop at once. All others fade.
 const SUDDEN := ["alarm_loop"]
 ## Repeats of these are left out when they come too close together.
-const APART := {"step": 90, "casing": 60, "fall": 60, "shout": 700, "hurt": 160, "bolt": 45, "splash": 110, "swim": 200, "coin": 28, "leap": 60, "settle_chip": 60}
+const APART := {"step": 90, "casing": 60, "fall": 60, "shout": 700, "hurt": 160, "bolt": 45, "splash": 110, "swim": 200, "coin": 28, "leap": 60, "settle_chip": 60, "power_line": 400, "hive": 70, "tesla": 300, "plague": 120, "boom": 40, "weld": 100, "plate": 90, "whip": 40, "anchor": 60, "mine": 45, "eel": 500}
 
 var spare: Array[AudioStreamPlayer] = []
 var spare_3d: Array[AudioStreamPlayer3D] = []

@@ -99,6 +99,31 @@ static func fading(down := false) -> GradientTexture2D:
 		kept[key] = made
 	return kept[key]
 
+## Water on the floor that you must be able to see in the dark.
+static func puddle() -> StandardMaterial3D:
+	if not kept.has("puddle"):
+		var paint := StandardMaterial3D.new()
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.albedo_color = Color(0.05, 0.45, 0.6, 0.55)
+		paint.emission_enabled = true
+		paint.emission = Color(0.0, 0.22, 0.32)
+		paint.roughness = 0.05
+		paint.metallic_specular = 0.8
+		kept.puddle = paint
+	return kept.puddle
+
+## Floor that burns.
+static func embers() -> StandardMaterial3D:
+	if not kept.has("embers"):
+		var paint := StandardMaterial3D.new()
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.albedo_color = Color(0.9, 0.22, 0.03, 0.6)
+		paint.emission_enabled = true
+		paint.emission = Color(0.9, 0.2, 0.02)
+		paint.emission_energy_multiplier = 1.1
+		kept.embers = paint
+	return kept.embers
+
 ## Light that hangs in the air. It hides nothing.
 static func ray(colour: Color, much: float) -> StandardMaterial3D:
 	var key := "ray_%s_%s" % [colour.to_html(), much]

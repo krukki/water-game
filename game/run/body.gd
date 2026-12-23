@@ -25,6 +25,9 @@ var turned := 0.0
 var marked := 0.0
 var slowed := 0.0
 var hacked := 0.0
+## Seconds left on fire, and until it hurts again.
+var burning := 0.0
+var burn_wait := 0.0
 ## What kind of hit this is: heavy, blast, head, shock, or nothing special. It decides how they fall.
 var blow := ""
 var puppet_of: Player

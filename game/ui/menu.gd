@@ -97,13 +97,13 @@ func _row(row: Dictionary) -> Control:
 
 func _button(row: Dictionary) -> Button:
 	var button: Button = Turner.new() if row.has("turn") else Button.new()
-	var text: String = row.text
+	var text := Lang.t(row.text)
 	if row.get("picked", false):
 		text = "> " + text
 	if row.has("price"):
 		text += "   [%d]" % row.price
 	if row.get("note", ""):
-		text += "\n" + row.note
+		text += "\n" + Lang.t(row.note)
 	button.text = text
 	if row.has("turn"):
 		button.turned = row.turn
@@ -138,7 +138,7 @@ static func _art(name: String, edge: int, space: int) -> StyleBoxTexture:
 
 static func _label(text: String, size: int, colour: Color) -> Label:
 	var label := Label.new()
-	label.text = text
+	label.text = Lang.t(text)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = SIZE_EXPAND_FILL
 	label.add_theme_font_override("font", the_font())

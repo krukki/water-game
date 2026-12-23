@@ -28,24 +28,36 @@ static func offers(save: Save, rng: RandomNumberGenerator, today: String) -> Arr
 	return list
 
 static func _offer(number: int, rng: RandomNumberGenerator, bosses: Array) -> Dictionary:
-	return {number = absi(number), objective = Data.OBJECTIVES.keys()[rng.randi() % 3], boss = bosses[rng.randi() % bosses.size()],
+	return {number = absi(number), objective = Data.OBJECTIVES.keys()[rng.randi() % Data.OBJECTIVES.size()], boss = bosses[rng.randi() % bosses.size()],
 		event = Data.EVENTS.keys()[rng.randi() % Data.EVENTS.size()], rivals = [], elapsed = 0.0, district = "market"}
 
 static func title(offer: Dictionary) -> String:
+	if offer.get("depth", 1) > 1:
+		return "%s  %s" % [Lang.t("DEPTH %d") % offer.depth, Lang.t(Data.OBJECTIVES[offer.objective].name)]
 	if offer.get("daily", ""):
-		return "DAILY DIVE  %s" % Data.OBJECTIVES[offer.objective].name
-	return "%s  %s" % ["HOT BREACH" if offer.elapsed > 0 else "BREACH", Data.OBJECTIVES[offer.objective].name]
+		return Lang.t("DAILY DIVE  %s") % Lang.t(Data.OBJECTIVES[offer.objective].name)
+	return "%s  %s" % [Lang.t("HOT BREACH" if offer.elapsed > 0 else "BREACH"), Lang.t(Data.OBJECTIVES[offer.objective].name)]
+
+static func _calm(words: String) -> String:
+	return words.left(1) + words.substr(1).to_lower()
 
 static func details(offer: Dictionary) -> String:
 	var clock := Clock.new()
 	clock.left -= offer.elapsed
-	var words := "%s left   Danger %.1f   Boss: %s" % [clock.text(), clock.danger(), Data.BOSSES[offer.boss].name]
+	clock.deep = Dive.danger(offer.get("depth", 1))
+	var words := Lang.t("%s left   Danger %.1f") % [clock.text(), clock.danger()]
+	if offer.get("also", []):
+		words += "   " + Lang.t("Bosses: %s") % Lang.t(" and ").join(([offer.boss] + offer.also).map(func(id): return Lang.t(Data.BOSSES[id].name)))
+	else:
+		words += "   " + Lang.t("Boss: %s") % Lang.t(Data.BOSSES[offer.boss].name)
+	if offer.get("depth", 1) > 1:
+		words += "   " + Lang.t("Salvage x%.1f") % Dive.pay(offer.depth)
 	if offer.event != "calm":
-		words += "   %s" % Data.EVENTS[offer.event].name.capitalize()
+		words += "   %s" % _calm(Lang.t(Data.EVENTS[offer.event].name))
 	if offer.district == "blackwater":
-		words += "   Blackwater"
+		words += "   " + Lang.t("Blackwater")
 	if offer.elapsed > 0:
 		var whole: float = 1.0 + offer.rivals.size()
 		var part := Bargain.weight(offer.elapsed, Clock.LENGTH)
-		words += "\nAlready there: %s.   Your share if you team up: up to %d%%" % ["an invader" if offer.rivals.size() == 1 else "%d invaders" % offer.rivals.size(), roundi(100 * part / (whole - 1 + part))]
+		words += "\n" + Lang.t("Already there: %s.   Your share if you team up: up to %d%%") % [Lang.t("an invader") if offer.rivals.size() == 1 else Lang.t("%d invaders") % offer.rivals.size(), roundi(100 * part / (whole - 1 + part))]
 	return words

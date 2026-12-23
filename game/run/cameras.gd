@@ -98,6 +98,12 @@ func hit(from: Vector3, along: Vector3, most: float) -> float:
 			return far
 	return -1
 
+## A blast breaks every camera that it reaches.
+func hit_around(at: Vector3, size: float) -> void:
+	for item in all():
+		if not item.mine and eye(item).distance_to(at) < size and run.city.sees(at, eye(item)):
+			_break(item)
+
 func _break(item: Item) -> void:
 	var at := eye(item)
 	run.fx.burst(at, Color(1, 0.8, 0.4), 22)

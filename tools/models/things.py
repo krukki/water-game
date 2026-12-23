@@ -498,6 +498,47 @@ def relay():
     m.save()
 
 
+def market():
+    """The black market: a booth made of what the sea left over. The shutter goes up when it opens."""
+    m, p = one("market")
+    p.box((2.3, 0.1, 1.24), (0, 0.05, 0), "2a2c36", "metal", bevel=0.02)
+    p.box((2.3, 2.2, 0.09), (0, 1.15, -0.56), "43305e", "wood", bevel=0.02)
+    for x in (-1.1, 1.1):
+        p.box((0.09, 2.2, 1.1), (x, 1.15, 0.02), "38284f", "wood", bevel=0.02)
+        p.cyl(0.035, 2.3, (x, 1.18, 0.58), "c9a24a", "metal", sides=6)
+    # The counter, patched with plates and with things that are for sale.
+    p.box((2.16, 0.9, 0.34), (0, 0.5, 0.42), "5a3a22", "wood", bevel=0.02)
+    for i in range(4):
+        p.box((0.48, 0.62, 0.03), (-0.79 + i * 0.527, 0.5, 0.595), ["6d3a8a", "2f8f9c", "8a3a22", "3a5a4a"][i], "plate", bevel=0.01, turn=(0, 0, (-2, 1.5, -1, 2)[i]))
+    p.box((2.26, 0.06, 0.46), (0, 0.97, 0.4), "c2803f", "wood", bevel=0.015)
+    for i, colour in enumerate(("3af0ff", "ff4ad0", "8fff4a")):
+        p.box((0.16, 0.05, 0.13), (-0.85 + i * 0.22, 1.025, 0.42), "15171b", "plate", bevel=0.008)
+        p.cyl(0.045, 0.02, (-0.85 + i * 0.22, 1.055, 0.42), colour, "lit", sides=6)
+    p.cyl(0.09, 0.2, (0.62, 1.1, 0.4), "9fd8d0", "glass", sides=10)
+    p.ball(0.05, (0.62, 1.08, 0.4), "ff5a8a", "plain", detail=1)
+    p.box((0.2, 0.16, 0.16), (0.88, 1.08, 0.38), "b8322e", "metal", bevel=0.02)
+    # Shelves with jars behind the seller.
+    for y in (1.35, 1.78):
+        p.box((2.0, 0.04, 0.18), (0, y, -0.43), "c2803f", "wood", bevel=0.008)
+        for i in range(7):
+            p.cyl(0.055, 0.2, (-0.84 + i * 0.28, y + 0.12, -0.42), ["8fff4a", "ff4ad0", "3af0ff", "ffd23a"][(i + int(y * 5)) % 4], "lit" if (i + int(y * 9)) % 3 == 0 else "plate", sides=8, bevel=0.01)
+    # A roof of old sails, an eye that never closes, and lamps.
+    for i in range(6):
+        p.box((0.39, 0.05, 1.36), (-0.95 + i * 0.38, 2.36, 0.04), ["6d3a8a", "e0b545"][i % 2], "cloth", turn=(7, 0, 0), bevel=0.01)
+        p.box((0.38, 0.17, 0.03), (-0.95 + i * 0.38, 2.2, 0.71), ["6d3a8a", "e0b545"][i % 2], "cloth", bevel=0.01, top=(1, 1))
+    p.ball(0.2, (0, 2.5, 0.52), "f2e2c8", "plain", detail=2)
+    p.ball(0.125, (0, 2.51, 0.62), "ffffff", "glow", detail=2)
+    p.ball(0.06, (0, 2.51, 0.715), "0a0a0c", "plain", size=(0.6, 1.4, 0.8), detail=1)
+    for x in (-0.95, 0.95):
+        p.cyl(0.01, 0.16, (x, 2.1, 0.62), "15171b", "rubber", sides=4)
+        p.ball(0.075, (x, 1.98, 0.62), "ffffff", "glow", size=(1, 1.25, 1), detail=1)
+    shutter = m.part("shutter", (0, 2.1, 0.5), p)
+    for i in range(9):
+        shutter.box((2.1, 0.115, 0.035), (0, -0.06 - i * 0.12, 0), ["6a7080", "5b6170"][i % 2], "metal", bevel=0.01)
+    shutter.box((2.1, 0.05, 0.06), (0, -1.09, 0.01), "e8c23a", "metal", bevel=0.01)
+    m.save()
+
+
 def bench():
     m, p = one("bench")
     p.box((1.9, 0.12, 0.95), (0, 0.9, 0), "c2803f", "wood", bevel=0.02)
@@ -869,6 +910,54 @@ def spray():
         p.cyl(0.1, 0.3, (-0.45 + i * 0.22, 0.95, 0), ["ff8a2a", "ff3ad0", "8fd0e0", "ffd23a", "3aff8a"][i], "plate", sides=10, bevel=0.02)
         p.cyl(0.04, 0.08, (-0.45 + i * 0.22, 1.13, 0), "e8e2d0", "metal", sides=8)
     p.tube([(0.5, 0.6, 0.3), (0.8, 0.3, 0.5), (0.9, 0.04, 0.9), (0.5, 0.04, 1.1)], 0.035, "15171b")
+    m.save()
+
+
+
+def core():
+    """What a heist is about: a ball of light in a cage with two handles."""
+    m, p = one("core")
+    p.ball(0.15, (0, 0, 0), "ffffff", "glow", detail=2)
+    for i in range(3):
+        p.ring(0.178, 0.013, (0, 0, 0), "3b4452", "metal", turn=(90, 60 * i, 0), sides=18)
+    p.ring(0.185, 0.020, (0, 0, 0), "e8c23a", "metal", sides=18)
+    for y in (0.18, -0.18):
+        p.cyl(0.085, 0.045, (0, y, 0), "3b4452", "metal", sides=12, bevel=0.01)
+        p.cyl(0.060, 0.05, (0, y, 0), "ffffff", "glow", sides=12)
+    for s in (1, -1):
+        p.tube([(0.17 * s, 0.09, 0), (0.26 * s, 0.07, 0), (0.26 * s, -0.07, 0), (0.17 * s, -0.09, 0)], 0.016, "ff3a5a", "rubber", sides=6)
+    m.save()
+
+
+def cradle():
+    """The stand that the core waits in."""
+    m, p = one("cradle")
+    p.cyl(0.62, 0.22, (0, 0.11, 0), "3b4452", "metal", sides=12, bevel=0.04)
+    p.cyl(0.50, 0.05, (0, 0.235, 0), "ffffff", "glow", sides=12)
+    p.cyl(0.40, 0.62, (0, 0.54, 0), "5b4a78", "plate", sides=10, top=0.24, bevel=0.03)
+    p.cyl(0.27, 0.10, (0, 0.90, 0), "e8c23a", "metal", sides=12, bevel=0.02)
+    p.cyl(0.15, 0.06, (0, 0.97, 0), "ffffff", "glow", sides=12)
+    for i in range(4):
+        a = TAU * i / 4 + TAU / 8
+        c, s = math.cos(a), math.sin(a)
+        p.tube([(c * 0.48, 0.22, s * 0.48), (c * 0.52, 0.80, s * 0.52), (c * 0.46, 1.30, s * 0.46), (c * 0.24, 1.72, s * 0.24)], 0.045, "8a93a3", "metal", sides=6, end=0.022)
+        p.ball(0.045, (c * 0.24, 1.72, s * 0.24), "ffffff", "glow", detail=1)
+    m.save()
+
+
+def fallen_anchor():
+    """What Anchor throws through the roof: it stands in the floor on its flukes."""
+    m, p = one("fallen_anchor")
+    p.box((0.20, 2.5, 0.20), (0, 1.35, 0), "4a5058", "metal", bevel=0.04)
+    p.box((1.25, 0.18, 0.18), (0, 2.25, 0), "5e6670", "metal", bevel=0.04)
+    p.ball(0.14, (0.62, 2.25, 0), "8a3a22", "metal", detail=1, mirror=True)
+    p.ring(0.24, 0.06, (0, 2.82, 0), "5e6670", "metal", turn=(90, 0, 0), sides=14)
+    p.ring(0.85, 0.13, (0, 0.95, 0), "5e6670", "metal", turn=(90, 0, 0), sides=20, sweep=180)
+    for x in (-0.85, 0.85):
+        p.cut([(-0.30, -0.05), (0.30, -0.05), (0.0, 0.55)], 0.26, (x, 0.95, 0), "8a3a22", "metal", axis="z", bevel=0.03)
+    p.box((0.07, 1.5, 0.23), (0, 1.40, 0), "ffffff", "glow", bevel=0)
+    for i in range(5):
+        p.ring(0.12, 0.035, (0.10 + i * 0.05, 3.05 + i * 0.17, 0), "8a93a3", "metal", turn=(90 if i % 2 else 0, i * 30, 30), sides=8)
     m.save()
 
 

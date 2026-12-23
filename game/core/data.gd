@@ -7,10 +7,12 @@ const GUNS := {
 	"deagle": {name = "Desert Eagle", damage = 78.0, rate = 2.9, magazine = 7, reload = 1.1, pellets = 1, spread = 0.35, kick = 3.4, range = 110.0, automatic = false},
 	"shotgun": {name = "Pump Shotgun", damage = 13.0, rate = 1.35, magazine = 7, reload = 1.6, pellets = 10, spread = 4.6, kick = 3.8, range = 28.0, automatic = false},
 	"ak47": {name = "AK-47", damage = 25.0, rate = 10.0, magazine = 30, reload = 1.4, pellets = 1, spread = 1.3, kick = 0.95, range = 85.0, automatic = true},
+	"harpoon": {name = "Harpoon", damage = 125.0, rate = 1.45, magazine = 5, reload = 1.5, pellets = 1, spread = 0.12, kick = 3.0, range = 75.0, automatic = false, quirk = "pin", about_it = "Pins whoever it hits to the wall. Fire at a wall while you aim, and it pulls you there"},
+	"launcher": {name = "Grenade Launcher", damage = 92.0, rate = 1.6, magazine = 6, reload = 2.0, pellets = 1, spread = 0.6, kick = 3.0, range = 40.0, automatic = false, quirk = "lob", lobs = true, about_it = "Grenades fly in a curve, bounce, and reach everyone who stands together"},
 }
 
 ## What lies in the weapon chests.
-const CRATE_GUNS := ["deagle", "ak47", "shotgun"]
+const CRATE_GUNS := ["deagle", "ak47", "shotgun", "harpoon", "launcher"]
 
 ## Two guns make a new one. Keys are both gun names in alphabetical order.
 const FUSIONS := {
@@ -20,6 +22,15 @@ const FUSIONS := {
 	"deagle+glock": {name = "Judge", quirk = "hack", about = "Every hit may hack the target"},
 	"deagle+shotgun": {name = "Leviathan's Tooth", quirk = "pierce", about = "Each pellet goes through everyone"},
 	"glock+shotgun": {name = "Tin Nursery", quirk = "turretlet", about = "Shots grow tiny turrets"},
+	"ak47+harpoon": {name = "Sewing Machine", quirk = "stitch", about = "Hits nail enemies to the spot"},
+	"ak47+launcher": {name = "Popcorn", quirk = "pops", lobs = true, about = "A stream of small grenades"},
+	"deagle+harpoon": {name = "Long Division", quirk = "skewer", about = "Goes through everyone and carries them to the wall"},
+	"deagle+launcher": {name = "Bank Shot", quirk = "bank", lobs = true, about = "Grenades bounce off walls towards the nearest enemy"},
+	"glock+harpoon": {name = "Fishing Rod", quirk = "reel", about = "Whoever you hit is pulled to you"},
+	"glock+launcher": {name = "Party Favor", quirk = "cluster", lobs = true, about = "Every grenade breaks into five more"},
+	"harpoon+launcher": {name = "Depth Charge", quirk = "stickbomb", about = "Pins an enemy, and then explodes in them"},
+	"harpoon+shotgun": {name = "Porcupine", quirk = "nails", about = "Ten nails that throw everyone back"},
+	"launcher+shotgun": {name = "House Warming", quirk = "warm", lobs = true, about = "Grenades leave the floor on fire"},
 }
 
 const CHIPS := {
@@ -36,6 +47,26 @@ const CHIPS := {
 	"contagion": {name = "Contagion", about = "A hack spreads when its target dies", mods = {contagion = 1}},
 	"adrenal_pump": {name = "Adrenal Pump", about = "Move faster after a kill", mods = {adrenal = 0.4}},
 	"holster": {name = "Back Holster", about = "One more weapon slot", mods = {gun_slots = 1}},
+	"burst_tank": {name = "Burst Tank", about = "Whoever you kill explodes", mods = {kill_blast = 1}},
+	"cold_rounds": {name = "Cold Rounds", about = "Bullets slow what they hit", mods = {chill = 1}},
+	"blood_tap": {name = "Blood Tap", about = "Every kill heals you more", mods = {leech = 4}},
+	"last_breath": {name = "Last Breath", about = "Hit much harder while you are badly hurt", mods = {last_breath = 0.6}},
+	"deep_pockets": {name = "Deep Pockets", about = "Half as many rounds again in a magazine", mods = {magazine = 0.5}},
+	"thorn_coat": {name = "Thorn Coat", about = "Whoever hits you gets a shock", mods = {thorns = 1}},
+	"needle_tip": {name = "Needle Tip", about = "Bullets go through one more enemy", mods = {pierce = 1}},
+	"echo": {name = "Echo", about = "Every fifth shot fires twice", mods = {echo = 1}},
+	"cold_open": {name = "Cold Open", about = "Double damage to those who have not seen you", mods = {ambush = 1.0}},
+	"fat_wallet": {name = "Fat Wallet", about = "The more salvage you carry, the harder you hit", mods = {wallet = 0.04}},
+}
+
+## Two chips that belong together wake up a third one. You keep both.
+const BLACK := {
+	"power_line": {name = "Power Line", pair = ["leaky_pipes", "live_wire"], about = "Lightning runs between your puddles and hits everyone in between", mods = {power_line = 1}},
+	"smart_round": {name = "Smart Round", pair = ["ricochet", "hollow_point"], about = "A bullet that bounces turns towards the nearest head", mods = {smart_round = 1}},
+	"hive": {name = "Hive", pair = ["swarm_link", "overwatch"], about = "Your drones all fire at what you shoot, and much faster", mods = {hive = 1}},
+	"plague": {name = "Plague", pair = ["contagion", "backdoor"], about = "A hacked enemy bursts when it dies, and hacks everyone close by", mods = {plague = 1}},
+	"overclock": {name = "Overclock", pair = ["adrenal_pump", "hair_trigger"], about = "Three quick kills slow down everything except you", mods = {overclock = 1}},
+	"tesla_turret": {name = "Tesla Turret", pair = ["chain_shock", "scrap_feed"], about = "Your turrets shock everyone who comes near", mods = {tesla = 1}},
 }
 
 ## Your body is the skill tree. Each part is a path, bought from left to right.
@@ -70,14 +101,25 @@ const ENEMIES := {
 	"gunner": {name = "Gunner", health = 60.0, speed = 5.0, damage = 9.0, reach = 26.0, every = 1.5, size = 1.0, glow = Color(1, 0.75, 0.2), surge = 9, salvage = 2},
 	"skimmer": {name = "Skimmer", health = 32.0, speed = 8.0, damage = 6.5, reach = 16.0, every = 1.1, size = 0.95, glow = Color(0.3, 0.95, 1), surge = 8, salvage = 2, flies = true},
 	"enforcer": {name = "Enforcer", health = 380.0, speed = 3.7, damage = 26.0, reach = 13.0, every = 2.2, size = 1.45, glow = Color(1, 0.3, 0.95), surge = 40, salvage = 10, shield = true},
+	# Heals and shields the others.
+	"welder": {name = "Welder", health = 72.0, speed = 5.2, damage = 7.0, reach = 11.0, every = 1.6, size = 1.05, glow = Color(0.45, 0.7, 1), surge = 14, salvage = 4, tip = "A Welder heals the others and puts plates on them. Shoot it first"},
+	# Runs at you and explodes, also among its friends.
+	"mine_crab": {name = "Mine Crab", health = 34.0, speed = 9.2, damage = 70.0, reach = 2.1, every = 1.0, size = 0.9, tall = 0.95, glow = Color(1, 0.42, 0.1), surge = 7, salvage = 2, tip = "A Mine Crab blows up whoever stands around it. Shoot it while it is among them"},
+	# Only where there is water.
+	"eel": {name = "Eel", health = 95.0, speed = 9.6, damage = 17.0, reach = 2.3, every = 0.95, size = 1.0, tall = 0.75, glow = Color(0.35, 1, 0.75), surge = 14, salvage = 4, tip = "An Eel hunts whoever is in the water. It never comes out"},
 }
 
 const BOSSES := {
-	"warden": {name = "The Warden", health = 4600.0, speed = 4.6, size = 2.3, glow = Color(0.4, 0.8, 1), attacks = ["bolts", "surge_water", "slam"], power = "arc", line = "This city drowns when I say so."},
-	"static": {name = "Mother Static", health = 3900.0, speed = 4.0, size = 2.0, glow = Color(0.8, 0.4, 1), attacks = ["summon", "blind", "bolts"], power = "swarm", line = "I can hear your thoughts buffering."},
-	"anchor": {name = "Anchor", health = 5400.0, speed = 5.6, size = 2.7, glow = Color(1, 0.45, 0.2), attacks = ["charge", "slam", "charge"], power = "quake", line = "Everything sinks. You too."},
-	"kingfisher": {name = "Kingfisher", health = 3700.0, speed = 6.6, size = 1.8, glow = Color(0.35, 1, 0.6), attacks = ["snipe", "blink", "bolts"], power = "blink", line = "Run. It makes the shot prettier."},
-	"owner": {name = "The Owner", health = 7600.0, speed = 5.8, size = 2.2, glow = Color(1, 0.9, 0.4), attacks = ["bolts", "blink", "summon", "charge", "snipe", "surge_water"], power = "arc", line = "Nice house. I built it.", secret = true},
+	"warden": {name = "The Warden", health = 4600.0, speed = 4.6, size = 2.3, glow = Color(0.4, 0.8, 1), attacks = ["bolts", "surge_water", "slam"], power = "arc", line = "This city drowns when I say so.", weak = "The Warden rusts from the inside. Aim at the seams",
+		second = {name = "The Warden, Unsealed", line = "Open the gates. All of them.", attacks = ["tide"], arena = ["flood"], tip = "Jump over the tide"}},
+	"static": {name = "Mother Static", health = 3900.0, speed = 4.0, size = 2.0, glow = Color(0.8, 0.4, 1), attacks = ["summon", "blind", "bolts"], power = "swarm", line = "I can hear your thoughts buffering.", weak = "Mother Static hears everything, and it hurts. Be loud",
+		second = {name = "Mother Static, Off Air", line = "Lights out. Listen.", attacks = ["sweep"], arena = ["dark"], tip = "Crouch under the lights"}},
+	"anchor": {name = "Anchor", health = 5400.0, speed = 5.6, size = 2.7, glow = Color(1, 0.45, 0.2), attacks = ["charge", "slam", "charge"], power = "quake", line = "Everything sinks. You too.", weak = "Anchor cracked a rib on the way down, and tells nobody",
+		second = {name = "Anchor, Unchained", line = "The chain was for your sake.", attacks = ["anchors"], arena = ["quake"], tip = "Get out of the rings, and off the fire"}},
+	"kingfisher": {name = "Kingfisher", health = 3700.0, speed = 6.6, size = 1.8, glow = Color(0.35, 1, 0.6), attacks = ["snipe", "blink", "bolts"], power = "blink", line = "Run. It makes the shot prettier.", weak = "Kingfisher is blind on the left side",
+		second = {name = "Kingfisher, Unseen", line = "Now you see me.", attacks = ["feathers"], arena = ["mist"], tip = "Move when the blades do"}},
+	"owner": {name = "The Owner", health = 7600.0, speed = 5.8, size = 2.2, glow = Color(1, 0.9, 0.4), attacks = ["bolts", "blink", "summon", "charge", "snipe", "surge_water"], power = "arc", line = "Nice house. I built it.", weak = "The Owner never paid for the armour. It is cardboard", secret = true,
+		second = {name = "The Owner, Evicting", line = "Your rent is due. All of it.", attacks = ["tide", "sweep", "anchors", "feathers"], arena = ["flood", "dark"], tip = "Every trick of the others"}},
 }
 
 const POWERS := {
@@ -115,6 +157,16 @@ const INVADERS := {
 	"treacherous": {guns = ["deagle", "shotgun"], lines = ["Trust me. Everybody does. Once.", "Sure. Partners. After you.", "I never shoot first. Much."]},
 }
 const INVADER_GLOW := Color(1, 0.22, 0.12)
+
+## Who comes for you when you have been caught three times.
+const HUNTERS := {
+	"mako": {name = "Red Mako", gun = "shotgun", trick = "rush", glow = Color(1, 0.18, 0.2), line = "Three alarms. You wanted company?", last = "Fast. You are... fast.",
+		look = {helmet = "catfish", suit = "armour", back = "props", colour = "red", light = "ruby"}},
+	"lantern": {name = "Lady Lantern", gun = "deagle", trick = "blind", glow = Color(1, 0.8, 0.25), line = "Look at me, darling. Look right at me.", last = "Who turned off the light?",
+		look = {helmet = "angler", suit = "poncho", back = "shell", colour = "violet", light = "amber"}},
+	"fingers": {name = "Old Nine Fingers", gun = "ak47", trick = "mines", glow = Color(1, 0.45, 0.12), line = "I brought the little ones. They bite.", last = "Eight, then.",
+		look = {helmet = "brass", suit = "vest", back = "radio", colour = "black", light = "amber"}},
+}
 
 ## What you can wear. The pieces are in tools/models/people.py, under hero().
 const LOOKS := {
@@ -174,6 +226,7 @@ const OBJECTIVES := {
 	"reactor": {name = "Blow the reactor", about = "Shut two valves, plant the charge, hold the place while it arms, then beat the boss"},
 	"data": {name = "Steal the data", about = "Hack three terminals, then beat the boss"},
 	"hunt": {name = "Hunt the boss", about = "Break three seals to draw it out"},
+	"heist": {name = "Carry the core", about = "Bring the glowing core to your submarine. You can only hold a pistol, and everyone sees you. Then beat the boss"},
 }
 
 const EXTRAS := {
@@ -183,6 +236,24 @@ const EXTRAS := {
 	"relay": {name = "Cut the alarm", about = "Nothing can ring it any more, and the cameras go dark"},
 }
 
+## A gun by its name here, or two of them joined, as in "ak47+glock".
+static func gun(id: String) -> Dictionary:
+	return fuse(id.get_slice("+", 0), id.get_slice("+", 1)) if "+" in id else GUNS[id]
+
+## The black chip that this chip belongs to, or nothing.
+static func black_of(chip: String) -> String:
+	for id in BLACK:
+		if chip in BLACK[id].pair:
+			return id
+	return ""
+
+## The other half of the pair, or nothing.
+static func partner(chip: String) -> String:
+	var black := black_of(chip)
+	if black == "":
+		return ""
+	return BLACK[black].pair[1 - BLACK[black].pair.find(chip)]
+
 static func fuse(a: String, b: String) -> Dictionary:
 	var pair := [a, b]
 	pair.sort()
@@ -191,7 +262,7 @@ static func fuse(a: String, b: String) -> Dictionary:
 	var fused: Dictionary = FUSIONS["%s+%s" % pair].duplicate()
 	for key in ["rate", "reload", "spread", "kick", "range"]:
 		fused[key] = (one[key] + two[key]) / 2.0
-	fused.pellets = maxi(one.pellets, two.pellets)
+	fused.pellets = 1 if fused.get("lobs", false) else maxi(one.pellets, two.pellets)
 	fused.magazine = ceili((one.magazine + two.magazine) / 2.0)
 	fused.automatic = one.automatic or two.automatic
 	var strongest := maxf(one.damage * one.pellets * one.rate, two.damage * two.pellets * two.rate)

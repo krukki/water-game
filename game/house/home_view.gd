@@ -314,9 +314,17 @@ func _add_lamps() -> void:
 			[Vector3(11.8, 3.75, 4), true, "CREW", Color(0.4, 0.8, 1)], [Vector3(-6.5, 3.75, 7.85), false, "AQUARIUM", Color(0.3, 1, 0.95)], [Vector3(6.5, 3.75, 7.85), false, "TROPHIES", Color(1, 0.45, 0.85)]]:
 		_words(each[2], each[0], (PI / 2 if each[0].x < 0 else -PI / 2) if each[1] else PI, each[3] * 1.5, 0.0105)
 
+## After a change of language.
+func speak() -> void:
+	for label: Label3D in find_children("*", "Label3D", true, false):
+		if label.has_meta("english"):
+			label.text = Lang.t(label.get_meta("english"))
+	board.speak()
+
 func _words(text: String, at: Vector3, turn: float, colour: Color, size: float) -> Label3D:
 	var label := Label3D.new()
-	label.text = text
+	label.text = Lang.t(text)
+	label.set_meta("english", text)
 	label.font = Menu.the_font()
 	label.font_size = 64
 	label.outline_size = 0
@@ -406,18 +414,7 @@ func _shutter(id: String) -> Node3D:
 	return shutter
 
 func _fill_rooms() -> void:
-	# The guns on the wall of the range, and a target.
-	var x := 0
-	for id in Data.GUNS:
-		var gun := Models.make(id, Color(1, 0.8, 0.4))
-		for part in ["handR", "handL"]:
-			var hand := gun.find_child(part, true, false)
-			if hand:
-				hand.visible = false
-		gun.scale = Vector3.ONE * 1.5
-		gun.position = Vector3(16.88, 1.5 + 0.62 * (x / 2), -5.3 + 2.4 * (x % 2))
-		rooms.range.add_child(gun)
-		x += 1
+	# A target. The guns on the wall come with every refresh, since you can change them.
 	for ring in [[0.62, Color(0.95, 0.95, 0.9)], [0.45, Color(1, 0.3, 0.3)], [0.28, Color(0.95, 0.95, 0.9)], [0.12, Color(1, 0.3, 0.3)]]:
 		var disc := MeshInstance3D.new()
 		disc.mesh = CylinderMesh.new()
@@ -512,7 +509,55 @@ func _add_green() -> void:
 	add_child(moss)
 
 ## Puts out what you own now.
+var wall_guns: Array[Node3D] = []
+
+func _hang_guns(data: Dictionary) -> void:
+	for gun in wall_guns:
+		gun.queue_free()
+	wall_guns.clear()
+	var x := 0
+	for id in Data.GUNS:
+		var gun := Models.make(id, Color(1, 0.8, 0.4))
+		for part in ["handR", "handL"]:
+			var hand := gun.find_child(part, true, false)
+			if hand:
+				hand.visible = false
+		Bench.fit(gun, Bench.on(data, id), -(Hands.HOLDS[id].sights as Vector3).y)
+		gun.scale = Vector3.ONE * 1.5
+		gun.position = Vector3(16.88, 1.5 + 0.62 * (x / 2), -5.3 + 2.4 * (x % 2))
+		rooms.range.add_child(gun)
+		wall_guns.append(gun)
+		x += 1
+
+## The gun that you work on lies on the bench in front of you, and turns slowly.
+var bench_gun: Node3D
+
+func lay_down(id: String, data: Dictionary) -> void:
+	var turned := bench_gun.rotation.y if bench_gun else 0.6
+	if bench_gun:
+		bench_gun.queue_free()
+		bench_gun = null
+	if id == "":
+		return
+	bench_gun = Node3D.new()
+	var gun := Models.make(id, Color(0.3, 1, 0.9), Color(0.3, 1, 0.9), true)
+	for part in ["handR", "handL"]:
+		gun.find_child(part, true, false).visible = false
+	Bench.fit(gun, Bench.on(data, id), -(Hands.HOLDS[id].sights as Vector3).y)
+	gun.position = Vector3(0, -0.03, 0.20 if id not in ["glock", "deagle"] else 0.08)
+	bench_gun.add_child(gun)
+	bench_gun.scale = Vector3.ONE * (1.1 if id not in ["glock", "deagle"] else 2.0)
+	bench_gun.position = House.STATIONS.range.at + Vector3(-0.35, 1.55, 0.25)
+	bench_gun.rotation = Vector3(0.12, turned, 0)
+	var light := OmniLight3D.new()
+	light.omni_range = 2.5
+	light.light_energy = 1.4
+	light.position = Vector3(-0.8, 0.8, 0.5)
+	bench_gun.add_child(light)
+	add_child(bench_gun)
+
 func refresh(open: Callable) -> void:
+	_hang_guns(save.data)
 	for id in rooms:
 		rooms[id].visible = open.call(id)
 		shutters[id].visible = not open.call(id)
@@ -534,7 +579,9 @@ func refresh(open: Callable) -> void:
 	if double:
 		double.queue_free()
 	double = Looks.hero(save.data.look)
-	double.hold(Models.make(save.data.gun if Models.has(save.data.gun) else "glock", Data.COLOURS[save.data.look.light]))
+	var mine := Models.make(save.data.gun if Models.has(save.data.gun) else "glock", Data.COLOURS[save.data.look.light])
+	Bench.fit(mine, Bench.on(save.data, save.data.gun), -(Hands.HOLDS[save.data.gun].sights as Vector3).y)
+	double.hold(mine)
 	double.position = House.STATIONS.mirror.at + Vector3.UP * 0.1
 	double.rotation.y = PI
 	add_child(double)

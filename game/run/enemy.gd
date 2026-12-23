@@ -17,6 +17,17 @@ var sees_target := false
 var strafe := 1.0
 var worth := 5.0
 var salvage := 1.0
+## What a Welder has put on it. It takes the hits first.
+var plate := 0.0
+
+const PLATED := Color(0.75, 0.95, 1)
+
+static func make(what: String) -> Enemy:
+	match what:
+		"welder": return Welder.new()
+		"mine_crab": return MineCrab.new()
+		"eel": return Eel.new()
+	return Enemy.new()
 
 func become(what: String, danger: float) -> void:
 	var from: Dictionary = Data.ENEMIES[what]
@@ -31,7 +42,7 @@ func become(what: String, danger: float) -> void:
 	flies = from.get("flies", false)
 	shield = from.get("shield", false)
 	radius = 0.45 * from.size
-	tall = 1.8 * from.size if not flies else 0.9
+	tall = from.get("tall", 1.8 * from.size if not flies else 0.9)
 	glow = from.glow
 	worth = from.surge / Data.CROWD
 	salvage = from.salvage / Data.CROWD
@@ -67,7 +78,12 @@ func _notice() -> void:
 		if gap < best:
 			best = gap
 			target = other
+	# The core shines through the whole hall.
+	if run.carrying and target == run.player and not hunting and position.distance_to(target.position) < Run.SHINES:
+		hunting = true
 	sees_target = target != null and best < 70 and run.city.sees(chest(), target.chest())
+	if sees_target and target == run.player and best < 24:
+		run.meet(kind)
 	if not awake and (hunting or (best < 23 and sees_target) or best < 5):
 		wake()
 
@@ -138,8 +154,30 @@ func settle(delta: float) -> void:
 func wet() -> bool:
 	return not flies and super()
 
+func weld(more: float, most: float) -> void:
+	if plate <= 0 and look:
+		look.mark(PLATED)
+	plate = minf(plate + more, most)
+
+## What is left of a hit after the plate.
+func _on_plate(amount: float) -> float:
+	if plate <= 0:
+		return amount
+	var held := minf(plate, amount)
+	plate -= held
+	run.fx.burst(chest(), PLATED, 3)
+	if plate <= 0:
+		look.mark(glow)
+		run.fx.ring(chest(), 1.2, PLATED, 0.25)
+		run.fx.fountain(chest(), PLATED, 9)
+		Sfx.play("plate", position)
+	return amount - held
+
 func soften(amount: float, from: Body, _head: bool) -> float:
 	wake()
+	return _on_plate(_behind_shield(amount, from))
+
+func _behind_shield(amount: float, from: Body) -> float:
 	if shield and from and stun <= 0 and facing().dot((from.position - position).normalized()) > 0.45:
 		run.fx.burst(chest() + facing(), glow, 3)
 		return amount * 0.3

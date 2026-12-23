@@ -594,7 +594,7 @@ func test_guns_come_out_of_their_own_chests() -> void:
 		check(not run.items.any(func(one): return one.kind == "gun"), "never in a common chest")
 	var ids := found.keys()
 	ids.sort()
-	same(ids, ["ak47", "deagle", "shotgun"], "these three")
+	same(ids, ["ak47", "deagle", "harpoon", "launcher", "shotgun"], "these five")
 	run.free()
 
 func test_the_boss_waits_in_its_arena() -> void:

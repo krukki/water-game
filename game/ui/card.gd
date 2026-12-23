@@ -12,7 +12,7 @@ const READ := 4.2
 const SEEN := 11.0
 const INK := Color(0.015, 0.02, 0.045)
 const STRIPE := Color(0.25, 1, 0.5)
-const WORDS := {chip = "NEW CHIP", deal = "DEAL MADE", power = "NEW POWER", gun = "NEW WEAPON", fusion = "TWO GUNS IN ONE", pet = "CAUGHT"}
+const WORDS := {chip = "NEW CHIP", black = "BLACK CHIP", deal = "DEAL MADE", power = "NEW POWER", gun = "NEW WEAPON", fusion = "TWO GUNS IN ONE", pet = "CAUGHT"}
 
 var run: Run
 ## What you have just taken: {kind, id}, or nothing.
@@ -28,25 +28,43 @@ var time := 0.0
 var below := 200.0
 ## The boxes of this moment, for whoever wants to know: {item, box, open}.
 var boxes: Array[Dictionary] = []
+## The black chip that wakes up now, and for how long already.
+var waking := ""
+var woke := 0.0
+## How long the two coins fly, and how long you see all of it.
+const CRASH := 0.42
+const WAKING := 3.6
 
 func watch(which: Run) -> void:
 	run = which
 	font = Menu.the_font()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	run.got.connect(func(kind: String, id: String): queue.append({kind = kind, id = id}))
+	run.got.connect(_on_got)
+
+func _on_got(kind: String, id: String) -> void:
+	if kind != "black":
+		queue.append({kind = kind, id = id})
+		return
+	# This one does not wait for the others.
+	waking = id
+	woke = 0
+	Sfx.play("black_fly")
 
 ## Everything the card says about a thing.
 static func facts(kind: String, id: String) -> Dictionary:
 	match kind:
-		"chip": return {name = Data.CHIPS[id].name, about = Data.CHIPS[id].about, picture = PICTURES[id], colour = Color(0.3, 1, 0.9)}
-		"deal": return {name = Data.DEALS[id].name, about = Data.DEALS[id].about, picture = PICTURES[id], colour = Color(1, 0.35, 0.7)}
-		"power": return {name = Data.POWERS[id].name, about = Data.POWERS[id].about, picture = PICTURES[id], colour = Color(0.75, 0.55, 1)}
-		"pet": return {name = Data.PETS[id].name, about = Data.PETS[id].about, picture = PICTURES[id], colour = Color(0.6, 1, 0.55)}
-		"fusion": return {name = Data.FUSIONS[id].name, about = Data.FUSIONS[id].about, picture = Hud.SHAPES[id.get_slice("+", 1)], colour = Color(1, 0.5, 0.25)}
+		"chip": return {name = Lang.t(Data.CHIPS[id].name), about = Lang.t(Data.CHIPS[id].about), picture = PICTURES[id], colour = Color(0.3, 1, 0.9)}
+		"black": return {name = Lang.t(Data.BLACK[id].name), about = Lang.t(Data.BLACK[id].about), picture = PICTURES[id], colour = Black.WHITE, black = true}
+		"deal": return {name = Lang.t(Data.DEALS[id].name), about = Lang.t(Data.DEALS[id].about), picture = PICTURES[id], colour = Color(1, 0.35, 0.7)}
+		"power": return {name = Lang.t(Data.POWERS[id].name), about = Lang.t(Data.POWERS[id].about), picture = PICTURES[id], colour = Color(0.75, 0.55, 1)}
+		"pet": return {name = Lang.t(Data.PETS[id].name), about = Lang.t(Data.PETS[id].about), picture = PICTURES[id], colour = Color(0.6, 1, 0.55)}
+		"fusion": return {name = Lang.t(Data.FUSIONS[id].name), about = Lang.t(Data.FUSIONS[id].about), picture = Hud.SHAPES[id.get_slice("+", 1)], colour = Color(1, 0.5, 0.25)}
 	var gun: Dictionary = Data.GUNS[id]
 	var damage := "%d x %d" % [gun.pellets, gun.damage] if gun.pellets > 1 else "%d" % gun.damage
-	return {name = gun.name, about = "%s damage, %.1f shots a second, %d rounds%s" % [damage, gun.rate, gun.magazine, ", keep it pressed" if gun.automatic else ""], picture = Hud.SHAPES[id], colour = Color(1, 0.78, 0.3)}
+	if gun.has("about_it"):
+		return {name = Lang.t(gun.name), about = Lang.t(gun.about_it), picture = Hud.SHAPES[id], colour = Color(1, 0.78, 0.3)}
+	return {name = Lang.t(gun.name), about = Lang.t("%s damage, %.1f shots a second, %d rounds%s") % [damage, gun.rate, gun.magazine, Lang.t(", keep it pressed") if gun.automatic else ""], picture = Hud.SHAPES[id], colour = Color(1, 0.78, 0.3)}
 
 ## The kind of card that a thing in the world has, or nothing.
 static func kind_of(item: Item) -> String:
@@ -64,6 +82,13 @@ func step(delta: float) -> void:
 	else:
 		entry = {}
 	fade = move_toward(fade, 1.0 if entry else 0.0, delta * 7)
+	if waking:
+		var before := woke
+		woke += delta
+		if before < CRASH and woke >= CRASH:
+			Sfx.play("black_crash")
+		if woke > WAKING:
+			waking = ""
 	_step_boxes(delta)
 	queue_redraw()
 
@@ -157,7 +182,57 @@ func _process(delta: float) -> void:
 	if run and run.player:
 		step(delta)
 
+## Two coins fly at each other from the sides, and where they meet there is a black one.
+func _draw_waking() -> void:
+	var what := facts("black", waking)
+	var middle := Vector2(size.x / 2, size.y * 0.27)
+	var out := clampf((WAKING - woke) / 0.35, 0, 1)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.0, 0.05, 0.42 * out * clampf(woke / 0.15, 0, 1)))
+	if woke < CRASH:
+		var part := pow(woke / CRASH, 2.2)
+		for i in 2:
+			var half := facts("chip", Data.BLACK[waking].pair[i])
+			var side := -1.0 if i == 0 else 1.0
+			for ghost in range(4, -1, -1):
+				var late := clampf(part - ghost * 0.05, 0, 1)
+				var at := middle + Vector2(side * lerpf(size.x * 0.52, _big(26), late), -sin(late * PI) * _big(46))
+				coin(self, at, _big(34) * (1 - 0.1 * ghost), half.picture, Color(half.colour, 1.0 if ghost == 0 else 0.16), side * woke * 13)
+		return
+	var since := woke - CRASH
+	var flash := clampf(1 - since * 4, 0, 1)
+	for i in 18:
+		# Splinters of light that slow down as they fly.
+		var way := Vector2.from_angle(i * TAU / 18 + 0.4 * sin(i * 7.0))
+		var far := _big(60 + 190 * (1 - pow(1 - clampf(since * 1.5, 0, 1), 3)) * (0.6 + 0.4 * sin(i * 3.7)))
+		var left := clampf(1 - since * 1.2, 0, 1)
+		if left > 0:
+			draw_line(middle + way * far * 0.75, middle + way * far, Color(Color(0.75, 0.45, 1) if i % 2 else Black.WHITE, left), _big(4) * left + 1)
+	for ring in 2:
+		var wide := clampf(since * (1.5 - 0.5 * ring), 0, 1)
+		draw_arc(middle, _big(40 + 260 * wide), 0, TAU, 56, Color(0.7, 0.4, 1, (1 - wide) * 0.8), _big(7) * (1 - wide) + 1)
+	var grown := 1 + 0.55 * clampf(1 - since * 5, 0, 1)
+	draw_circle(middle, _big(62), Color(0.6, 0.3, 1, 0.16 * out))
+	coin(self, middle, _big(50) * grown, what.picture, Color(what.colour, out), -TAU * 2 * pow(1 - clampf(since / 0.9, 0, 1), 2) + 0.35 * sin(maxf(0, since - 0.9) * 2.2), flash, true, true)
+	if flash > 0:
+		draw_circle(middle, _big(90) * (1.4 - flash * 0.4), Color(1, 0.95, 1, flash))
+	var shown := clampf((since - 0.25) * 5, 0, 1) * out
+	var lines_of := lines(what.about, 330)
+	var there := Rect2(middle + Vector2(-_big(210), _big(66)), Vector2(_big(420), _big(74 + lines_of.size() * LINE)))
+	frame(self, there, Color(0.75, 0.5, 1), shown, _big(1))
+	_middle(there.position.y + _big(20), Lang.t(WORDS.black), 12, Color(0.8, 0.55, 1, shown))
+	_middle(there.position.y + _big(47), what.name.to_upper(), 26, Color(1, 1, 1, shown))
+	var y := there.position.y + _big(70)
+	for line in lines_of:
+		_middle(y, line, 15, Color(0.86, 0.9, 1, shown))
+		y += _big(LINE)
+
+func _middle(y: float, words: String, points: float, colour: Color) -> void:
+	var tall := maxi(1, int(_big(points)))
+	draw_string(font, Vector2(size.x / 2 - font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, tall).x / 2, y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, tall, colour)
+
 func _draw() -> void:
+	if waking:
+		_draw_waking()
 	for i in range(boxes.size() - 1, -1, -1):
 		if is_instance_valid(boxes[i].item):
 			_draw_box(boxes[i])
@@ -168,7 +243,7 @@ func _draw() -> void:
 		var ink: Color = what.colour
 		frame(self, there, ink, fade, _big(1))
 		_coin(there.position + Vector2(_big(42), there.size.y / 2), _big(27), what, Color(ink, fade), _turn(), age)
-		_words(there.position + Vector2(_big(82), _big(22)), WORDS[entry.kind], 11, Color(STRIPE, fade), there)
+		_words(there.position + Vector2(_big(82), _big(22)), Lang.t(WORDS[entry.kind]), 11, Color(STRIPE, fade), there)
 		_words(there.position + Vector2(_big(82), _big(43)), what.name.to_upper(), 18, Color(1, 1, 1, fade), there)
 		var y := _big(62)
 		for line in lines(what.about):
@@ -222,13 +297,19 @@ func _draw_box(each: Dictionary) -> void:
 	if item.kind == "idol":
 		# This one has to be held, and has a bar of its own.
 		return
-	var press := "TAKE IT"
+	var press := Lang.t("TAKE IT")
+	if item.kind == "chip" and wakes(item.id):
+		press = Lang.t("WAKES %s") % Lang.t(Data.BLACK[wakes(item.id)].name).to_upper()
 	if item.kind == "gun" and run.player.guns.size() >= run.gun_slots():
-		press = "SWAP FOR %s" % run.player.gun().data.name.to_upper()
+		press = Lang.t("SWAP FOR %s") % Lang.t(run.player.guns[run.player.held].data.name).to_upper()
 	var key := Rect2(there.position + Vector2(_big(left), there.size.y - _big(22) * scale), Vector2(_big(18), _big(16)) * scale)
 	draw_rect(key, Color(STRIPE, late))
 	_words(key.position + Vector2(_big(4.5), _big(13)) * scale, "E", 13 * scale, Color(INK, late), there)
 	_words(key.position + Vector2(_big(25), _big(13)) * scale, press, 12.5 * scale, Color(STRIPE, late), there)
+
+## The black chip that would wake up if you took this chip now, or nothing.
+func wakes(id: String) -> String:
+	return run.wakes(id)
 
 func _words(at: Vector2, words: String, points: float, colour: Color, there: Rect2) -> void:
 	# A long name gets smaller letters, so that it stays in its box.
@@ -244,7 +325,7 @@ func _coin(middle: Vector2, half: float, what: Dictionary, ink: Color, turn: flo
 		draw_arc(middle, half * (1 + gone * 0.7), 0, TAU, 32, Color(ink, (1 - gone) * ink.a), _big(3) * (1 - gone) + 1)
 
 ## A round thing with a thick edge, seen from a side that changes all the time. bright: how much it lights up. both: with its picture on the back too.
-static func coin(on: CanvasItem, middle: Vector2, half: float, picture: Array, ink: Color, turn: float, bright := 0.0, both := false) -> void:
+static func coin(on: CanvasItem, middle: Vector2, half: float, picture: Array, ink: Color, turn: float, bright := 0.0, both := false, black := false) -> void:
 	var face := cos(turn)
 	var thick := half * 0.18 * sin(turn)
 	var round := func(far: float, shift: float) -> PackedVector2Array:
@@ -255,10 +336,10 @@ static func coin(on: CanvasItem, middle: Vector2, half: float, picture: Array, i
 		return points
 	if absf(thick) > 0.4:
 		for i in 7:
-			on.draw_colored_polygon(round.call(half, lerpf(thick, -thick, i / 6.0) * signf(face if face else 1.0)), Color(ink.darkened(0.62 if i % 2 else 0.5), ink.a))
+			on.draw_colored_polygon(round.call(half, lerpf(thick, -thick, i / 6.0) * signf(face if face else 1.0)), Color(Color(0.36, 0.2, 0.5) if black else ink.darkened(0.62 if i % 2 else 0.5), ink.a))
 	var front := -thick * signf(face if face else 1.0)
-	on.draw_colored_polygon(round.call(half, front), ink.darkened(0.2))
-	on.draw_colored_polygon(round.call(half * 0.88, front), Color(ink.darkened(0.86), ink.a))
+	on.draw_colored_polygon(round.call(half, front), Color(0.62, 0.36, 0.9, ink.a) if black else ink.darkened(0.2))
+	on.draw_colored_polygon(round.call(half * 0.9 if black else half * 0.88, front), Color(0.015, 0.01, 0.03, ink.a) if black else Color(ink.darkened(0.86), ink.a))
 	var rows: Array = picture if face > 0 or both else PICTURES.chip_back
 	var dot := half * 1.22 / maxf(rows[0].length(), rows.size())
 	var light := ink.lightened(bright) if face > 0 or both else ink.darkened(0.3)
@@ -297,5 +378,21 @@ const PICTURES := {
 	"volt_shrimp": ["........#.#", "...###..##.", "..#####.#..", ".###.####..", ".##..####..", ".##........", ".###..##...", "..###..##..", "...####.##.", ".....####..", "......#...."],
 	"dart_ray": [".....#.....", "....###....", "...#####...", "..#.###.#..", ".#########.", "###########", "##..###..##", "#....#....#", ".....#.....", ".....#.....", "......##..."],
 	"blackwater_eel": ["..#####....", ".##...##...", ".##.#..#...", ".####.###..", "...#.......", "...##......", "....####...", "......###..", "#......##..", "##....###..", ".#######..."],
+	"burst_tank": [".....#.....", ".#..###..#.", "..#.....#..", "....###....", "#..#####..#", "##.##.##.##", "#..#####..#", "....###....", "..#.....#..", ".#..###..#.", ".....#....."],
+	"cold_rounds": [".....#.....", "...#.#.#...", "#...###...#", ".##..#..##.", "...#.#.#...", ".####.####.", "...#.#.#...", ".##..#..##.", "#...###...#", "...#.#.#...", ".....#....."],
+	"blood_tap": ["######.....", "#########..", "..##..###..", "..##...##..", "...........", ".......#...", "......###..", ".....#####.", ".....#.###.", ".....#####.", "......###.."],
+	"last_breath": [".##.....##.", "####...####", "#####.#####", "####.######", "#####.#####", ".###.#####.", "..###.###..", "...#.###...", "....#.#....", ".....#.....", ".....#....."],
+	"deep_pockets": ["#.#.#.#.#.#", "#.#.#.#.#.#", "###########", "#.........#", "#.#######.#", "#.........#", "#.#######.#", "#.........#", "#.#######.#", "##.......##", ".#########."],
+	"thorn_coat": ["#....#....#", ".#...#...#.", "..#.###.#..", "...#####...", "..##.#.##..", "####.#.####", "..##...##..", "...#####...", "..#.###.#..", ".#...#...#.", "#....#....#"],
+	"needle_tip": ["..........#", ".........##", "..#.#...##.", "..#.#..##..", "..#.#.##...", "..#.###....", "..#.##.....", "..###......", "..##.......", ".##........", "##........."],
+	"echo": ["##.........", "###..#..#..", "####..#..#.", "#####.#..#.", "#####.##.##", "#####.##.##", "#####.##.##", "#####.#..#.", "####..#..#.", "###..#..#..", "##........."],
+	"cold_open": ["...........", "..#######..", ".#.......#.", "#...###...#", "#..#####..#", "#...###...#", ".#.......#.", "..#######..", ".#...#...#.", "#....#....#", ".....#....."],
+	"fat_wallet": ["...#####...", "..#.....#..", "###########", "#.........#", "#....######", "#....#..#.#", "#....######", "#.........#", "#.........#", "###########", ".#.#.#.#.#."],
+	"power_line": ["......##...", ".....##....", "....#####..", "......##...", ".....##....", "....##.....", "###.#...###", "#.##.#.#..#", ".....#.....", "###..#..###", ".####.####."],
+	"smart_round": ["...####....", "..#....#...", ".#..##..#..", ".#..##..#..", ".#......#..", "..#....#...", "...####....", "......#....", "###..#...##", "..###...##.", "...#######."],
+	"hive": ["....###....", "...#...#...", ".###...###.", "#...###...#", "#...#.#...#", "#...###...#", ".###...###.", "#...#.#...#", "#...###...#", "#...#.#...#", ".###...###."],
+	"plague": ["...#####...", "..#######..", ".##..#..##.", ".##..#..##.", ".####.####.", "..#######..", "...#.#.#...", "#..#####..#", ".##.....##.", "...##.##...", ".##.....##."],
+	"overclock": ["...#####...", ".##..#..##.", ".#...#...#.", "#....#....#", "#....#....#", "#....####.#", "#.........#", "#..#...#..#", ".#.##..##..", ".#####.####", "...##...##."],
+	"tesla_turret": ["#...###...#", ".#.#####.#.", "..#.###.#..", "#.##...##.#", ".#..###..#.", ".....#.....", "....###....", ".....#.....", "....###....", "...#####...", ".#########."],
 	"chip_back": ["..#.#.#.#..", ".#########.", "##.......##", ".#.#####.#.", "##.#...#.##", ".#.#.#.#.#.", "##.#...#.##", ".#.#####.#.", "##.......##", ".#########.", "..#.#.#.#.."],
 }

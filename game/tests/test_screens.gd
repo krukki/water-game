@@ -210,7 +210,7 @@ func test_goals_start_as_a_list_and_fly_to_their_places() -> void:
 
 func test_everything_you_can_pick_up_has_its_own_picture() -> void:
 	var seen := {}
-	for pair in [["chip", Data.CHIPS], ["deal", Data.DEALS], ["power", Data.POWERS], ["gun", Data.GUNS]]:
+	for pair in [["chip", Data.CHIPS], ["black", Data.BLACK], ["deal", Data.DEALS], ["power", Data.POWERS], ["gun", Data.GUNS]]:
 		for id in pair[1]:
 			var facts := Card.facts(pair[0], id)
 			check(facts.name != "" and facts.about != "", "%s says what it does" % id)
@@ -275,7 +275,7 @@ func test_what_you_took_turns_like_a_coin_and_stays_out_of_the_way() -> void:
 	check(faces.max() > 0.95 and faces.min() < -0.5, "it shows both sides: %.2f to %.2f" % [faces.min(), faces.max()])
 	var box := hud.card.box()
 	check(box.position.x > root.size.x * 0.6, "at the side: %s" % box)
-	for kind in [["chip", Data.CHIPS], ["deal", Data.DEALS], ["power", Data.POWERS], ["gun", Data.GUNS]]:
+	for kind in [["chip", Data.CHIPS], ["black", Data.BLACK], ["deal", Data.DEALS], ["power", Data.POWERS], ["gun", Data.GUNS]]:
 		for id in kind[1]:
 			var lines := hud.card.lines(Card.facts(kind[0], id).about)
 			check(lines.size() <= 4, "%s fits: %s" % [id, lines])

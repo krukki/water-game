@@ -4,7 +4,7 @@ extends Node3D
 ## it is doing, then calls pose() once a moment.
 
 ## How each kind carries itself.
-const WAYS := {scrapper = "blade", gunner = "gun", enforcer = "gun", diver = "gun", hero = "gun", raider = "gun", skimmer = "ray", turret = "turret", drone = "drone",
+const WAYS := {scrapper = "blade", gunner = "gun", enforcer = "gun", diver = "gun", hero = "gun", raider = "gun", skimmer = "ray", turret = "turret", drone = "drone", welder = "gun", mine_crab = "crab", eel = "eel",
 	boss_warden = "staff", boss_anchor = "staff", boss_owner = "staff", boss_kingfisher = "gun", boss_static = "float"}
 
 var kind := ""
@@ -37,6 +37,8 @@ var kick := 0.0
 var jolt := 0.0
 var flash := 0
 var edge: Material
+## A lamp that lights up once, for whoever carries a mine.
+var blink := 0.0
 ## How it dies, once it does.
 var fall: Fall
 var fall_way := 1.0
@@ -113,6 +115,8 @@ func pose(delta: float) -> void:
 		"ray": _pose_ray()
 		"drone": _pose_drone(delta)
 		"turret": _pose_turret()
+		"crab": _pose_crab(delta)
+		"eel": _pose_eel(delta)
 		_: _pose_person(minf(1, 14 * delta))
 
 func _pose_person(quick: float) -> void:
@@ -250,6 +254,33 @@ func _pose_drone(delta: float) -> void:
 		joints[fan].rotation.y += delta * 40
 	joints.hips.rotation = Vector3(pitch * 0.6 - 0.1, 0, 0.12 * sin(clock * 2.3))
 	joints.hips.position = rest.hips + Vector3(0, 0, kick * 0.06)
+
+## Six legs in two groups of three, and the claws up when it is about to go off.
+func _pose_crab(delta: float) -> void:
+	var go := clampf(speed / 1.4, 0, 1)
+	var beat := phase * 2.2
+	for side in [["R", 1.0], ["L", -1.0]]:
+		for i in 3:
+			var turn := beat + (PI if (i % 2 == 0) == (side[0] == "R") else 0.0)
+			joints["walk%d%s" % [i, side[0]]].rotation = Vector3(0, side[1] * 0.45 * sin(turn) * go, side[1] * 0.5 * maxf(0, cos(turn)) * go)
+		joints["claw" + side[0]].rotation = Vector3(0.12 * sin(clock * 3 + side[1]) + 1.0 * raised, side[1] * -0.25 * raised, 0)
+	joints.hips.position = rest.hips + Vector3(0, 0.03 * absf(sin(beat)) * go + (0.05 * sin(clock * 60) if raised > 0 else 0.0), 0)
+	joints.hips.rotation = Vector3(-0.12 * go + 0.25 * raised + jolt * 0.4 * fall_way, 0, 0.09 * sin(beat) * go)
+	blink = maxf(0, blink - delta * 7)
+	joints.mine.scale = Vector3.ONE * (1 + 0.22 * blink + 0.25 * raised)
+
+## A wave that runs from the head to the tail.
+func _pose_eel(delta: float) -> void:
+	swim += delta * (2.4 + speed * 0.9)
+	var much := 0.13 + 0.02 * minf(speed, 9)
+	joints.hips.rotation = Vector3(-0.1 * raised + 0.25 * swing + jolt * 0.3, 0.6 * much * sin(swim), 0.10 * sin(swim * 0.5))
+	joints.hips.position = rest.hips + Vector3(0, 0, -0.55 * swing + 0.25 * raised)
+	for i in 7:
+		joints["seg%d" % i].rotation = Vector3(0.05 * sin(swim * 0.6 - i * 0.7), much * 1.5 * sin(swim - (i + 1) * 0.75), 0)
+	joints.tail.rotation = Vector3(0, much * 2.2 * sin(swim - 6.2), 0)
+	joints.jaw.rotation = Vector3(-0.10 - 0.05 * sin(clock * 2) - 0.75 * raised + 0.4 * swing, 0, 0)
+
+var swim := randf() * 9
 
 func _pose_turret() -> void:
 	joints.hips.rotation.x = pitch

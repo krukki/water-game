@@ -18,6 +18,7 @@ func refresh_offers() -> void:
 
 func apply_settings() -> void:
 	var settings: Dictionary = save.data.settings
+	Lang.use(settings.language)
 	Sfx.set_volume(settings.volume, settings.music)
 	if DisplayServer.get_name() == "headless":
 		return

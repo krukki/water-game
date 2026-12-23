@@ -205,7 +205,7 @@ func _row(house: House, words: String) -> Button:
 func test_you_make_your_own_diver_at_the_mirror() -> void:
 	var house := _house()
 	house.use("mirror")
-	for part in [["Helmet", "helmet"], ["Suit", "suit"], ["Back", "back"], ["Colour", "colour"], ["Lights", "light"]]:
+	for part in [["Helmet", "helmet"], ["Suit", "suit"], ["On your back", "back"], ["Colour", "colour"], ["Lights", "light"]]:
 		var row := _row(house, part[0])
 		check(row != null, "a row for the %s" % part[0])
 		if row == null:
@@ -242,7 +242,7 @@ func test_friends_are_hired_at_home() -> void:
 func test_the_menu_stays_on_the_row_you_were_on() -> void:
 	var house := _house()
 	house.use("mirror")
-	var row := _row(house, "Back")
+	var row := _row(house, "On your back")
 	var at := row.get_index()
 	row.grab_focus()
 	row.pressed.emit()

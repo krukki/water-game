@@ -55,6 +55,8 @@ const PALETTES := {
 	"market": {neon = Night.NEON, fog = Color(0.16, 0.05, 0.24), ambient = Color(0.35, 0.3, 0.7), water = Color(0.0, 0.17, 0.24), shine = Color(0.15, 0.95, 1)},
 	"blackwater": {neon = Night.ABYSS, fog = Color(0.02, 0.15, 0.15), ambient = Color(0.2, 0.5, 0.55), water = Color(0.0, 0.07, 0.06), shine = Color(0.1, 1, 0.6)},
 }
+## Where the colours go to, further down.
+const DEEP := {fog = Color(0.01, 0.1, 0.07), ambient = Color(0.12, 0.42, 0.34), water = Color(0.0, 0.08, 0.03), shine = Color(0.2, 1, 0.35)}
 ## Light made of light: lines run over it, and you can see through it.
 const HOLOGRAM := "
 shader_type spatial;
@@ -92,9 +94,27 @@ const BARE := {metal = 0.15}
 var run: Run
 var city: City
 var palette: Dictionary
+
+## The colours of a market. The deeper it lies, the darker and greener the water.
+static func colours(district: String, depth: int) -> Dictionary:
+	var found: Dictionary = PALETTES.get(district, PALETTES.market)
+	if depth < 2:
+		return found
+	var much := minf(1, 0.55 + 0.25 * (depth - 2))
+	var made := found.duplicate()
+	for part in DEEP:
+		made[part] = found[part].lerp(DEEP[part], much)
+	if depth > 2:
+		made.neon = Night.ABYSS
+	return made
 var sheets := {}
 var water: MeshInstance3D
 var lamps: Array[OmniLight3D] = []
+## How bright each lamp is when nobody turns it off.
+var bright: PackedFloat32Array = []
+## How far the lights are out, and how thick the mist is, from 0 to 1.
+var gloom := 0.0
+var mist := 0.0
 ## Every shop sign, and the colour it throws on the street.
 var signs: Array[Dictionary] = []
 var beast: Node3D
@@ -106,6 +126,7 @@ var was_under := false
 var sea: Sea
 var capsules: Capsules
 var environment: Environment
+var calm := 1.0
 var lifts: Array[Node3D] = []
 var mascots: Array[Node3D] = []
 ## Everything that swims around in the great tank: {node, wide, high, speed, phase, middle}
@@ -119,7 +140,7 @@ func build(from: Run) -> void:
 	city = run.city
 	rng.seed = 77
 	dark = run.event == "power_cut"
-	palette = PALETTES.get(run.breach.get("district", ""), PALETTES.market)
+	palette = CityView.colours(run.breach.get("district", ""), run.depth)
 	hidden = City.look("hidden")
 	for z in City.DEEP:
 		for x in City.WIDE:
@@ -440,7 +461,7 @@ func _add_glows() -> void:
 	for tunnel in city.tunnels:
 		for mouth in tunnel.mouths:
 			# It tells you where the other end comes out.
-			var there: String = city.halls[mouth.other].name
+			var there := Lang.t(city.halls[mouth.other].name)
 			var out := Vector3(mouth.out.x, 0, mouth.out.y)
 			var at: Vector3 = mouth.at + Vector3.UP * (4.0 if not mouth.flat else 4.45) - out * (0.35 if not mouth.flat else 1.32)
 			var wide := there.length() * 0.36 + 0.6
@@ -457,8 +478,8 @@ func _add_glows() -> void:
 				if up.distance < 4.9:
 					boards.rope(top, top + Vector3.UP * up.distance, 0.04, Color(0.3, 0.3, 0.4))
 			# And from inside, where you are about to come out.
-			_words(city.halls[mouth.hall].name, at + out * 0.08, atan2(out.x, out.z), _bright(palette.neon[mouth.hall % palette.neon.size()]), 0.0062 * minf(1, wide / (city.halls[mouth.hall].name.length() * 0.36 + 0.3)))
-			_words(there, at - out * 0.08, atan2(-out.x, -out.z), _bright(palette.neon[mouth.other % palette.neon.size()]), 0.0062)
+			_words(Lang.t(city.halls[mouth.hall].name), at + out * 0.08, atan2(out.x, out.z), _bright(palette.neon[mouth.hall % palette.neon.size()]), 0.0062 * minf(1, wide / (Lang.t(city.halls[mouth.hall].name).length() * 0.36 + 0.3)), city.halls[mouth.hall].name)
+			_words(there, at - out * 0.08, atan2(-out.x, -out.z), _bright(palette.neon[mouth.other % palette.neon.size()]), 0.0062, city.halls[mouth.other].name)
 	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Names")
 
 ## Whether a flat thing of twice this size has air at all its corners, in front and behind.
@@ -574,7 +595,7 @@ func _hologram(colour: Color, other: Color) -> ShaderMaterial:
 ## Words on the walls, and adverts that hang in the air of the big halls.
 func _add_boards() -> void:
 	for i in city.words.size():
-		var text: String = city.words[i][0]
+		var text := Lang.t(city.words[i][0])
 		var at: Vector3 = city.words[i][1]
 		var out := Vector3(city.words[i][2].x, 0, city.words[i][2].y)
 		var big: bool = city.words[i][3]
@@ -595,11 +616,11 @@ func _add_boards() -> void:
 				at += out * moved[0] * 0.1
 				break
 			size *= 0.88
-		_words(text, at + out * 0.03, turn, _bright(colour), size)
+		_words(text, at + out * 0.03, turn, _bright(colour), size, city.words[i][0])
 		if not big or dark:
 			continue
 		if free:
-			_words(text, at - out * 0.03, turn + PI, _bright(colour), size)
+			_words(text, at - out * 0.03, turn + PI, _bright(colour), size, city.words[i][0])
 		var sheet := MeshInstance3D.new()
 		var plane := QuadMesh.new()
 		plane.size = Vector2(text.length() * 0.62 + 1.2, 1.9) * size / 0.012
@@ -661,10 +682,10 @@ func _add_signs() -> void:
 		var colour: Color = palette.neon[i % palette.neon.size()]
 		var second: Color = palette.neon[(i + 1) % palette.neon.size()]
 		var middle := face + Vector3.UP * 3.85 + out * 0.09
-		var words: String = SIGNS[(i + run.breach.number) % SIGNS.size()]
+		var words := Lang.t(SIGNS[(i + run.breach.number) % SIGNS.size()])
 		var wide := minf(long - 0.6, words.length() * 0.52 + 1.2)
 		boards.box(middle, sized.call(wide, 0.9, 0.14), Color(0.10, 0.09, 0.15))
-		_words(words, middle + out * 0.08, turn, _bright(colour), 0.0085 * minf(1, wide / (words.length() * 0.48 + 0.4)))
+		_words(words, middle + out * 0.08, turn, _bright(colour), 0.0085 * minf(1, wide / (words.length() * 0.48 + 0.4)), SIGNS[(i + run.breach.number) % SIGNS.size()])
 		# A tube around the board, and one on each side of the shop.
 		var tubes := Sheet.new()
 		for up in [-0.45, 0.45]:
@@ -677,7 +698,7 @@ func _add_signs() -> void:
 			posts.box(face + side * way * (long / 2 + 0.7) + Vector3.UP * 1.9 + out * 0.14, Vector3(0.08, 2.7, 0.08), Color.WHITE)
 		_neon(posts, colour)
 		# A tall sign that you can read as you walk along the shops.
-		var blade: String = BLADES[(i * 5 + run.breach.number) % BLADES.size()]
+		var blade := Lang.t(BLADES[(i * 5 + run.breach.number) % BLADES.size()])
 		var tall := blade.length() * 0.44 + 0.2
 		var at := face + side * (long / 2 + 0.3) * (1 if i % 2 else -1) + Vector3.UP * (4.25 - tall / 2) + out * 0.62
 		boards.box(at, sized.call(0.1, tall, 0.62), Color(0.10, 0.09, 0.15))
@@ -685,7 +706,7 @@ func _add_signs() -> void:
 		rim.box(at + out * 0.33, sized.call(0.12, tall, 0.05), Color.WHITE)
 		_neon(rim, colour)
 		for way in [-1, 1]:
-			_words("\n".join(blade.split("")), at + side * way * 0.06, atan2(side.x * way, side.z * way), _bright(second), 0.0068)
+			_words("\n".join(blade.split("")), at + side * way * 0.06, atan2(side.x * way, side.z * way), _bright(second), 0.0068, BLADES[(i * 5 + run.breach.number) % BLADES.size()])
 		if not dark:
 			_lamp(middle + out * 1.7 - Vector3.UP * 0.35, colour, 10, 3.4)
 			signs.append({at = middle, colour = colour})
@@ -698,8 +719,19 @@ func _neon(tubes: Sheet, colour: Color) -> void:
 func _bright(colour: Color) -> Color:
 	return colour.darkened(0.75) if dark else Color(colour.r * 2.2 + 0.25, colour.g * 2.2 + 0.25, colour.b * 2.2 + 0.25)
 
-func _words(text: String, at: Vector3, turn: float, colour: Color, size: float) -> void:
+## After a change of language. No sign gets wider than it was.
+func speak() -> void:
+	for label: Label3D in find_children("*", "Label3D", true, false):
+		var words := Lang.t(label.get_meta("english"))
+		label.pixel_size = label.get_meta("size") * minf(1, float(label.get_meta("letters")) / words.length())
+		label.text = "\n".join(words.split("")) if "\n" in label.text else words
+
+## english: what these words are in the code.
+func _words(text: String, at: Vector3, turn: float, colour: Color, size: float, english: String) -> void:
 	var label := Label3D.new()
+	label.set_meta("english", english)
+	label.set_meta("size", size)
+	label.set_meta("letters", Lang.t(english).length())
 	label.text = text
 	label.font = Menu.the_font()
 	label.font_size = 64
@@ -810,6 +842,7 @@ func _lamp(at: Vector3, colour: Color, reach: float, power: float) -> void:
 	lamp.distance_fade_length = 15
 	add_child(lamp)
 	lamps.append(lamp)
+	bright.append(power)
 
 ## Schools that circle the halls, right outside their windows.
 ## Places for small schools of fish: {middle, how wide they circle}, clear of every hull.
@@ -846,6 +879,7 @@ func _add_sky() -> void:
 	environment = Night.air(palette.fog, palette.ambient)
 	if dark:
 		environment.ambient_light_energy = 0.17
+	calm = environment.ambient_light_energy
 	environment.fog_depth_begin = FOG_NEAR
 	environment.fog_depth_end = 150
 	environment.fog_density = 0.85
@@ -929,7 +963,7 @@ func _add_submarine() -> void:
 	var sign := Vector3(door + 0.4, City.UP + 3.2, out)
 	while sign.x < door + 4 and not _fits(sign, Vector3(0, 0, 1.4), 0.3, Vector3(0.1, 0, 0)):
 		sign.x += 0.1
-	_words("WAY OUT", sign, PI / 2, Color(0.4, 1, 0.85), 0.009)
+	_words(Lang.t("WAY OUT"), sign, PI / 2, Color(0.4, 1, 0.85), 0.009, "WAY OUT")
 
 static func submarine(skin: Dictionary) -> Node3D:
 	var root := Node3D.new()
@@ -979,6 +1013,22 @@ func dry_between(from: Vector3, to: Vector3) -> bool:
 			return false
 	return true
 
+## A boss in its second form turns off the lights, or fills the hall with mist.
+func _change_air(delta: float) -> void:
+	var want := 1.0 if run.arena.has("dark") else 0.0
+	if gloom != want:
+		gloom = move_toward(gloom, want, delta * 1.6)
+		# Lamps do not go out evenly.
+		var flicker := 1.0 if gloom in [0.0, 1.0] else (0.35 + 0.65 * randf())
+		for i in lamps.size():
+			lamps[i].light_energy = bright[i] * lerpf(1, 0.07, gloom) * flicker
+		environment.ambient_light_energy = calm * lerpf(1, 0.2, gloom)
+	want = 1.0 if run.arena.has("mist") else 0.0
+	if mist != want:
+		mist = move_toward(mist, want, delta * 0.7)
+		if not was_under:
+			environment.fog_light_color = (palette.fog * 0.6).lerp(Color(0.05, 0.22, 0.16), mist)
+
 func _process(delta: float) -> void:
 	# The panes cannot hide what is see-through itself. One of them a frame is enough.
 	var eye := get_viewport().get_camera_3d()
@@ -1011,6 +1061,7 @@ func _process(delta: float) -> void:
 	if run.clock.broken():
 		environment.fog_light_color = environment.fog_light_color.lerp(Color(0.6, 0.08, 0.1), delta * 0.2)
 		environment.ambient_light_color = environment.ambient_light_color.lerp(Color(1, 0.45, 0.45), delta * 0.1)
+	_change_air(delta)
 	var under := run.under_water()
 	if under != was_under:
 		was_under = under
@@ -1021,6 +1072,9 @@ func _process(delta: float) -> void:
 	elif under:
 		environment.fog_depth_begin = 1
 		environment.fog_depth_end = 34
+	elif mist > 0:
+		environment.fog_depth_begin = lerpf(FOG_NEAR, 1.5, mist)
+		environment.fog_depth_end = lerpf(150, 13, sqrt(mist))
 	else:
 		environment.fog_depth_begin = FOG_NEAR
 		environment.fog_depth_end = move_toward(environment.fog_depth_end, 150, 90 * delta)

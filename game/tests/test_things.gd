@@ -225,10 +225,10 @@ func test_a_camera_that_you_took_marks_enemies() -> void:
 
 func test_everything_you_use_has_its_own_sounds() -> void:
 	var sounds: Node = tree.root.get_node("Sfx")
-	for kind in ["valve", "terminal", "seal", "reactor", "vault", "bomb", "prisoner", "relay", "idol", "bench", "creature", "camera", "dock", "revive"]:
+	for kind in ["valve", "terminal", "seal", "reactor", "vault", "bomb", "prisoner", "relay", "idol", "bench", "creature", "camera", "dock", "revive", "cradle", "hatch"]:
 		check(sounds.SOUNDS.has("work_" + kind), "nothing to hear while you work at a %s" % kind)
 		check(kind == "idol" or sounds.SOUNDS.has("done_" + kind), "nothing to hear when a %s is done" % kind)
-	for kind in ["chest", "crate", "gun", "lift"]:
+	for kind in ["chest", "crate", "gun", "lift", "market"]:
 		check(sounds.SOUNDS.has("done_" + kind), "a silent %s" % kind)
 	for kind in Item.LOOSE:
 		check(sounds.SOUNDS.has("settle_" + kind), "a %s lands without a sound" % kind)

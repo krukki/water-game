@@ -30,7 +30,7 @@ var yaw := 0.0
 static func ways_for(kind: String) -> Array:
 	if kind.begins_with("boss_"):
 		return ["boss"]
-	return {skimmer = ["crash"], drone = ["crash"], turret = ["burst"]}.get(kind, ["thrown", "spin", "stagger", "knees", "shock"])
+	return {skimmer = ["crash"], drone = ["crash"], turret = ["burst"], mine_crab = ["burst"], eel = ["crash"]}.get(kind, ["thrown", "spin", "stagger", "knees", "shock"])
 
 ## What fits the last hit: heavy, blast, head, shock, or nothing special.
 static func pick(kind: String, blow: String) -> String:

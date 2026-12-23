@@ -46,11 +46,20 @@ func title(note := "") -> void:
 	_clear()
 	stage = "title"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	world = _sea()
+	var waits: Dictionary = Game.save.data.dive
+	world = _sea(waits.offer.depth if waits else 1)
 	add_child(world)
 	Sfx.at_home()
-	menu = Menu.open(root, "WATER GAME", note if note else "Sunken cities. Bad chips. One submarine.", [
-		{text = "Go home", do = home}, {text = "How to play", do = _help}, {text = "Settings", do = func(): _settings(title)}, {text = "Quit", do = _quit}], "")
+	var first := [{text = "Go home", do = home}]
+	if waits:
+		# The submarine still lies at the dock, between two markets.
+		first = [{text = Lang.t("Dive deeper: %s") % Board.title(waits.offer), note = Board.details(waits.offer), colour = Color(0.45, 1, 0.65), do = func(): ride(Dive.offer(Game.save))},
+			{text = Lang.t("Go home with %d salvage") % waits.pot, note = "The chips burn out.", do = func():
+				Dive.leave(Game.save)
+				Sfx.play("win")
+				home()}]
+	menu = Menu.open(root, "WATER GAME", note if note else ("Your submarine waits at the dock. Everything is where you left it." if waits else "Sunken cities. Bad chips. One submarine."), first + [
+		{text = "How to play", do = _help}, {text = "Settings", do = func(): _settings(title)}, {text = "Quit", do = _quit}], "")
 	menu.heading.add_theme_font_size_override("font_size", 64)
 	menu.to_the_left()
 	world.get_node("eye").h_offset = -4.5
@@ -60,8 +69,9 @@ func _help() -> void:
 	menu = Menu.open(root, "How to play", "", [
 		{text = "Take the submarine to a sunken city. Finish the objective, beat the boss, and get back to the dock."},
 		{text = "The clock makes everything harder: more enemies, and at the end the glass breaks and the sea comes in. Your helmet closes by itself under water. Kills heal you, most of all up close. Fighting raises your Surge, which makes you stronger until the Breach ends."},
+		{text = "At the submarine you can go home, or dive deeper into another market with everything you carry. It is worth more down there, and it is worse."},
 		{text = "Other divers may show up. Talk to them for a deal and split everything, or fight them for it."},
-		{text = "W A S D move    Space jump    Shift slide    Ctrl crouch\nLeft mouse shoot    Right mouse aim    R reload    1 2 3 or wheel change gun\nE use, talk, pick up    Tab see your chips\nQ possess the enemy you aim at    F turret    G boss power\nC crew ability    X crew follow or stay    Esc pause", colour = Color(0.5, 1, 0.9)}])
+		{text = "W A S D move    Space jump    Shift slide    Ctrl crouch\nLeft mouse shoot    Right mouse aim    R reload    1 2 3 or wheel change gun\nE use, talk, pick up    Tab see your chips    M map\nQ possess the enemy you aim at    F turret    G boss power\nC crew ability    X crew follow or stay    Esc pause", colour = Color(0.5, 1, 0.9)}])
 	menu.closed.connect(func(): title())
 
 func _settings(back: Callable) -> void:
@@ -78,13 +88,18 @@ func _settings(back: Callable) -> void:
 		if key == "view" and run:
 			run.eye.fov = value
 	menu = Menu.open(root, "Settings", "", [
+		{text = Lang.t("Language: %s") % Lang.NAMES[Lang.now], do = func():
+			settings.language = "en" if Lang.now == "pt" else "pt"
+			Game.apply_settings()
+			_say_it_again()
+			_settings(back)},
 		{text = "Mouse speed", slider = [0.2, 3.0, settings.mouse], do = set_to.call("mouse")},
 		{text = "Field of view", slider = [60.0, 110.0, settings.view], do = set_to.call("view")},
 		{text = "Brightness", slider = [0.6, 2.0, settings.brightness], do = set_to.call("brightness")},
 		{text = "Screen shake", slider = [0.0, 1.5, settings.shake], do = set_to.call("shake")},
 		{text = "Volume", slider = [0.0, 1.0, settings.volume], do = set_to.call("volume")},
 		{text = "Music", slider = [0.0, 1.0, settings.music], do = set_to.call("music")},
-		{text = "Fullscreen: %s" % ("on" if settings.fullscreen else "off"), do = func():
+		{text = Lang.t("Fullscreen: %s") % Lang.t("on" if settings.fullscreen else "off"), do = func():
 			settings.fullscreen = not settings.fullscreen
 			Game.apply_settings()
 			_settings(back)}], "Done")
@@ -93,11 +108,25 @@ func _settings(back: Callable) -> void:
 		menu = null
 		back.call())
 
+## After a change of language: what hangs on the walls is written again.
+func _say_it_again() -> void:
+	if stage == "house" and world is House:
+		world.speak()
+	elif stage == "breach" and run and run.view:
+		run.view.speak()
+
 ## The open sea with your submarine in it, for the title and the ride.
-func _sea() -> Node3D:
+func _sea(depth := 1) -> Node3D:
 	var sea := Sea.new()
 	sea.start({seed = 21, floor = -8.0, middle = Vector3(0, 0, -60), keep_out = Rect2(-3.9, -150, 7.8, 175), reach = 150.0, plants = 420, bubbles = 9, fish = 1.4, pass_high = 7.0})
 	sea.environment.adjustment_brightness = Game.save.data.settings.brightness
+	if depth > 1:
+		# Darker and greener, the further down you go.
+		var much := minf(1, 0.65 + 0.2 * (depth - 2))
+		sea.down = much
+		sea.environment.fog_light_color = sea.environment.fog_light_color.lerp(Color(0.01, 0.13, 0.09), much)
+		sea.environment.ambient_light_color = sea.environment.ambient_light_color.lerp(Color(0.25, 0.75, 0.5), much)
+		sea.environment.fog_depth_end = lerpf(125, 70, much)
 	# The market is the brightest thing down here.
 	for part in [Rect2(-70, -200, 55, 90), Rect2(15, -200, 55, 90), Rect2(-60, -225, 120, 20)]:
 		sea.add_city(part, 16)
@@ -159,7 +188,7 @@ func ride(offer: Dictionary) -> void:
 	ride_offer = offer
 	ride_left = 5.0
 	Sfx.on_the_way()
-	world = _sea()
+	world = _sea(offer.get("depth", 1))
 	add_child(world)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var words := Menu._label("%s\n%s" % [Board.title(offer), Board.details(offer)], 22, Color(0.8, 1, 0.97))
@@ -188,8 +217,46 @@ func breach(offer: Dictionary) -> void:
 	run.eye.make_current()
 	run.player.human = true
 	run.finished.connect(_result)
+	run.trade.connect(_trade)
+	run.docked.connect(_docked)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Game.offers = []
+
+## The counter of the black market. The world waits while you look around.
+func _trade() -> void:
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Stall.open(root, run, func(now: Menu): menu = now, func():
+		menu = null
+		get_tree().paused = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+
+## Home, or deeper? Nothing is settled before you choose.
+func _docked() -> void:
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var below := Dive.below(run.breach, Game.save.data.bosses)
+	var share: int = Bargain.split(run.pot, run._weights())[0]
+	var down := func(then: Callable):
+		get_tree().paused = false
+		run.dive()
+		Sfx.play("win")
+		then.call()
+	menu = Menu.open(root, "The submarine is ready", Lang.t("You carry %d salvage. Boss powers and creatures are yours from here on.") % share, [
+		{text = Lang.t("Go home with %d salvage") % share, note = "Safe. The chips burn out.", do = func():
+			menu.queue_free()
+			menu = null
+			get_tree().paused = false
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			run.escape()},
+		{text = Lang.t("Dive deeper: %s") % Board.title(below), colour = Color(0.45, 1, 0.65),
+			note = Board.details(below) + "\n" + Lang.t("You keep your chips, guns, Surge and health. If you die down there, half of everything you carry is lost."),
+			do = down.bind(func(): ride(Dive.offer(Game.save)))},
+		{text = "Dive deeper on another day", note = "The submarine waits at the dock. You can close the game.", do = down.bind(title)}], "Stay here for now")
+	menu.closed.connect(func():
+		menu = null
+		get_tree().paused = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 
 func _result() -> void:
 	stage = "result"
@@ -198,20 +265,26 @@ func _result() -> void:
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var r: Dictionary = run.result
-	var rows := [{text = "Salvage brought home: %d%s" % [r.salvage, "" if r.shares < 2 else "   (%d shared between %d divers)" % [r.pot, r.shares]], colour = Color(1, 0.85, 0.4)},
-		{text = "Surge %d     %d kills     %d:%02d inside     Score %d" % [r.level, r.kills, int(r.time) / 60, int(r.time) % 60, r.score]}]
+	var rows := [{text = Lang.t("Salvage brought home: %d%s") % [r.salvage, "" if r.shares < 2 else "   " + Lang.t("(%d shared between %d divers)") % [r.pot, r.shares]], colour = Color(1, 0.85, 0.4)},
+		{text = Lang.t("Surge %d     %d kills     %d:%02d inside     Score %d") % [r.level, r.kills, int(r.time) / 60, int(r.time) % 60, r.score]}]
+	if r.killer:
+		rows.append({text = Lang.t("What killed you: %s") % Lang.t(r.killer), colour = Color(1, 0.45, 0.4)})
+	if r.best:
+		rows.append({text = Lang.t("Best moment: %s") % Moments.say(r.best), colour = Color(1, 0.6, 0.85)})
+	if r.chips or r.blacks:
+		rows.append({text = Lang.t("Your chips: %s") % Run.list_of(r.blacks, r.chips), colour = Color(0.75, 0.7, 1)})
 	if r.left:
 		for pair in [[r.powers, Data.POWERS, "New boss power"], [r.pets, Data.PETS, "New creature"]]:
 			for id in pair[0]:
-				rows.append({text = "%s: %s" % [pair[2], pair[1][id].name], colour = Color(0.5, 1, 0.9)})
+				rows.append({text = "%s: %s" % [Lang.t(pair[2]), Lang.t(pair[1][id].name)], colour = Color(0.5, 1, 0.9)})
 	if not r.left and run.chips:
 		rows.append({text = "A copy of you will carry your chips next time. Take them back.", colour = Color(0.6, 0.9, 1)})
 	var day: String = run.breach.get("daily", "")
 	if day:
 		rows.append({text = "Copy your daily result to send to friends", do = func():
-			DisplayServer.clipboard_set("Water Game daily %s: %s, score %d, %d kills" % [day, "escaped" if r.won else "sank", r.score, r.kills])})
+			DisplayServer.clipboard_set(Lang.t("Water Game daily %s: %s, depth %d, score %d, %d kills") % [day, Lang.t("escaped" if r.won else "sank"), r.depth, r.score, r.kills])})
 	rows.append({text = "Go home", do = home})
-	menu = Menu.open(root, "ESCAPED" if r.won else ("BARELY OUT" if r.left else "YOU DIED"), "The chips burn out. Everything at home is yours." if r.left else "You keep half of the salvage. Everything at home is safe.", rows, "")
+	menu = Menu.open(root, (Lang.t("ESCAPED FROM DEPTH %d") % r.depth if r.depth > 1 else "ESCAPED") if r.won else ("BARELY OUT" if r.left else "YOU DIED"), "The chips burn out. Everything at home is yours." if r.left else "You keep half of the salvage. Everything at home is safe.", rows, "")
 
 func _process(delta: float) -> void:
 	if stage in ["ride", "title"] and world:
@@ -221,6 +294,8 @@ func _process(delta: float) -> void:
 	if stage == "ride":
 		ride_left -= delta
 		ride_sub.position.z -= delta * 26
+		if ride_offer.get("depth", 1) > 1:
+			ride_sub.rotation.x = move_toward(ride_sub.rotation.x, -0.16, delta * 0.12)
 		var eye: Camera3D = world.get_node("eye")
 		eye.position.z = ride_sub.position.z + 9
 		if ride_left <= 0:

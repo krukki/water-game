@@ -316,6 +316,39 @@ def raider():
     m.save()
 
 
+def seller():
+    """Whoever runs the black market: a long coat with too many pockets, a wide hat, and a face that is all beard of tentacles."""
+    m = Person("seller", 1.0)
+    m.limbs("4a2f6a", "15171b", "2b2233", "1c1a22", thick=0.95)
+    m.hips.box((0.36, 0.20, 0.26), (0, 0, 0), "3a2453", "cloth", bevel=0.05)
+    for x in (-0.13, 0.13):
+        m.hips.box((0.24, 0.60, 0.03), (x, -0.24, 0.14), "3a2453", "cloth", turn=(-7, 0, x * 22), bevel=0.01)
+        m.hips.box((0.13, 0.56, 0.03), (x * 1.4, -0.22, -0.13), "4a2f6a", "cloth", turn=(6, 0, x * 30), bevel=0.01)
+    t = m.torso
+    t.box((0.42, 0.46, 0.27), (0, 0.22, 0), "4a2f6a", "cloth", bevel=0.07, top=(1.14, 1))
+    t.box((0.16, 0.44, 0.03), (0, 0.20, -0.13), "d8c29a", "cloth", bevel=0.01, top=(1.3, 1))
+    for i in range(3):
+        for side in (-1, 1):
+            t.box((0.09, 0.075, 0.03), (0.145 * side, 0.08 + i * 0.13, -0.14), "2b1a40", "cloth", bevel=0.01)
+            t.box((0.05, 0.016, 0.014), (0.145 * side, 0.115 + i * 0.13, -0.158), "ffffff", "glow", bevel=0)
+    t.tube([(-0.16, 0.42, -0.10), (0.0, 0.26, -0.19), (0.16, 0.42, -0.10)], 0.012, "e0b545", "metal")
+    t.cyl(0.045, 0.016, (0, 0.245, -0.195), "e0b545", "metal", turn=(90, 0, 0), sides=12)
+    t.ring(0.15, 0.055, (0, 0.46, 0.01), "2b1a40", "cloth", sides=12)
+    h = m.head
+    h.cyl(0.07, 0.10, (0, 0.03, 0.01), "2f8f7c", "plain", sides=8)
+    h.ball(0.155, (0, 0.17, 0), "3aa890", "plain", size=(0.95, 1.1, 1.0), detail=3)
+    h.ball(0.045, (0.062, 0.20, -0.125), "ffffff", "glow", detail=2, mirror=True)
+    h.box((0.045, 0.012, 0.02), (0.062, 0.20, -0.168), "0a0a0c", "plain", bevel=0, mirror=True)
+    for i in range(7):
+        a = math.radians(-60 + i * 20)
+        x, z = math.sin(a) * 0.12, -math.cos(a) * 0.12
+        h.tube([(x, 0.11, z), (x * 1.35, 0.0, z * 1.5), (x * 1.2 + 0.02 * (-1) ** i, -0.12, z * 1.45), (x * 1.5, -0.20 - 0.03 * (i % 3), z * 1.7)], 0.030, ["3aa890", "2f8f7c"][i % 2], "plain", sides=6, end=0.008, shade=True)
+    h.cyl(0.30, 0.03, (0, 0.29, 0), "2b1a40", "cloth", sides=16, bevel=0.01)
+    h.cyl(0.165, 0.17, (0, 0.385, 0), "2b1a40", "cloth", sides=12, top=0.14, bevel=0.015)
+    h.cyl(0.170, 0.035, (0, 0.325, 0), "e0b545", "cloth", sides=12)
+    m.save()
+
+
 def scrapper():
     """A drowned scavenger in a yellow raincoat, with a saw for a hand."""
     m = Person("scrapper", 1.05)
@@ -475,6 +508,135 @@ def skimmer():
     tail.ball(0.05, (0, 0.07, 0.66), "ffffff", "glow", detail=1)
     for i in range(3):
         tail.ring(0.05 - i * 0.008, 0.012, (0, 0.02, 0.10 + i * 0.14), "e8c23a", "metal", turn=(90, 0, 0), sides=8)
+    m.save()
+
+
+def welder():
+    """Whoever keeps the others alive: a leather apron, a mask with one dark window, two gas bottles and a torch that never goes out."""
+    m = Person("welder", 1.12)
+    m.limbs("6b5a3e", "8a4a1e", "3a4048", "1c1a18", pad="c9632a", thick=1.12)
+    m.hips.box((0.42, 0.20, 0.28), (0, 0, 0), "3a4048", "cloth", bevel=0.05)
+    # The apron hangs to the knees, with burns in it.
+    m.hips.box((0.40, 0.56, 0.035), (0, -0.20, -0.155), "8a4a1e", "rubber", turn=(5, 0, 0), bevel=0.012, top=(0.9, 1))
+    for x, y in ((-0.10, -0.32), (0.08, -0.22), (0.12, -0.40)):
+        m.hips.cyl(0.026, 0.012, (x, y, -0.175 - y * -0.05), "2b1a10", "rubber", turn=(95, 0, 0), sides=7)
+    m.hips.box((0.46, 0.08, 0.31), (0, 0.07, 0), "1c1a18", "rubber", bevel=0.015)
+    for k in range(3):
+        m.hips.cyl(0.022, 0.15, (0.24, -0.02, -0.06 + k * 0.055), "b9c4cc", "metal", sides=6)
+    t = m.torso
+    t.box((0.47, 0.46, 0.30), (0, 0.22, 0), "6b5a3e", "cloth", bevel=0.07, top=(1.12, 0.95))
+    t.box((0.38, 0.42, 0.035), (0, 0.19, -0.155), "8a4a1e", "rubber", bevel=0.014, top=(0.75, 1))
+    t.box((0.045, 0.30, 0.03), (0.13, 0.40, -0.11), "5e3214", "rubber", bevel=0.006, turn=(-24, 0, 0), mirror=True)
+    t.box((0.15, 0.05, 0.02), (0, 0.27, -0.178), "ffffff", "glow", bevel=0)
+    # Two bottles of gas on the back, and the hose to the torch.
+    for x, ink in ((0.115, "2f8fd0"), (-0.115, "c9322a")):
+        t.cyl(0.10, 0.52, (x, 0.20, 0.26), ink, "metal", sides=12, bevel=0.035)
+        t.cyl(0.035, 0.07, (x, 0.49, 0.26), "c9a24a", "metal", sides=8)
+        t.cyl(0.045, 0.016, (x, 0.535, 0.26), "ffffff", "glow", sides=10)
+        t.ring(0.103, 0.012, (x, 0.32, 0.26), "e8e0c8", "metal", sides=14)
+    t.box((0.40, 0.06, 0.05), (0, 0.10, 0.33), "3b3f45", "metal", bevel=0.01)
+    t.tube([(0.115, 0.52, 0.26), (0.30, 0.50, 0.24), (0.42, 0.30, 0.12), (0.40, 0.06, 0.02)], 0.022, "15171b")
+    t.ring(0.16, 0.05, (0, 0.46, 0.01), "4a3c26", "cloth", sides=12)
+    for i, side in ((0, 1), (1, -1)):
+        m.arms[i].box((0.22, 0.13, 0.23), (0.03 * side, 0.01, 0), "c9632a", "plate", bevel=0.045, top=(0.75, 0.8))
+        # Long gauntlets.
+        m.fores[i].box((0.185, 0.16, 0.195), (0, -0.17, 0), "8a4a1e", "rubber", bevel=0.03, top=(1.2, 1.2))
+    h = m.head
+    h.cyl(0.075, 0.10, (0, 0.03, 0.01), "1c1a18", "rubber", sides=8)
+    h.ball(0.155, (0, 0.17, 0.02), "4a3c26", "cloth", detail=3)
+    # The mask: a bent plate, with a light window under a brow.
+    h.box((0.30, 0.33, 0.13), (0, 0.155, -0.095), "3b444e", "plate", bevel=0.05, top=(0.95, 0.75), slide=(0, 0.02))
+    h.box((0.19, 0.22, 0.05), (0, 0.105, -0.165), "2a3038", "plate", bevel=0.03, top=(1.1, 1))
+    h.box((0.205, 0.095, 0.03), (0, 0.205, -0.163), "15171b", "rubber", bevel=0.012)
+    h.box((0.165, 0.058, 0.02), (0, 0.205, -0.180), "ffffff", "glow", bevel=0)
+    h.box((0.31, 0.035, 0.12), (0, 0.300, -0.10), "c9632a", "plate", bevel=0.012, turn=(10, 0, 0))
+    for y in (0.07, 0.10, 0.13):
+        h.box((0.09, 0.010, 0.012), (0, y - 0.02, -0.193), "15171b", "rubber", bevel=0)
+    h.cyl(0.05, 0.05, (0.155, 0.19, -0.02), "c9632a", "metal", turn=(0, 0, 90), sides=10, mirror=True)
+    # The torch.
+    g = m.hands[0]
+    g.box((0.06, 0.09, 0.26), (0, -0.05, -0.10), "c9632a", "metal", bevel=0.015)
+    g.cyl(0.026, 0.34, (0, -0.03, -0.36), "c9a24a", "metal", turn=(90, 0, 0), sides=8)
+    g.cyl(0.017, 0.10, (0, -0.045, -0.555), "c9a24a", "metal", turn=(115, 0, 0), sides=8)
+    g.cyl(0.040, 0.05, (0, -0.03, -0.24), "3b3f45", "metal", turn=(90, 0, 0), sides=8)
+    g.cyl(0.020, 0.05, (0, -0.062, -0.605), "ffffff", "glow", turn=(115, 0, 0), sides=8)
+    g.cyl(0.035, 0.18, (0, -0.075, -0.695), "ffffff", "glow", turn=(115, 0, 0), sides=8, top=0.004)
+    m.save()
+
+
+def mine_crab():
+    """A crab that carries a sea mine and does not know what it is. It runs at whoever it likes least."""
+    m = Model("mine_crab")
+    b = m.part("hips", (0, 0.36, 0))
+    b.ball(0.34, (0, 0, 0), "d8431f", "plate", size=(1.25, 0.50, 0.95), detail=3)
+    b.ball(0.33, (0, -0.045, 0), "f0c9a0", "plate", size=(1.15, 0.42, 0.88), detail=2)
+    for i in range(5):
+        a = math.radians(-60 + i * 30)
+        b.cyl(0.035, 0.09, (math.sin(a) * 0.38, 0.05, -math.cos(a) * 0.29), "a32c10", "plate", turn=(-60, 0, -math.degrees(a)), sides=5, top=0.004)
+    # Eyes on stalks, one of them cross.
+    for side in (1, -1):
+        b.tube([(0.10 * side, 0.08, -0.26), (0.12 * side, 0.21, -0.31)], 0.024, "d8431f", "plate")
+        b.ball(0.058, (0.12 * side, 0.245, -0.32), "fff6d8", "plain", detail=2)
+        b.ball(0.030, (0.115 * side, 0.245, -0.367), "15171b", "plain", detail=1)
+        b.box((0.11, 0.030, 0.06), (0.12 * side, 0.295, -0.335), "a32c10", "plate", turn=(0, 0, 20 * side), bevel=0.006)
+    # The mine, strapped on.
+    n = m.part("mine", (0, 0.27, 0.06), b)
+    n.ball(0.235, (0, 0, 0), "3b444e", "metal", detail=3)
+    n.ring(0.238, 0.020, (0, 0, 0), "ffffff", "glow", sides=22)
+    for x, y, z in ((0, 1, 0), (0.80, 0.60, 0), (-0.80, 0.60, 0), (0, 0.60, 0.80), (0, 0.60, -0.80), (0.72, -0.1, 0.69), (-0.72, -0.1, 0.69), (0.72, -0.1, -0.69), (-0.72, -0.1, -0.69)):
+        n.cyl(0.036, 0.09, (x * 0.25, y * 0.25, z * 0.25), "8a939c", "metal", turn=(math.degrees(math.atan2(z, y)) if x == 0 else math.degrees(math.asin(max(-1, min(1, z)))), 0, -math.degrees(math.atan2(x, max(y, 0.001)))), sides=7, top=0.024)
+        n.ball(0.030, (x * 0.305, y * 0.305, z * 0.305), "ff3020", "lit", detail=1)
+    b.tube([(0.30, 0.02, 0.05), (0.27, 0.32, 0.06), (0.0, 0.545, 0.06), (-0.27, 0.32, 0.06), (-0.30, 0.02, 0.05)], 0.020, "2b2f36", "rubber")
+    for side, mark in ((1, "R"), (-1, "L")):
+        for i in range(3):
+            z = -0.10 + i * 0.15
+            leg = m.part("walk%d%s" % (i, mark), (0.32 * side, 0.0, z), b)
+            leg.tube([(0, 0, 0), (0.24 * side, 0.16, (i - 1) * 0.07), (0.34 * side, 0.03, (i - 1) * 0.11), (0.40 * side, -0.34, (i - 1) * 0.15)], 0.040, "c23a18", "plate", end=0.012)
+            leg.ball(0.046, (0.24 * side, 0.16, (i - 1) * 0.07), "a32c10", "plate", detail=1)
+        claw = m.part("claw" + mark, (0.28 * side, 0.03, -0.22), b)
+        claw.tube([(0, 0, 0), (0.17 * side, 0.06, -0.12), (0.12 * side, 0.09, -0.28)], 0.048, "c23a18", "plate")
+        claw.ball(0.115, (0.10 * side, 0.10, -0.36), "d8431f", "plate", size=(0.75, 0.9, 1.25), detail=2)
+        claw.cyl(0.050, 0.20, (0.05 * side, 0.15, -0.52), "f0c9a0", "plate", turn=(-75, 14 * side, 0), sides=6, top=0.008)
+        claw.cyl(0.042, 0.18, (0.14 * side, 0.05, -0.51), "f0c9a0", "plate", turn=(-100, -10 * side, 0), sides=6, top=0.008)
+    m.save()
+
+
+def eel():
+    """What lives in the canals: as long as two people, with a row of lamps down its side and too many teeth."""
+    m = Model("eel")
+    b = m.part("hips", (0, 0.30, 0))
+    skin, dark, pale = "1f4a56", "123038", "a8d8c0"
+    b.ball(0.21, (0, 0.02, -0.16), skin, "plate", size=(0.95, 0.88, 1.35), detail=3)
+    b.ball(0.20, (0, 0.0, 0.10), skin, "plate", size=(1, 1.05, 1.1), detail=2)
+    b.box((0.21, 0.09, 0.34), (0, 0.035, -0.42), skin, "plate", bevel=0.045, top=(0.75, 0.75), slide=(0, 0.03))
+    b.box((0.17, 0.03, 0.30), (0, -0.015, -0.43), "d06a78", "plain", bevel=0.01)
+    for side in (1, -1):
+        b.ball(0.055, (0.125 * side, 0.115, -0.32), "ffffff", "glow", detail=2)
+        b.box((0.02, 0.075, 0.03), (0.150 * side, 0.115, -0.352), "0a0a0c", "plain", bevel=0)
+        for k in range(5):
+            b.cyl(0.016, 0.075, (0.082 * side, -0.050, -0.32 - k * 0.055), "f4f0dc", "plain", sides=4, top=0.002, turn=(180, 0, 0), shade=False)
+    for x in (-0.05, 0.0, 0.05):
+        b.cyl(0.016, 0.085, (x, -0.052, -0.575), "f4f0dc", "plain", sides=4, top=0.002, turn=(180, 0, 0), shade=False)
+    b.tube([(0, 0.16, -0.24), (0, 0.40, -0.34), (0, 0.42, -0.56)], 0.012, dark, "rubber")
+    b.ball(0.045, (0, 0.41, -0.59), "ffffff", "glow", detail=2)
+    jaw = m.part("jaw", (0, -0.075, -0.22), b)
+    jaw.box((0.19, 0.055, 0.36), (0, -0.02, -0.17), dark, "plate", bevel=0.022, top=(1.1, 1.0))
+    for side in (1, -1):
+        for k in range(4):
+            jaw.cyl(0.015, 0.075, (0.070 * side, 0.035, -0.12 - k * 0.060), "f4f0dc", "plain", sides=4, top=0.002, shade=False)
+    before, back = b, 0.24
+    for i in range(7):
+        r = 0.20 - i * 0.022
+        seg = m.part("seg%d" % i, (0, 0, back), before)
+        seg.ball(r, (0, 0, 0.0), skin, "plate", size=(0.95, 1.1, 1.0), detail=2)
+        seg.cyl(r, 0.27, (0, 0, 0.14), skin, "plate", turn=(90, 0, 0), sides=12, top=r - 0.022, squash=1.12)
+        seg.cut([(0.0, r), (0.10, r + 0.13 - i * 0.008), (0.25, r + 0.10 - i * 0.008), (0.27, r * 0.8)], 0.02, (0, 0, 0), dark, "plain", bevel=0.004)
+        seg.box((r * 1.1, 0.03, 0.24), (0, -r * 1.03, 0.13), pale, "plain", bevel=0.01)
+        for side in (1, -1):
+            seg.ball(0.030 - i * 0.002, ((r - 0.004) * side, 0.02, 0.13), "ffffff", "glow", detail=1)
+        before, back = seg, 0.27
+    tail = m.part("tail", (0, 0, 0.27), before)
+    tail.cut([(0, 0.05), (0.12, 0.17), (0.36, 0.11), (0.46, 0.0), (0.36, -0.11), (0.12, -0.15), (0, -0.05)], 0.025, (0, 0, 0), dark, "plain", bevel=0.006)
     m.save()
 
 
@@ -712,6 +874,6 @@ def owner():
 
 
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for make in (diver, hero, raider, scrapper, gunner, enforcer, skimmer, turret, drone, warden, static, anchor, kingfisher, owner):
+for make in (diver, hero, raider, seller, scrapper, gunner, enforcer, skimmer, welder, mine_crab, eel, turret, drone, warden, static, anchor, kingfisher, owner):
     if not only or make.__name__ in only:
         make()

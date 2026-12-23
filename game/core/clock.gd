@@ -8,6 +8,8 @@ const WARNING := 20.0
 const WATER: Array[float] = [-0.65, -0.55, -0.45, -0.3, 1.75]
 
 var left := LENGTH
+## How much higher the danger is because this market lies deeper.
+var deep := 0.0
 
 func tick(seconds: float) -> void:
 	left -= seconds
@@ -23,7 +25,7 @@ func stage() -> int:
 
 ## 1 at the start, 4 when the clock runs out, and still rising after that.
 func danger() -> float:
-	return 1.0 + 3.0 * elapsed() / LENGTH
+	return 1.0 + deep + 3.0 * elapsed() / LENGTH
 
 func water_goal() -> float:
 	return WATER[stage()]

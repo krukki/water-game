@@ -34,6 +34,7 @@ var cards: Array[Node3D] = []
 var figures: Array[Rig] = []
 var lamps: Array[Node3D] = []
 var ticker: Label3D
+var title: Label3D
 var news := ""
 var clock := 0.0
 ## The card being read about, or -1.
@@ -48,13 +49,18 @@ func build() -> void:
 	var sign := Sheet.new()
 	sign.box(Vector3(0, 3.36, -0.3), Vector3(3.3, 0.36, 0.06), Color.WHITE)
 	sign.show(self, Paint.glow(Color(1, 0.35, 0.5), 1.5), false)
-	words("PICK YOUR POISON", Vector3(0, 3.36, -0.262), 3.1, 0.0042, Color(0.12, 0.02, 0.08))
+	title = words("PICK YOUR POISON", Vector3(0, 3.36, -0.262), 3.1, 0.0042, Color(0.12, 0.02, 0.08))
 	for side in [-1, 1]:
 		_screen(Vector3(side * 2.2, 3.33, -0.31), Vector2(0.72, 0.42), float(side > 0), Color(0.3, 1, 0.5) if side < 0 else Color(1, 0.6, 0.2))
 	var bar := Sheet.new()
 	bar.box(Vector3(0, 1.56, -0.3), Vector3(5.1, 0.24, 0.06), Color.WHITE)
 	bar.show(self, Sea.painted("plate", Color(0.08, 0.08, 0.1)))
 	ticker = words("", Vector3(0, 1.56, -0.262), 5.0, 0.0034, Color(1, 0.75, 0.25))
+
+## After a change of language.
+func speak() -> void:
+	title.text = Lang.t("PICK YOUR POISON")
+	pin(Game.offers)
 
 ## Clears the board and pins up what is on offer now.
 func pin(offers: Array) -> void:
@@ -63,7 +69,7 @@ func pin(offers: Array) -> void:
 	cards.clear()
 	figures.clear()
 	lamps.clear()
-	news = "      +++      ".join(["TRENCH EXCHANGE: LUNGS UP 4%", "DO NOT FEED THE OWNER", "MARKET ELEVATOR WORKS AGAIN", "LOST: ONE LEFT ARM, SENTIMENTAL", "TODAY'S AIR IS FREE FOR MEMBERS", "THE EEL IS WATCHING"]) + "      +++      "
+	news = "      +++      ".join(["TRENCH EXCHANGE: LUNGS UP 4%", "DO NOT FEED THE OWNER", "MARKET ELEVATOR WORKS AGAIN", "LOST: ONE LEFT ARM, SENTIMENTAL", "TODAY'S AIR IS FREE FOR MEMBERS", "THE EEL IS WATCHING"].map(Lang.t)) + "      +++      "
 	var gap := minf(0.92, 5.0 / offers.size())
 	var strings := Sheet.new()
 	for i in offers.size():
@@ -108,11 +114,11 @@ func _card(offer: Dictionary) -> Node3D:
 	figure.rotation.y = PI
 	card.add_child(figure)
 	figures.append(figure)
-	_on(card, boss.name.to_upper(), Vector3(0, -0.275, 0.02), WIDE - 0.1, 0.0026, Color(0.35, 0.02, 0.08))
-	_on(card, Data.OBJECTIVES[offer.objective].name.to_upper(), Vector3(0, -0.375, 0.02), WIDE - 0.1, 0.0021, Color(0.1, 0.1, 0.16))
+	_on(card, Lang.t(boss.name).to_upper(), Vector3(0, -0.275, 0.02), WIDE - 0.1, 0.0026, Color(0.35, 0.02, 0.08))
+	_on(card, Lang.t(Data.OBJECTIVES[offer.objective].name).to_upper(), Vector3(0, -0.375, 0.02), WIDE - 0.1, 0.0021, Color(0.1, 0.1, 0.16))
 	var left := Clock.new()
 	left.left -= offer.elapsed
-	_on(card, "%s LEFT" % left.text(), Vector3(-0.19, -0.475, 0.02), 0.36, 0.0021, Color(0.1, 0.1, 0.16))
+	_on(card, Lang.t("%s LEFT") % left.text(), Vector3(-0.19, -0.475, 0.02), 0.36, 0.0021, Color(0.1, 0.1, 0.16))
 	# Danger lamps, one for each step.
 	for i in 5:
 		var lamp := Sheet.new()
@@ -120,9 +126,9 @@ func _card(offer: Dictionary) -> Node3D:
 		lamp.show(card, Paint.glow(Color(1, 0.3, 0.15), 1.6) if i < roundi(left.danger()) else Sea.painted("plate", Color(0.2, 0.16, 0.18)), false)
 	var note := ""
 	if offer.rivals:
-		note = "INSIDE: AN INVADER" if offer.rivals.size() == 1 else "INSIDE: %d INVADERS" % offer.rivals.size()
+		note = Lang.t("INSIDE: AN INVADER") if offer.rivals.size() == 1 else Lang.t("INSIDE: %d INVADERS") % offer.rivals.size()
 	elif offer.event != "calm":
-		note = Data.EVENTS[offer.event].name.to_upper()
+		note = Lang.t(Data.EVENTS[offer.event].name).to_upper()
 	else:
 		note = "QUIET, FOR NOW"
 	_on(card, note, Vector3(0, -0.575, 0.02), WIDE - 0.1, 0.0019, colour.darkened(0.55))
@@ -155,6 +161,7 @@ func words(text: String, at: Vector3, wide: float, size: float, colour: Color) -
 	return _on(self, text, at, wide, size, colour)
 
 func _on(holder: Node3D, text: String, at: Vector3, wide: float, size: float, colour: Color) -> Label3D:
+	text = Lang.t(text)
 	var label := Label3D.new()
 	label.text = text
 	label.font = Menu.the_font()

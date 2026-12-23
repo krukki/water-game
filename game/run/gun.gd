@@ -9,15 +9,25 @@ var reloading := 0.0
 var streak := 0
 var calm := 0.0
 var let_go := true
+## How many rounds fit into a magazine now.
+var most: int
+## Shots since the last one that fired twice.
+var since_echo := 0
 
 func _init(from: Dictionary) -> void:
 	data = from
-	ammo = data.magazine
+	most = data.magazine
+	ammo = most
 
 func quirk() -> String:
 	return data.get("quirk", "")
 
 func tick(delta: float, build: Build) -> void:
+	var fits := maxi(1, roundi(data.magazine * build.of("magazine")))
+	if fits != most:
+		# A larger magazine comes with its new rounds.
+		ammo = clampi(ammo + maxi(0, fits - most), 0, fits)
+		most = fits
 	wait -= delta
 	calm += delta
 	if calm > 0.35:
@@ -25,10 +35,10 @@ func tick(delta: float, build: Build) -> void:
 	if reloading > 0:
 		reloading -= delta * maxf(0.3, build.of("reload"))
 		if reloading <= 0:
-			ammo = data.magazine
+			ammo = most
 
 func reload() -> void:
-	if reloading <= 0 and ammo < data.magazine:
+	if reloading <= 0 and ammo < most:
 		reloading = data.reload
 
 ## How far shots stray, in degrees. moving and aiming go from 0 to 1.
@@ -50,7 +60,12 @@ func pull(run: Run, who: Body, from: Vector3, way: Vector3, build: Build, moving
 	calm = 0
 	streak += 1
 	var spread: float = width(build, moving, aiming) * (6.0 if who.blind > 0 else 1.0)
-	for pellet in data.pellets:
+	since_echo += 1
+	var twice := who is Player and build.of("echo") > 0 and since_echo >= maxi(2, 6 - int(build.of("echo")))
+	if twice:
+		since_echo = 0
+		Sfx.play("echo")
+	for pellet in data.pellets * (2 if twice else 1):
 		var off := deg_to_rad(spread) * sqrt(run.rng.randf())
 		var turn := run.rng.randf() * TAU
 		var across := way.cross(Vector3.UP).normalized()

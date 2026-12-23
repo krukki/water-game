@@ -437,19 +437,22 @@ func _add_shafts() -> void:
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(shaft)
 
+## How far down this is, from 0 to 1. Deep water is darker, and green.
+var down := 0.0
+
 ## The sun never reaches down here. What light there is comes from the city, and breathes slowly.
 func light() -> void:
 	var breath := 0.5 + 0.5 * sin(time * 0.11)
 	var high := Color(0.05, 0.1, 0.34).lerp(Color(0.16, 0.05, 0.36), breath)
-	sky.set_shader_parameter("high", high)
-	sky.set_shader_parameter("deep", Color(0.012, 0.01, 0.045))
+	sky.set_shader_parameter("high", high.lerp(Color(0.01, 0.12, 0.085), down))
+	sky.set_shader_parameter("deep", Color(0.012, 0.01, 0.045).lerp(Color(0.002, 0.02, 0.016), down))
 	sky.set_shader_parameter("sun", 0.3)
 	shafts.set_shader_parameter("colour", Color(0.1, 0.75, 1).lerp(Color(1, 0.15, 0.7), breath))
-	shafts.set_shader_parameter("power", 0.05)
+	shafts.set_shader_parameter("power", 0.05 * (1 - 0.7 * down))
 	if environment:
-		environment.background_color = Color(0.012, 0.01, 0.045)
+		environment.background_color = Color(0.012, 0.01, 0.045).lerp(Color(0.002, 0.02, 0.016), down)
 		environment.ambient_light_energy = 0.34 * brightness
-		sun.light_color = Color(0.4, 0.5, 1)
+		sun.light_color = Color(0.4, 0.5, 1).lerp(Color(0.25, 0.9, 0.6), down)
 		sun.light_energy = 0.45 * brightness
 		sun.rotation = Vector3(-1.1, 0.5, 0)
 

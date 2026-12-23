@@ -150,7 +150,7 @@ func order() -> bool:
 			for item in run.items:
 				if item.kind in ["chest", "crate", "creature", "idol", "bench", "chip"]:
 					item.marked = 60
-	run.say("%s: %s" % [title, ["On it.", "Watch this.", "Consider it done."][run.rng.randi() % 3]], glow)
+	run.say("%s: %s" % [Lang.t(title), Lang.t(["On it.", "Watch this.", "Consider it done."][run.rng.randi() % 3])], glow)
 	return true
 
 func soften(amount: float, from: Body, _head: bool) -> float:
@@ -164,6 +164,6 @@ func fall(from: Body) -> void:
 	if crew_id:
 		down = true
 		health = 0
-		run.say("%s is down" % title, Color(1, 0.4, 0.4))
+		run.say(Lang.t("%s is down") % Lang.t(title), Color(1, 0.4, 0.4))
 		return
 	super(from)
