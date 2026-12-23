@@ -300,16 +300,14 @@ func _add_mouths() -> void:
 					at += out * 0.05
 				rims.append(_facing(at, out, shell.r))
 				lit.append(_facing(at - out * 0.3, out, shell.r * 0.985))
-				continue
-			# Square: two posts and a beam, on the inner side of the wall.
-			at -= out * (1.06 if mouth.flat else 0.2)
-			var half := 3.0
-			var high := 4.2 if mouth.flat else 4.4
-			for way in [-1, 1]:
-				frames.box(at + side * way * (half + 0.12) + Vector3.UP * high / 2, Vector3(0.3, high, 0.3), Color(0.5, 0.5, 0.62))
-				lines.box(at + side * way * (half - 0.05) + Vector3.UP * high / 2 - out * 0.12, Vector3(0.05, high, 0.05), Color.WHITE)
-			frames.box(at + Vector3.UP * (high + 0.1), side.abs() * (half * 2 + 0.5) + out.abs() * 0.3 + Vector3.UP * 0.3, Color(0.5, 0.5, 0.62))
-			lines.box(at + Vector3.UP * (high - 0.07) - out * 0.12, side.abs() * half * 2 + out.abs() * 0.05 + Vector3.UP * 0.05, Color.WHITE)
+	# Square: two posts and a beam, on the inner side of the wall.
+	for gate in city.gates():
+		var at: Vector3 = gate.at
+		for way in [-1, 1]:
+			frames.box(at + gate.side * way * (gate.half + 0.12) + Vector3.UP * gate.high / 2, Vector3(0.3, gate.high, 0.3), Color(0.5, 0.5, 0.62))
+			lines.box(at + gate.side * way * (gate.half - 0.05) + Vector3.UP * gate.high / 2 - gate.out * 0.12, Vector3(0.05, gate.high, 0.05), Color.WHITE)
+		frames.box(at + Vector3.UP * (gate.high + 0.1), gate.side.abs() * (gate.half * 2 + 0.5) + gate.out.abs() * 0.3 + Vector3.UP * 0.3, Color(0.5, 0.5, 0.62))
+		lines.box(at + Vector3.UP * (gate.high - 0.07) - gate.out * 0.12, gate.side.abs() * gate.half * 2 + gate.out.abs() * 0.05 + Vector3.UP * 0.05, Color.WHITE)
 	_copies(_ring(0.09), _steel(), rims)
 	var light := Paint.glow(palette.neon[1], 0.12 if dark else 2.2)
 	_copies(_ring(0.010), light, lit)

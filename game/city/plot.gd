@@ -96,6 +96,8 @@ func _carry(inner: Rect2, top: float) -> void:
 			beam(spot.call(0, aside + inward, top - 0.62), spot.call(long, aside + inward, top - 0.62), 0.26 - k * 0.08, true)
 		for along: float in [0.12, long - 0.12]:
 			beam(spot.call(along, aside, top - 0.1), spot.call(along + 0.001, aside, 0), 0.36)
+			var foot := at(spot.call(along, aside, 0))
+			city.posts.append([Rect2(foot.x - 0.25, foot.z - 0.25, 0.5, 0.5), 0.0, top])
 
 # --- What stands in them.
 
@@ -193,7 +195,7 @@ func put(kind: String, x: int, y: float, z: int, out := Vector2i(0, 1), size := 
 	later(func():
 		var there := box(x, z, size.x, size.y)
 		city.raise(there, y, y + tall, "hidden")
-		city.props.append([kind, Vector3(there.position.x + there.size.x / 2.0, y, there.position.y + there.size.y / 2.0), turn_to(way(out)), extra + x + z * 3]))
+		city.props.append([kind, Vector3(there.position.x + there.size.x / 2.0, y, there.position.y + there.size.y / 2.0), turn_to(way(out)), extra + x + z * 3, there]))
 
 const TALL := {crate = 1.1, planter = 0.9, vending = 2.1, arcade = 1.9, shelf = 2.2, fridge = 2.0, tank_tall = 2.4, washer = 1.1, bed = 0.7, jukebox = 1.6, table = 0.8, sofa = 0.8, fish_tank = 2.0, mirror = 2.0}
 const LONG := {shelf = 2, bed = 2, sofa = 2, fish_tank = 3}
@@ -212,7 +214,7 @@ func stall(x: int, z: int, along_x := true) -> void:
 		var i := city.props.size()
 		city.raise(box(x, z, 4 if along_x else 1, 1 if along_x else 4), 0, 1.1, "hidden")
 		city.raise(box(x - (0 if along_x else 1), z - (1 if along_x else 0), 4 if along_x else 3, 3 if along_x else 4), 2.65, 2.8, "awning" if i % 2 else "awning_lime")
-		city.props.append(["stall", at(Vector3(x + (2.0 if along_x else 0.5), 0, z + (0.5 if along_x else 2.0))), turn_to(way(Vector2i(0, 1) if along_x else Vector2i(1, 0))), i]))
+		city.props.append(["stall", at(Vector3(x + (2.0 if along_x else 0.5), 0, z + (0.5 if along_x else 2.0))), turn_to(way(Vector2i(0, 1) if along_x else Vector2i(1, 0))), i, box(x, z, 4 if along_x else 1, 1 if along_x else 4)]))
 
 const WALLS := ["orange", "lime", "brick", "scales", "lilac", "flesh", "green"]
 const INSIDES := ["wood", "octagon_hot", "carpet", "marble"]

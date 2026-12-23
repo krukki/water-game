@@ -292,7 +292,7 @@ func food_court(p: Plot) -> void:
 	p.glow(Vector3(5, UP - 0.15, 12.03), Vector3(23, UP - 0.15, 12.03), 1)
 	p.lamps([[14, 3.4, 18], [14, 8.5, 8], [7, 3.6, 10], [21, 3.6, 10]])
 	p.chest([[20, 0, 9], [6, 0, 10], [17, 0, 21], [8, UP, 7], [20, UP, 9]])
-	p.goal(18.5, UP, 7.5)
+	p.goal(17.5, UP, 8.5)
 	p.goal(8.5, UP, 7.5)
 
 func arcade(p: Plot) -> void:
@@ -326,7 +326,7 @@ func clinic(p: Plot) -> void:
 	p.many("crate", [[8, 18, UP], [20, 20, UP]])
 	p.glow(Vector3(5, UP - 0.15, 15.97), Vector3(23, UP - 0.15, 15.97), 2)
 	p.lamps([[12, 3.6, 10], [14, 8.5, 20], [7, 3.6, 18], [21, 3.6, 18]])
-	p.chest([[7, 0, 18], [21, 0, 18], [16, 0, 5], [9, UP, 20], [21, UP, 18]])
+	p.chest([[7, 0, 18], [21, 0, 18], [16, 0, 5], [9, UP, 20], [20, UP, 18]])
 	p.goal(8.5, UP, 20.5)
 	p.goal(19.5, UP, 18.5)
 
@@ -354,7 +354,7 @@ func stores(p: Plot) -> void:
 	p.many("crate", [[10, 16], [18, 11], [13, 13, 1.2]])
 	p.many("vending", [[8, 11]], E)
 	p.lamps([[14, 4.5, 14]], 12)
-	p.chest([[18, 0, 16], [10, 0, 11], [11, 0, 18], [16, 0, 10], [19, 0, 12]])
+	p.chest([[18, 0, 16], [10, 0, 11], [13, 0, 18], [15, 0, 10], [19, 0, 12]])
 
 func cooling(p: Plot) -> void:
 	p.ball(7.5, "octagon")
@@ -380,11 +380,7 @@ func pumps(p: Plot) -> void:
 ## You walk around the tank on two floors. What swims in it looks back.
 func aquarium(p: Plot) -> void:
 	p.ball(12.4, "wood", true)
-	p.later(func():
-		for z in range(9, 19):
-			for x in range(9, 19):
-				if Vector2(x + 0.5 - 14, z + 0.5 - 14).length() < 4.4:
-					p.city.raise(p.box(x, z, 1, 1), 0, 9.4, "hidden"))
+	p.city.columns.append([p.at(Vector3(14, 0, 14)), 4.6, 9.5])
 	p.ornament("*tank", Vector3(14, 0, 14), 4.5)
 	p.ring(8.2, 14, "wood")
 	p.stairs(9, 19, 8, 2, E)
@@ -398,9 +394,9 @@ func aquarium(p: Plot) -> void:
 	p.many("vending", [[21, 21]], N)
 	p.lamps([[5, 3.6, 14], [23, 3.6, 14], [14, 3.6, 24], [14, 3.6, 4], [5, 8.4, 9], [23, 8.4, 19]])
 	p.words("DO NOT KNOCK. IT KNOCKS BACK", Vector3(14, 8.6, 5), S, true)
-	p.chest([[21, 0, 7], [6, 0, 20], [7, UP, 5], [20, UP, 21], [24, UP, 12]])
+	p.chest([[21, 0, 7], [6, 0, 20], [8, UP, 5], [20, UP, 21], [24, UP, 12]])
 	p.goal(5.5, UP, 14.5)
-	p.goal(22.5, UP, 9.5)
+	p.goal(21.5, UP, 8.5)
 
 func greenhouse(p: Plot) -> void:
 	p.ball(11.5, "wood", true)
@@ -474,8 +470,8 @@ func salt_church(p: Plot) -> void:
 	for z in [8, 10]:
 		for x in [8, 13]:
 			p.block(x, z, 4, 1, 0, 0.9, "counter")
-	p.block(11, 4, 6, 2, 0, 0.5, "scales")
-	p.put("statue", 13, 0.0, 2, S, Vector2i(2, 2), 6.5)
+	p.block(11, 2, 6, 4, 0, 0.5, "scales")
+	p.put("statue", 13, 0.5, 4, S, Vector2i(2, 2), 6.5)
 	p.deck(5, 19, 18, 8, "wood")
 	p.stairs(18, 11, 2, 8, S)
 	p.pillars([[8, 19], [19, 19]])
@@ -518,7 +514,7 @@ func bathhouse(p: Plot) -> void:
 	p.pillars([[12, 4], [12, 12], [15, 15], [15, 23], [17, 9], [10, 18], [17, 4], [10, 23]], 0, 7, "lilac")
 	p.block(4, 17, 6, 1, 0, 2.4, "lilac")
 	p.block(18, 10, 6, 1, 0, 2.4, "lilac")
-	p.many("sofa", [[19, 11], [21, 11]], S)
+	p.many("sofa", [[20, 11]], S)
 	p.many("washer", [[5, 16], [6, 16], [7, 16]], N)
 	p.many("planter", [[4, 13], [23, 14]])
 	p.lamps([[7, 4.5, 8], [21, 4.5, 20], [7, -1.5, 8], [21, -1.5, 20], [21, 4.5, 6], [7, 4.5, 21], [14, 5.5, 14]], 11, 2.8)
@@ -699,7 +695,7 @@ func laundry(p: Plot) -> void:
 	p.cable(Vector3(5, 4.2, 17.5), Vector3(23, 4.2, 17.5), true)
 	p.lamps([[8, 3.9, 14], [20, 3.9, 14], [14, 3.9, 7], [14, 3.9, 21]], 11, 2.8)
 	p.words("BLOOD: EXTRA", Vector3(8, 3.4, 5.1), S)
-	p.chest([[5, 0, 5], [22, 0, 5], [5, 0, 22], [22, 0, 22], [22, 0, 11]])
+	p.chest([[6, 0, 5], [21, 0, 5], [6, 0, 22], [21, 0, 22], [22, 0, 11]])
 
 ## Racks that hum. Somebody pays for them.
 func servers(p: Plot) -> void:

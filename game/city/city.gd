@@ -51,6 +51,8 @@ var chest_places := {}
 var tunnel_chests: Array = []
 ## Furniture for the view: [kind, middle of its foot, quarter turns, variation]
 var props: Array[Array] = []
+## How many of them the halls asked for.
+var wanted_things := 0
 ## The shops: {box, level, out, index}
 var rooms: Array[Dictionary] = []
 ## Every flight of stairs: {box, from, to, way}
@@ -69,6 +71,14 @@ var words: Array[Array] = []
 var ornaments: Array[Array] = []
 ## Beams and pipes that nobody touches: from, to, how thick, and whether it is a pipe.
 var beams: Array[Array] = []
+
+# What is thinner than a tile, or stands across two.
+## Posts: the ground each covers, its bottom and its top.
+var posts: Array[Array] = []
+## Round and solid from the ground up: middle, radius, top.
+var columns: Array[Array] = []
+## All of it for each tile that it touches, six numbers each: from x, from z, to x, to z, bottom, top.
+var slim: Array[PackedFloat32Array] = []
 
 # Places to stand.
 var nodes := PackedVector3Array()
@@ -245,6 +255,7 @@ func _build(wanted: Array) -> void:
 	solid.resize(WIDE * DEEP)
 	style.resize(WIDE * DEEP)
 	near.resize(WIDE * DEEP)
+	slim.resize(WIDE * DEEP)
 	rail_x.resize(WIDE * DEEP)
 	rail_z.resize(WIDE * DEEP)
 	var plots: Array[Plot] = []
@@ -257,11 +268,176 @@ func _build(wanted: Array) -> void:
 		for each: Callable in plot.waiting:
 			each.call()
 	_tidy()
+	_set_things()
+	for each in columns:
+		_round(each[0], each[1], each[2])
+	for each in posts:
+		stand(each[0], each[1], each[2])
+	for each in gates():
+		for way in [-1, 1]:
+			var foot: Vector3 = each.at + each.side * way * (each.half + 0.12)
+			stand(Rect2(foot.x - 0.15, foot.z - 0.15, 0.3, 0.3), foot.y, foot.y + each.high)
 	_add_rails()
+
+# --- Things that are not as big as their tiles.
+
+## Something solid over a part of the ground, that need not keep to the tiles.
+func stand(area: Rect2, bottom: float, top: float) -> void:
+	for z in range(maxi(0, floori(area.position.y)), mini(DEEP, ceili(area.end.y))):
+		for x in range(maxi(0, floori(area.position.x)), mini(WIDE, ceili(area.end.x))):
+			var there := slim[z * WIDE + x]
+			there.append_array([area.position.x, area.position.y, area.end.x, area.end.y, bottom, top])
+			slim[z * WIDE + x] = there
+
+## A round thing: whole tiles in the middle, and narrow strips along the edge.
+func _round(middle: Vector3, r: float, top: float) -> void:
+	const STRIPS := 5
+	for z in range(floori(middle.z - r), ceili(middle.z + r)):
+		for x in range(floori(middle.x - r), ceili(middle.x + r)):
+			var far := Vector2(maxf(absf(x - middle.x), absf(x + 1 - middle.x)), maxf(absf(z - middle.z), absf(z + 1 - middle.z)))
+			if far.length() <= r:
+				raise(Rect2i(x, z, 1, 1), middle.y, top, "hidden")
+				continue
+			for i in STRIPS:
+				var from := x + float(i) / STRIPS
+				var aside := absf(from + 0.5 / STRIPS - middle.x)
+				if aside >= r:
+					continue
+				var half := sqrt(r * r - aside * aside)
+				var a := maxf(z, middle.z - half)
+				var b := minf(z + 1, middle.z + half)
+				if b > a:
+					stand(Rect2(from, a, 1.0 / STRIPS, b - a), middle.y, top)
+
+## The square frames where tunnels open into halls: a post on each side, and a beam over them.
+func gates() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for tunnel in tunnels:
+		for mouth in tunnel.mouths:
+			if shells[tunnel.shell].has("half") or mouth.flat:
+				var out := Vector3(mouth.out.x, 0, mouth.out.y)
+				# On the inner side of a flat wall, whose hole is always as wide. Else as wide as the tunnel.
+				found.append({at = mouth.at - out * (0.95 if mouth.flat else 0.2), out = out, side = out.cross(Vector3.UP), half = 3.0 if mouth.flat else mouth.r, high = 4.2 if mouth.flat else 4.4})
+	return found
+
+## Whether something thin is in the way of a body of this width.
+func squeezed(x: float, z: float, feet: float, wide: float, tall: float) -> bool:
+	return _slim(x, z, feet, wide, tall, false) > feet + STEP
+
+## The top of the highest thin thing that a body could stand on, or -10.
+func slim_top(x: float, z: float, wide: float, feet: float) -> float:
+	return _slim(x, z, feet, wide, 0.1, true)
+
+func _slim(x: float, z: float, feet: float, wide: float, tall: float, low_only: bool) -> float:
+	var best := -10.0
+	for tz in range(maxi(0, int(z - wide)), mini(DEEP, int(z + wide) + 1)):
+		for tx in range(maxi(0, int(x - wide)), mini(WIDE, int(x + wide) + 1)):
+			var there := slim[tz * WIDE + tx]
+			for i in range(0, there.size(), 6):
+				if x + wide > there[i] and x - wide < there[i + 2] and z + wide > there[i + 1] and z - wide < there[i + 3] and there[i + 4] < feet + tall and (not low_only or there[i + 5] <= feet + STEP):
+					best = maxf(best, there[i + 5])
+	return best
+
+## Whether something of this size can stand here without touching a wall or the hull.
+func _free_for(name: String, place: Vector3, turn: int, things_too: bool) -> bool:
+	var size: Array = Things.SIZE[name]
+	var area := Things.area(size, place, turn).grow(0.02)
+	var top: float = place.y + size[4] - 0.05
+	for corner in [area.position, area.end, Vector2(area.position.x, area.end.y), Vector2(area.end.x, area.position.y)]:
+		if depth(Vector3(corner.x, place.y + 0.1, corner.y)) < 0.02 or depth(Vector3(corner.x, top, corner.y)) < 0.02:
+			return false
+		# Nothing to use hangs over an edge.
+		if things_too and absf(top_under(Vector3(corner.x, place.y + 0.3, corner.y)) - place.y) > 0.08:
+			return false
+	for z in range(floori(area.position.y), ceili(area.end.y)):
+		for x in range(floori(area.position.x), ceili(area.end.x)):
+			var tile := z * WIDE + x
+			var pieces := solid[tile]
+			for i in range(0, pieces.size(), 4):
+				if pieces[i] < top and pieces[i + 1] + absf(pieces[i + 2] + pieces[i + 3]) / 2 > place.y + 0.08 and (things_too or style[tile][i / 4] != look("hidden")):
+					return false
+			if things_too:
+				var there := slim[tile]
+				for i in range(0, there.size(), 6):
+					if there[i + 4] < top and there[i + 5] > place.y + 0.05 and area.intersects(Rect2(there[i], there[i + 1], there[i + 2] - there[i], there[i + 3] - there[i + 1])):
+						return false
+	return true
+
+## Small steps away from a place, the smallest first.
+static func _steps(most: float) -> Array:
+	var steps := []
+	var many := roundi(most / 0.1)
+	for z in range(-many, many + 1):
+		for x in range(-many, many + 1):
+			steps.append(Vector3(x * 0.1, 0, z * 0.1))
+	steps.sort_custom(func(a, b): return a.length_squared() < b.length_squared())
+	return steps
+
+## Where something to use can stand near a place, and how it is turned: [place, quarter turns].
+## It keeps its back to what is behind it.
+func tuck(name: String, place: Vector3) -> Array:
+	for step: Vector3 in _steps(1.5):
+		var best := -1
+		var most := 0.0
+		for turn in 4:
+			if _free_for(name, place + step, turn, true):
+				var out := Vector3.BACK.rotated(Vector3.UP, turn * PI / 2)
+				var open: float = ray(place + step + Vector3.UP * 0.6, out, 6).distance - ray(place + step + Vector3.UP * 0.6, -out, 6).distance * 0.5
+				if best < 0 or open > most:
+					best = turn
+					most = open
+		if best >= 0:
+			return [place + step, best]
+	return [place, 0]
+
+## Moves each thing a little if it stands in a wall or in another thing, and makes solid what sticks out of its tiles.
+func _set_things() -> void:
+	var kept: Array[Array] = []
+	var taken := []
+	var steps := _steps(0.8)
+	wanted_things = props.size()
+	for prop in props:
+		var parts: Array = Things.SOLID.get(prop[0], [Things.SIZE[prop[0]]])
+		var found := false
+		for step: Vector3 in steps:
+			var place: Vector3 = prop[1] + step
+			var covers := parts.map(func(part): return [Things.area(part, place, prop[2]).grow(-0.05), place.y + 0.05, place.y + part[4]])
+			if not _free_for(prop[0], place, prop[2], false) or taken.any(func(other): return covers.any(func(mine): return other[0].intersects(mine[0]) and other[1] < mine[2] and other[2] > mine[1])):
+				continue
+			prop[1] = place
+			taken.append_array(covers)
+			found = true
+			break
+		if not found:
+			# There is no room for it here. Its tiles are free again.
+			for z in range(prop[4].position.y, prop[4].end.y):
+				for x in range(prop[4].position.x, prop[4].end.x):
+					_lift_out(z * WIDE + x, prop[1].y)
+			continue
+		kept.append(prop)
+		for part: Array in parts:
+			var area := Things.area(part, prop[1], prop[2])
+			if not Rect2(prop[4]).grow(0.03).encloses(area) or prop[0] in Things.SOLID:
+				stand(area, prop[1].y, prop[1].y + part[4])
+	props = kept
+
+func _lift_out(tile: int, bottom: float) -> void:
+	var pieces := solid[tile]
+	for i in range(4, pieces.size(), 4):
+		if absf(pieces[i] - bottom) < 0.01 and style[tile][i / 4] == look("hidden") and pieces[i + 1] < 40:
+			var skins := style[tile]
+			skins.remove_at(i / 4)
+			style[tile] = skins
+			for w in 4:
+				pieces.remove_at(i)
+			solid[tile] = pieces
+			return
+
+# --- The rest of the building.
 
 ## Lays all shapes. Some joints turn out too short for the stairs they need: then another market is tried.
 func _lay_out(layout: Layout, plots: Array[Plot]) -> bool:
-	for list: Array in [shells, halls, tunnels, props, rooms, flights, lifts, pools, lamps, glows, cables, words, ornaments, plots]:
+	for list: Array in [shells, halls, tunnels, props, rooms, flights, lifts, pools, lamps, glows, cables, words, ornaments, beams, posts, columns, plots]:
 		list.clear()
 	var draw := Halls.new()
 	for i in layout.halls.size():
@@ -412,7 +588,7 @@ func _link() -> void:
 		var pieces := solid[tile]
 		for i in range(0, pieces.size(), 4):
 			var free := pieces[i + 4] - pieces[i + 1] if i + 4 < pieces.size() else 9.0
-			if free >= HEAD and pieces[i + 1] < ROOF and _roomy(tile % WIDE + 0.5, tile / WIDE + 0.5, pieces[i + 1], 1.8, 0.42):
+			if free >= HEAD and pieces[i + 1] < ROOF and _roomy(tile % WIDE + 0.5, tile / WIDE + 0.5, pieces[i + 1], 1.8, 0.42) and _upright(tile % WIDE + 0.5, tile / WIDE + 0.5, pieces[i + 1]):
 				nodes.append(Vector3(tile % WIDE + 0.5, pieces[i + 1], tile / WIDE + 0.5))
 				lean.append(Vector2(pieces[i + 2], pieces[i + 3]))
 		many[tile] = nodes.size() - first[tile]
@@ -435,6 +611,13 @@ func _link() -> void:
 	home.resize(nodes.size())
 	home.fill(0)
 	home = reach_from(node_at(dock))
+
+## Whether a diver can stand here with both shoulders inside the hull, and nothing thin in the way.
+func _upright(x: float, z: float, feet: float) -> bool:
+	for corner in [Vector2(0.39, 0.39), Vector2(-0.39, 0.39), Vector2(0.39, -0.39), Vector2(-0.39, -0.39)]:
+		if not _roomy(x + corner.x, z + corner.y, feet, 1.8, 0.02):
+			return false
+	return not squeezed(x, z, feet, 0.39, 1.8)
 
 ## Whether a rail stands between two neighbouring tiles at this height.
 func _railed(tile: int, other: int, height: float) -> bool:
@@ -537,7 +720,7 @@ func _straight(from: Vector3, to: Vector3) -> bool:
 			var at := left if foot == 0 else right
 			var next := at + gap / pieces
 			var height := ground(next.x, next.z, at.y)
-			if height == NOWHERE or _crosses(at, next):
+			if height == NOWHERE or _crosses(at, next) or squeezed(next.x, next.z, height, 0.1, 1.8):
 				return false
 			next.y = height
 			if foot == 0:
@@ -598,8 +781,15 @@ func _shuffled(list: Array) -> Array:
 
 ## The nearest place that you can walk to, or ZERO when there is none close by.
 func _settle(place: Vector3) -> Vector3:
-	var node := node_at(place + Vector3.UP * 0.3)
-	return nodes[node] if home[node] >= 0 and nodes[node].distance_to(place) < 2.6 else Vector3.ZERO
+	var best := Vector3.ZERO
+	var nearest := 2.6
+	for z in range(maxi(0, int(place.z) - 2), mini(DEEP, int(place.z) + 3)):
+		for x in range(maxi(0, int(place.x) - 2), mini(WIDE, int(place.x) + 3)):
+			for node in range(first[z * WIDE + x], first[z * WIDE + x] + many[z * WIDE + x]):
+				if home[node] >= 0 and nodes[node].distance_to(place) < nearest:
+					nearest = nodes[node].distance_to(place)
+					best = nodes[node]
+	return best
 
 func _choose_spots() -> void:
 	var used: Array[Vector3] = []
@@ -617,7 +807,9 @@ func _choose_spots() -> void:
 	var seconds := []
 	for each in _shuffled(halls):
 		if each != arena and each != halls[home_hall] and each.plot.goals:
-			seconds.append(_settle(each.plot.goals[rng.randi() % each.plot.goals.size()]))
+			var there := _settle(each.plot.goals[rng.randi() % each.plot.goals.size()])
+			if there != Vector3.ZERO:
+				seconds.append(there)
 	spots.main += take.call(seconds.filter(func(s: Vector3): return s.distance_to(dock) > 20), 2, 18)
 	spots.main += take.call(seconds, 3 - spots.main.size(), 8)
 	spots.bench = [_settle(halls[home_hall].plot.bench[0])]
@@ -627,12 +819,12 @@ func _choose_spots() -> void:
 	for each in halls:
 		chest_places[each.name] = each.plot.chests.map(func(places): return Array(places).map(_settle))
 		for places in chest_places[each.name]:
-			spots.chest += take.call(_shuffled(places), 1, 2)
+			spots.chest += take.call(_shuffled(places).filter(func(at): return at != Vector3.ZERO), 1, 2)
 	for places in tunnel_chests:
-		spots.chest += take.call(_shuffled(Array(places).map(_settle)), 1, 2)
+		spots.chest += take.call(_shuffled(Array(places).map(_settle)).filter(func(at): return at != Vector3.ZERO), 1, 2)
 	var pools_with := []
 	for each in halls:
-		pools_with.append_array(Array(each.plot.creatures).map(_settle))
+		pools_with.append_array(Array(each.plot.creatures).map(_settle).filter(func(at): return at != Vector3.ZERO))
 	spots.creature = take.call(_shuffled(pools_with), 1, 2)
 	var loose := []
 	var streets := []
@@ -738,6 +930,10 @@ func inside(place: Vector3) -> bool:
 	var pieces := solid[tile]
 	for i in range(0, pieces.size(), 4):
 		if place.y > pieces[i] and place.y < pieces[i + 1] + pieces[i + 2] * (place.x - tile % WIDE - 0.5) + pieces[i + 3] * (place.z - tile / WIDE - 0.5):
+			return true
+	var there := slim[tile]
+	for i in range(0, there.size(), 6):
+		if place.x > there[i] and place.z > there[i + 1] and place.x < there[i + 2] and place.z < there[i + 3] and place.y > there[i + 4] and place.y < there[i + 5]:
 			return true
 	return false
 
@@ -870,6 +1066,11 @@ func _tile_ray(from: Vector3, way: Vector3, most: float) -> Dictionary:
 				if at < hit:
 					hit = at
 					normal = Vector3.DOWN
+		if slim[tz * WIDE + tx]:
+			var thin := _slim_ray(slim[tz * WIDE + tx], from, way, near, minf(far, hit))
+			if thin.distance < hit:
+				hit = thin.distance
+				normal = thin.normal
 		if hit < INF:
 			return {distance = hit, normal = normal}
 		if far >= most:
@@ -886,6 +1087,30 @@ func _tile_ray(from: Vector3, way: Vector3, most: float) -> Dictionary:
 		if tx < 0 or tz < 0 or tx >= WIDE or tz >= DEEP:
 			return {distance = near, normal = side}
 	return {distance = most, normal = Vector3.ZERO}
+
+func _slim_ray(there: PackedFloat32Array, from: Vector3, way: Vector3, near: float, far: float) -> Dictionary:
+	var best := {distance = INF, normal = -way}
+	for i in range(0, there.size(), 6):
+		var enter := near
+		var leave := far
+		var normal := -way
+		for axis in 3:
+			var low: float = there[i + [0, 4, 1][axis]]
+			var high: float = there[i + [2, 5, 3][axis]]
+			if absf(way[axis]) < 0.00001:
+				if from[axis] <= low or from[axis] >= high:
+					leave = -1
+				continue
+			var a := (low - from[axis]) / way[axis]
+			var b := (high - from[axis]) / way[axis]
+			if minf(a, b) > enter:
+				enter = minf(a, b)
+				normal = Vector3.ZERO
+				normal[axis] = -signf(way[axis])
+			leave = minf(leave, maxf(a, b))
+		if enter < leave and enter < best.distance:
+			best = {distance = enter, normal = normal}
+	return best
 
 func sees(from: Vector3, to: Vector3) -> bool:
 	var gap := to - from

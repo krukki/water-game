@@ -11,7 +11,7 @@ signal finished
 const RESCUE := 60
 const BOUNTY := 80
 const MOST_LEVELS := 14
-const MOST_BODIES := 52
+const MOST_BODIES := 80
 
 var save: Save
 var breach: Dictionary
@@ -46,6 +46,8 @@ var chips: Array = []
 var deals: Array = []
 var pot := 0
 var kills := 0
+## Less than one salvage, kept until it adds up.
+var loose := 0.0
 var joined_at := 0.0
 var done := false
 var over := false
@@ -350,7 +352,7 @@ func _place_people() -> void:
 		for spot: Vector3 in city.spots[kind]:
 			if spot.distance_to(city.dock) < 24:
 				continue
-			for i in rng.randi_range(1, 2) + (1 if kind == "main" else 0):
+			for i in _crowd(rng.randi_range(1, 2) + (1 if kind == "main" else 0)):
 				spawn(_pick_kind(), _near(spot, 4))
 	if ghost_chips and not breach.get("daily", ""):
 		var ghost := _add_diver("Your ghost", Color(0.6, 0.9, 1), Data.PEOPLE[save.data.person].gun, city.spots.ghost[0], Looks.hero(save.data.look, Color(0.6, 0.9, 1)))
@@ -429,6 +431,10 @@ func _near(spot: Vector3, size: float) -> Vector3:
 
 # --- Enemies arriving.
 
+## How many come where this many would, if each were as strong as a hall can take.
+func _crowd(size: int) -> int:
+	return int(size * Data.CROWD + rng.randf())
+
 func _pick_kind() -> String:
 	var roll := rng.randf()
 	var danger := clock.danger()
@@ -467,7 +473,7 @@ func call_group_in(size: int, hunting: bool, around := Vector3.ZERO) -> void:
 			break
 	if spot == Vector3.ZERO:
 		return
-	for i in mini(size, MOST_BODIES - alive):
+	for i in mini(_crowd(size), MOST_BODIES - alive):
 		var enemy := spawn(_pick_kind(), _near(spot, 5))
 		enemy.hunting = hunting
 		enemy.awake = hunting
@@ -781,7 +787,7 @@ func _enemy_fell(enemy: Enemy, ours: bool) -> void:
 		gain_salvage(enemy.salvage)
 		player.rush = 3
 		# Staying close is dangerous, so it pays.
-		player.heal(9 if enemy.position.distance_to(player.position) < 9 else 3)
+		player.heal((9 if enemy.position.distance_to(player.position) < 9 else 3) / Data.CROWD)
 		for turret in turrets:
 			turret.heal(build.of("scrap_feed"))
 		if build.of("puddles") > 0:
@@ -790,12 +796,12 @@ func _enemy_fell(enemy: Enemy, ours: bool) -> void:
 			for other in enemies_near(enemy.position, 9).slice(0, 1):
 				if other != enemy and other.hacked <= 0:
 					cast_hack(other)
-		if rng.randf() < 0.13:
+		if rng.randf() < 0.13 / Data.CROWD:
 			drop("health", "", enemy.place)
 	if enemy is Boss:
 		slow = 1.8
 		_boss_fell(enemy)
-	elif enemy.kind == "enforcer":
+	elif enemy.kind == "enforcer" and rng.randf() < 1 / Data.CROWD:
 		drop("chip", _new_chip(), enemy.place)
 
 # --- Growing stronger.
@@ -816,7 +822,9 @@ func gain_surge(amount: float) -> void:
 		Sfx.play("level")
 
 func gain_salvage(amount: float) -> void:
-	pot += roundi(amount * build.of("salvage") * (1.15 if crew.any(func(c): return c.crew_id == "magpie" and not c.down) else 1.0))
+	loose += (amount * build.of("salvage") * (1.15 if crew.any(func(c): return c.crew_id == "magpie" and not c.down) else 1.0))
+	pot += int(loose)
+	loose -= int(loose)
 
 func _new_chip() -> String:
 	var free := Data.CHIPS.keys().filter(func(id): return id not in chips and not items.any(func(i): return i.kind == "chip" and i.id == id))
@@ -1027,6 +1035,12 @@ func add_item(kind: String, id: String, label: String, place: Vector3, hold: flo
 	item.label = label
 	item.hold = hold
 	item.position = place
+	# An animal needs as much room as an idol.
+	var model: String = "idol" if kind == "creature" else Looks.MODELS.get(kind, kind)
+	if Things.SIZE.has(model):
+		var there := city.tuck(model, place)
+		item.position = there[0]
+		item.rotation.y = there[1] * PI / 2
 	item.look = Looks.item(kind, id)
 	item.add_child(item.look)
 	items.append(item)
@@ -1516,7 +1530,7 @@ func die() -> void:
 
 func _end(salvage: int) -> void:
 	over = true
-	var score := pot * 2 + kills * 3 + level * 25 + (maxi(0, int(clock.left)) if won else 0) + (300 if won else 0)
+	var score := pot * 2 + roundi(kills * 3 / Data.CROWD) + level * 25 + (maxi(0, int(clock.left)) if won else 0) + (300 if won else 0)
 	result = {won = won, left = can_leave() and player.alive, salvage = salvage, pot = pot, shares = _weights().size(), kills = kills, level = level,
 		time = clock.elapsed() - joined_at, score = score, powers = new_powers, pets = new_pets}
 	save.data.salvage += salvage
