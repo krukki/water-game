@@ -91,6 +91,7 @@ func _build() -> void:
 	add_child(shown)
 	var model := Models.make(kind, glow, glow)
 	shown.add_child(model)
+	Night.stand_out(model)
 	parts = {}
 	rest = {}
 	for name in ["body", "slide", "mag", "muzzle", "handR", "handL"]:

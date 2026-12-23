@@ -7,6 +7,7 @@ import struct
 import zlib
 
 import numpy as np
+from PIL import Image
 
 OUT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "game", "art", "textures"))
 os.makedirs(OUT, exist_ok=True)
@@ -31,8 +32,45 @@ detect_3d/compress_to=0
 """
 
 
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 - 0.47
+GREYS = ["metal", "plate", "cloth", "rubber", "wood", "plain"]
+
+
+def eight(name, picture):
+    """32 dots wide and seven colours, with the dots of old consoles between them.
+
+    Scenery loses most of its colour, so that the neon and the people keep theirs.
+    """
+    wide = picture.shape[0] // 32
+    small = picture[..., :3].reshape(32, wide, 32, wide, 3).mean(axis=(1, 3))
+    small = small.mean(axis=(0, 1)) + (small - small.mean(axis=(0, 1))) * (2.3 if name in GREYS else 1.2)
+    if name not in GREYS and name != "moss":
+        grey = small.mean(axis=2, keepdims=True)
+        small = (grey + (small - grey) * 0.42) * [0.60, 0.58, 0.70]
+    small = np.clip(small + np.tile(BAYER, (8, 8))[..., None] * 15, 0, 255).astype(np.uint8)
+    out = np.array(Image.fromarray(small).quantize(7, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB"))
+    if picture.shape[2] == 4:
+        solid = picture[..., 3].reshape(32, wide, 32, wide).mean(axis=(1, 3)) > 110
+        out = np.dstack([out * solid[..., None], solid * 255])
+    return out
+
+
+def neon_sheet(name, line, fill, size=48, dot=2):
+    """A sheet of dark glass in a neon tube, with two corners cut off."""
+    n = size // dot
+    y, x = np.mgrid[0:n, 0:n]
+    cut = np.minimum(x + (n - 1 - y), (n - 1 - x) + y)
+    edge = np.minimum(np.minimum(np.minimum(x, y), np.minimum(n - 1 - x, n - 1 - y)), cut - 5)
+    out = np.zeros((n, n, 4))
+    out[edge >= 0] = [*rgb(fill), 236]
+    out[(edge >= 1) & (y % 2 == 0)] += [5, 5, 9, 0]
+    out[edge == 1] = [*(rgb(line) * 0.35), 255]
+    out[edge == 0] = [*rgb(line), 255]
+    png(name, np.kron(out, np.ones((dot, dot, 1))))
+
+
 def png(name, picture):
-    picture = np.clip(picture, 0, 255).astype(np.uint8)
+    picture = np.clip(picture if name.startswith("ui_") else eight(name, np.clip(picture, 0, 255)), 0, 255).astype(np.uint8)
     high, wide, deep = picture.shape
     raw = b"".join(b"\0" + picture[y].tobytes() for y in range(high))
     chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
@@ -170,4 +208,10 @@ png("cloth", rough(grey(0.60 + 0.38 * cloud(5, 7, 4) + weave), 12, 24))
 png("rubber", rough(grey(0.66 + 0.30 * cloud(7, octaves=4)), 9, 24))
 png("wood", rough(grey(0.55 + 0.45 * cloud(3, 26, 4)), 9, 24))
 png("plain", rough(grey(0.76 + 0.24 * cloud(6, octaves=5) - (cloud(9) > 0.82) * 0.12), 8, 24))
+
+# --- Menus.
+neon_sheet("ui_panel", "ff2896", "080a16", 64, 2)
+neon_sheet("ui_button", "2c3a66", "0c1024")
+neon_sheet("ui_button_hot", "28e6ff", "10264a")
+neon_sheet("ui_button_off", "1c2036", "090b16")
 print("TEXTURES", len([f for f in os.listdir(OUT) if f.endswith(".png")]))

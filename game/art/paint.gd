@@ -14,7 +14,7 @@ static func picture(name: String) -> Texture2D:
 static func surface(name: String, light: Color, tint: Color, bold := false) -> StandardMaterial3D:
 	match name:
 		"glow":
-			return glow(light)
+			return glow(light, 2.0, true)
 		"lit":
 			if not kept.has("lit"):
 				kept.lit = StandardMaterial3D.new()
@@ -27,17 +27,20 @@ static func surface(name: String, light: Color, tint: Color, bold := false) -> S
 		var paint := StandardMaterial3D.new()
 		paint.vertex_color_use_as_albedo = true
 		paint.albedo_texture = picture({tint = "plate", glass = "plain"}.get(name, name))
-		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
-		paint.uv1_scale = Vector3.ONE * 1.6
+		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		paint.uv1_scale = Vector3.ONE * 1.05
 		paint.albedo_color = Color(1.15, 1.15, 1.15)
 		paint.roughness = {metal = 0.38, plate = 0.45, glass = 0.08, cloth = 0.95, plain = 0.7}.get(name, 0.7)
 		paint.metallic_specular = 0.7 if name in ["metal", "glass"] else 0.35
 		if name == "tint":
 			paint.albedo_color = tint.lightened(0.1)
-		if bold:
-			paint.albedo_color *= 1.3
+		if not bold:
+			# Things that nobody has to find stay in the dark.
+			paint.albedo_color = Color(paint.albedo_color * 0.72, 1)
+		else:
+			paint.albedo_color *= 1.05
 			paint.rim_enabled = true
-			paint.rim = 0.8
+			paint.rim = 0.5
 			paint.rim_tint = 0.35
 		kept[key] = paint
 	return kept[key]
@@ -79,13 +82,17 @@ static func flash() -> StandardMaterial3D:
 		kept.flash = paint
 	return kept.flash
 
-static func glow(colour: Color, strength := 2.4) -> StandardMaterial3D:
-	var key := "glow_%s_%s" % [colour.to_html(), strength]
+## grainy: with the dots of a small picture in it, for lamps that you see from close by.
+static func glow(colour: Color, strength := 2.4, grainy := false) -> StandardMaterial3D:
+	var key := "glow_%s_%s_%s" % [colour.to_html(), strength, grainy]
 	if not kept.has(key):
 		var paint := StandardMaterial3D.new()
 		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		# Deepen the colour first, or bright parts burn out to white.
-		var bright := 0.75 + strength * 0.35
+		var bright := 0.45 + strength * 0.5
 		paint.albedo_color = Color(pow(colour.r, 1.7) * bright, pow(colour.g, 1.7) * bright, pow(colour.b, 1.7) * bright) if strength >= 1 else colour * strength
+		if grainy:
+			paint.albedo_texture = picture("plain")
+			paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 		kept[key] = paint
 	return kept[key]

@@ -24,7 +24,7 @@ func _go() -> void:
 	var run := Run.new()
 	run.manual = true
 	run.quiet = true
-	run.setup(save, {number = 7, objective = "reactor", boss = OS.get_environment("BOSS") if OS.has_environment("BOSS") else "warden", event = "calm", rivals = []})
+	run.setup(save, {number = 7, objective = "reactor", boss = OS.get_environment("BOSS") if OS.has_environment("BOSS") else "warden", event = OS.get_environment("EVENT") if OS.has_environment("EVENT") else "calm", district = OS.get_environment("DISTRICT"), rivals = []})
 	hud.watch(run)
 	var hands := Hands.new()
 	run.eye.add_child(hands)

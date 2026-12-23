@@ -41,6 +41,15 @@ Section 16 of the design says what was asked for.
 - [x] 12. Ocean house, chair, Breach board, sea and daylight
 - [x] 13. Outlines, readable text, every check again, and a new Windows build
 
+## Our own look
+
+Section 17 of the design says what was asked for.
+
+- [x] 14. Night, neon that lights the street, and enemies with a light of their own
+- [x] 15. 8-bit textures
+- [x] 16. The helmet display
+- [x] 17. The house, title and ride at night, menus in the new style, every check again, and a new Windows build
+
 ## Look at these closely
 
 - Dying, quitting or finishing at the same moment as the timer ends

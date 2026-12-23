@@ -65,27 +65,43 @@ func test_crew_do_not_stand_in_your_face() -> void:
 			check(gap.normalized().dot(run.player.facing()) < 0.5, "map %d: %s blocks the view" % [number, friend.title])
 		run.free()
 
-func test_the_heart_shows_how_hurt_you_are() -> void:
+func test_the_helmet_fills_with_water_as_you_are_hurt() -> void:
 	var root := _screen()
-	var heart := Organ.new()
-	root.add_child(heart)
-	var beats := []
-	for part in [1.0, 0.15]:
-		heart.beats = 0.0
+	var visor := Visor.new()
+	root.add_child(visor)
+	var high := []
+	for part in [1.0, 0.6, 0.15]:
 		for i in 120:
-			heart.live(1 / 30.0, part, 9.0)
-		near(heart.parts.liquid.scale.y, part, "the jar is as full as your health", 0.05)
-		beats.append(heart.beats)
-	check(beats[1] > beats[0] * 1.6, "it beats faster when you are hurt: %s" % str(beats))
-	heart.live(1 / 30.0, 0.15, 0.0)
-	check(heart.flinch > 0.5, "it feels every hit")
+			visor.live(1 / 30.0, part, 9.0)
+		high.append(visor.level)
+	near(high[0], 0.0, "dry at full health", 0.01)
+	check(high[2] > high[1] + 0.05 and high[1] > 0.05, "the water rises: %s" % str(high))
+	check(high[2] < 0.4, "but you can still see: %.2f" % high[2])
+	for i in 120:
+		visor.live(1 / 30.0, 1.0, 9.0)
+	near(visor.level, 0.0, "healing pumps it out", 0.01)
 	root.free()
 
-func test_the_round_shows_the_gun_you_hold() -> void:
+func test_the_glass_cracks_and_mends() -> void:
 	var root := _screen()
-	var shown := Organ.new()
-	root.add_child(shown)
-	for id in Data.GUNS:
-		shown.load_round(id)
-		same(shown.showing, "round_" + id, "the round")
+	var visor := Visor.new()
+	root.add_child(visor)
+	visor.live(0.03, 1.0, 9.0)
+	same(visor.cracks_shown(), 0, "whole glass")
+	visor.live(0.03, 0.5, 0.0)
+	var some := visor.cracks_shown()
+	check(some > 0, "cracked")
+	check(visor.flinch > 0.5, "it feels every hit")
+	visor.live(0.03, 0.1, 0.0)
+	check(visor.cracks_shown() > some, "worse when nearly dead")
+	visor.live(0.03, 1.0, 9.0)
+	same(visor.cracks_shown(), 0, "mended")
 	root.free()
+
+func test_the_middle_of_the_glass_stays_clear() -> void:
+	var visor := Visor.new()
+	visor.size = Vector2(1600, 900)
+	for crack in visor.cracks:
+		for point in crack:
+			check(Vector2((point.x - 0.5) * 1.6, point.y - 0.5).length() > 0.3, "a crack where you aim: %s" % point)
+	visor.free()

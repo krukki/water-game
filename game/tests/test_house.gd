@@ -95,7 +95,7 @@ func test_outside_is_alive() -> void:
 		same(house.sea.passing.size(), before + 1, "a passing %s" % kind)
 	_end(house)
 
-func test_days_go_by() -> void:
+func test_the_clock_runs_though_it_is_always_night() -> void:
 	var house := _house()
 	var kept := Sea.time
 	var power := []
@@ -105,7 +105,7 @@ func test_days_go_by() -> void:
 		house.step(0.05)
 		power.append(house.sea.sun.light_energy)
 		same(house.view.wall_clock.text, Sea.clock_text(), "the clock on the wall")
-	check(power[0] > power[1] * 3, "noon %.1f is much brighter than midnight %.1f" % power)
+	near(power[0], power[1], "no sunrise", 0.01)
 	Sea.time = kept
 	_end(house)
 

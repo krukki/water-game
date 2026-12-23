@@ -66,6 +66,7 @@ func start(from: Save, on: Control) -> void:
 	view.build(save)
 	eye = Camera3D.new()
 	eye.fov = save.data.settings.view
+	eye.add_child(Night.people_light())
 	add_child(eye)
 	prompt = Menu._label("", 20, Color.WHITE)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

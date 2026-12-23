@@ -1,9 +1,9 @@
 class_name Sea
 extends Node3D
-## The open sea: floor, plants, fish, bubbles, passing submarines, and the light of the time of day.
+## The open sea at night: floor, plants, fish, bubbles, passing submarines, and the glow of the city.
 ## The house, the ride and the market all look out at it.
 
-## Seconds from one sunrise to the next.
+## Seconds in a day on the clock.
 const DAY := 480.0
 ## The same time everywhere, so that a day goes on while you are out.
 static var time := DAY * 0.22
@@ -30,7 +30,7 @@ void fragment() {
 	vec2 grid = vec2(atan(to.z, to.x) * 9.0 / 3.14159, asin(clamp(to.y, -1.0, 1.0)) * 5.5);
 	vec2 edge = abs(fract(grid) - 0.5);
 	float line = step(0.478, max(edge.x, edge.y)) * ribs;
-	ALBEDO = mix(colour, vec3(0.16, 0.2, 0.3), line);
+	ALBEDO = mix(colour, vec3(0.03, 0.04, 0.10), line);
 }"
 const FISH_SHADER := "
 shader_type spatial;
@@ -93,21 +93,10 @@ var front := Vector3.ZERO
 ## How far above the floor they go by.
 var pass_high := 9.0
 
-## Everything about the light at one time of day, from 0 to 1. Noon is at a quarter past, midnight at three quarters.
-static func light_at(part: float) -> Dictionary:
-	var high := sin(part * TAU)
-	var day := smoothstep(-0.25, 0.45, high)
-	var dusk := maxf(0, 1 - absf(high) * 3.2)
-	var top := Color(0.03, 0.06, 0.2).lerp(Color(0.16, 0.78, 0.86), day).lerp(Color(1.0, 0.45, 0.42), dusk * 0.55)
-	var deep := Color(0.012, 0.015, 0.07).lerp(Color(0.02, 0.24, 0.42), day).lerp(Color(0.24, 0.08, 0.3), dusk * 0.5)
-	return {day = day, dusk = dusk, top = top, deep = deep,
-		sun = Color(0.55, 0.65, 1).lerp(Color(1, 0.97, 0.82), day).lerp(Color(1, 0.55, 0.35), dusk * 0.7),
-		power = lerpf(0.35, 2.3, day), slant = clampf(part * 2, 0, 1) if part < 0.5 else clampf((part - 0.5) * 2, 0, 1)}
-
 static func hour() -> float:
 	return fposmod(time / DAY, 1.0)
 
-## The clock on the wall. The sun comes up at six.
+## The clock on the wall.
 static func clock_text() -> String:
 	var minutes := int(fposmod(hour() * 24 + 6, 24) * 60)
 	return "%02d:%02d" % [minutes / 60, minutes % 60]
@@ -145,20 +134,10 @@ func _outside(x: float, z: float) -> float:
 	return maxf(gap.x, gap.y)
 
 func _add_air() -> void:
-	environment = Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	environment.fog_enabled = true
-	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment = Night.air(Color(0.09, 0.05, 0.26), Color(0.4, 0.42, 0.95))
 	environment.fog_depth_begin = 14
 	environment.fog_depth_end = 125
 	environment.fog_density = 0.94
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.45
-	environment.glow_bloom = 0.02
-	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 1.12
 	var holder := WorldEnvironment.new()
 	holder.environment = environment
 	add_child(holder)
@@ -193,9 +172,12 @@ static func painted(texture: String, tint := Color.WHITE) -> StandardMaterial3D:
 		paint.albedo_texture = Paint.picture(texture)
 		paint.albedo_color = tint
 		paint.vertex_color_use_as_albedo = true
-		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
-		paint.roughness = 0.85
-		paint.metallic_specular = 0.2
+		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		# Floors are wet, and show the neon again.
+		var wet := texture.begins_with("floor_") and texture not in ["floor_carpet", "floor_grate"]
+		paint.roughness = 0.14 if wet else 0.8
+		paint.metallic_specular = 0.8 if wet else 0.25
+		paint.metallic = 0.2 if wet else 0.0
 		Paint.kept[key] = paint
 	return Paint.kept[key]
 
@@ -288,11 +270,17 @@ func add_city(part: Rect2, count: int) -> void:
 		var at := Vector3(rng.randf_range(part.position.x, part.end.x), floor_at - 5 + size.y / 2, rng.randf_range(part.position.y, part.end.y))
 		dark.box(at, size, Color(0.5, 0.55, 0.75))
 		for k in int(size.y * 0.8):
-			var spot := at + Vector3(rng.randf_range(-0.42, 0.42) * size.x, rng.randf_range(-0.3, 0.48) * size.y, size.z / 2 + 0.05)
-			lit[(i + k % 2) % 3].box(spot, Vector3(rng.randf_range(0.4, 1.5), rng.randf_range(0.35, 0.8), 0.1), Color.WHITE)
+			# Only the sides that somebody can see have windows.
+			var up := rng.randf_range(-0.3, 0.48) * size.y
+			var long := rng.randf_range(0.4, 1.5)
+			var tall := rng.randf_range(0.35, 0.8)
+			if absf(at.x - middle.x) > absf(at.z - middle.z):
+				lit[(i + k % 2) % 3].box(at + Vector3(signf(middle.x - at.x) * (size.x / 2 + 0.05), up, rng.randf_range(-0.42, 0.42) * size.z), Vector3(0.1, tall, long), Color.WHITE)
+			else:
+				lit[(i + k % 2) % 3].box(at + Vector3(rng.randf_range(-0.42, 0.42) * size.x, up, signf(middle.z - at.z) * (size.z / 2 + 0.05)), Vector3(long, tall, 0.1), Color.WHITE)
 	dark.show(self, painted("wall_concrete"), false)
 	for i in 3:
-		lit[i].show(self, Paint.glow([Color(1, 0.25, 0.65), Color(0.25, 0.95, 1), Color(1, 0.8, 0.25)][i], 5.0), false)
+		lit[i].show(self, Paint.glow(Night.NEON[i], 5.0), false)
 
 func _add_fish(share: float) -> void:
 	for kind in ["fish_orange", "fish_blue", "fish_silver", "fish_pink"]:
@@ -400,22 +388,21 @@ func _add_shafts() -> void:
 		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(shaft)
 
-## Sets every light for the time of day.
+## The sun never reaches down here. What light there is comes from the city, and breathes slowly.
 func light() -> void:
-	var now := light_at(hour())
-	sky.set_shader_parameter("high", now.top)
-	sky.set_shader_parameter("deep", now.deep)
-	sky.set_shader_parameter("sun", clampf(now.power / 2, 0.15, 1.2))
-	shafts.set_shader_parameter("colour", now.sun.lerp(now.top, 0.4))
-	shafts.set_shader_parameter("power", 0.2 * now.day + 0.1 * now.dusk + 0.015)
+	var breath := 0.5 + 0.5 * sin(time * 0.11)
+	var high := Color(0.05, 0.1, 0.34).lerp(Color(0.16, 0.05, 0.36), breath)
+	sky.set_shader_parameter("high", high)
+	sky.set_shader_parameter("deep", Color(0.012, 0.01, 0.045))
+	sky.set_shader_parameter("sun", 0.3)
+	shafts.set_shader_parameter("colour", Color(0.1, 0.75, 1).lerp(Color(1, 0.15, 0.7), breath))
+	shafts.set_shader_parameter("power", 0.05)
 	if environment:
-		environment.background_color = now.deep
-		environment.ambient_light_color = now.top.lerp(Color(0.85, 0.85, 1), 0.45)
-		environment.ambient_light_energy = lerpf(0.28, 0.62, now.day) * brightness
-		environment.fog_light_color = now.deep.lerp(now.top, 0.42)
-		sun.light_color = now.sun
-		sun.light_energy = now.power * brightness
-		sun.rotation = Vector3(-0.75 - 0.6 * sin(now.slant * PI), lerpf(-1.1, 1.1, now.slant), 0)
+		environment.background_color = Color(0.012, 0.01, 0.045)
+		environment.ambient_light_energy = 0.34 * brightness
+		sun.light_color = Color(0.4, 0.5, 1)
+		sun.light_energy = 0.45 * brightness
+		sun.rotation = Vector3(-1.1, 0.5, 0)
 
 func _process(delta: float) -> void:
 	time += delta

@@ -103,6 +103,7 @@ func setup(from: Save, what: Dictionary) -> void:
 	eye.near = 0.05
 	add_child(eye)
 	fx.eye = eye
+	eye.add_child(Night.people_light())
 
 	ghost_chips = save.data.ghost.duplicate()
 	save.data.ghost = []

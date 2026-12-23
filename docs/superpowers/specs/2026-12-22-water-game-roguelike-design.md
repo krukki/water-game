@@ -407,3 +407,36 @@ The owner played the first version and asked for the changes below. They gave th
 | Sound | More than 80 sounds, and music that rises when someone is after you. It has its own slider |
 
 Random maps (section 4) are set aside, not cancelled.
+
+## 17. Our own look: neon night
+
+The owner played the rebuild. It was too close to its example, too bright, too much like an arcade game, and not cyberpunk. Where this section and section 16 differ, this one holds.
+
+**Asked for**
+
+- A darker game, and a real cyberpunk city at night with neon that lights the place
+- 8-bit textures, like the characters of Megabonk. The picture itself stays sharp
+- Scenery that stays dark, so that enemies do not blend into it. The enemies themselves were liked
+- A display of our own, creative with health, from the sea and from cyberpunk
+- Only the market. No other maps
+
+**Chosen by the owner from drawn options**
+
+| Question | Choice |
+|---|---|
+| Neon | Pink and cyan on dark purple |
+| Display | You look out of a diving helmet. The glass cracks when you are hit, and water rises inside |
+| Pace | Unchanged. Only light, colours, textures and display are new |
+| House | Always night, with neon inside and city lights in the dark sea |
+
+**What was built (details are proposals)**
+
+| Topic | What was built |
+|---|---|
+| Light | No sun. Each shop sign has a lamp of its own colour, floors are wet and show it again, and damp air shows the beams |
+| City | Neon tubes, tall signs, holograms, and lit towers outside the dome |
+| Enemies | People, guns and items have a light of their own that never touches the scenery |
+| Textures | 32 dots wide with at most eight colours. Scenery loses most of its colour, people keep theirs |
+| Water in the helmet | Never higher than about a third of the screen, and cracks never reach the middle, so that you can always aim |
+| Power Cut | The neon dies and only red emergency lamps burn |
+| Blackwater | Green, teal and red neon instead of pink and cyan |

@@ -6,6 +6,7 @@ static func figure(kind: String, tint: Color, glow: Color, size: float) -> Rig:
 	var rig := Rig.new()
 	rig.setup(kind, Models.make(kind, glow, tint, true))
 	rig.scale = Vector3.ONE * size
+	Night.stand_out(rig)
 	return rig
 
 const GLOWS := {chest = Color(1, 0.75, 0.2), reactor = Color(1, 0.3, 0.25), terminal = Color(0.3, 0.8, 1), valve = Color(0.35, 0.7, 1), seal = Color(1, 0.35, 0.9),
@@ -49,6 +50,7 @@ static func item(kind: String, id: String) -> Node3D:
 				for i in 20:
 					inside.pose(0.1)
 				root.add_child(inside)
+	Night.stand_out(root)
 	return root
 
 ## Dims something that has been used.

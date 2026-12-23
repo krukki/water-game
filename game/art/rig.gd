@@ -71,6 +71,7 @@ func hold(gun: Node3D) -> void:
 	held = gun
 	if gun:
 		joints.handR.add_child(gun)
+		Night.stand_out(gun)
 		gun.position = Vector3(0, -0.055, -0.02)
 		for part in ["handR", "handL"]:
 			var hand := gun.find_child(part, true, false)

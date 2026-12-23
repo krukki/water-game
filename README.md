@@ -1,6 +1,6 @@
 # water-game
 
-A fast first-person roguelike shooter in a sunken cyberpunk market, with loud colours and rough textures. Made with Godot 4.8.
+A fast first-person roguelike shooter in a sunken cyberpunk market where it is always night, with neon, wet floors and 8-bit textures. Made with Godot 4.8.
 
 You live in an ocean house. You take your submarine to a flooded market with several floors and an elevator, finish the objective, beat its boss and get out before the dome breaks. The market is built by hand. The objective, enemies, boss and events change. The clock makes the enemies stronger and the water higher, and rival divers may turn up to help you or rob you.
 
@@ -19,6 +19,8 @@ Open `game/project.godot` in Godot 4.8 and press F5. To make a Windows program, 
 | F, G | Place a turret, use a boss power |
 | C, X | Crew ability, crew follow or hold |
 | Tab, Esc | See your chips, pause |
+
+You look out of a diving helmet. Your health is the air in it: hits crack the glass and let the sea in, and healing pumps it out again.
 
 ## Change the people
 

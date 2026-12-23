@@ -5,7 +5,7 @@ extends Control
 
 signal closed
 
-const EDGE := Color(0.25, 0.95, 0.9)
+const EDGE := Color(0.2, 0.95, 1)
 
 static var font: Font
 var column: VBoxContainer
@@ -28,7 +28,7 @@ func _fill(title: String, about: String, rows: Array, close_text: String) -> voi
 	process_mode = PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0.02, 0.03, 0.55)
+	shade.color = Color(0.01, 0.0, 0.04, 0.55)
 	shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(shade)
 	var middle := CenterContainer.new()
@@ -41,7 +41,7 @@ func _fill(title: String, about: String, rows: Array, close_text: String) -> voi
 	var whole := VBoxContainer.new()
 	whole.add_theme_constant_override("separation", 10)
 	panel.add_child(whole)
-	heading = _label(title, 32, Color(1, 0.72, 0.3))
+	heading = _label(title, 32, Color(1, 0.3, 0.65))
 	whole.add_child(heading)
 	if about:
 		whole.add_child(_label(about, 16, Color(0.72, 0.82, 0.85)))
@@ -111,8 +111,8 @@ func _button(row: Dictionary) -> Button:
 	button.add_theme_font_size_override("font_size", 17)
 	button.add_theme_color_override("font_color", EDGE if row.get("picked", false) else Color(0.92, 0.96, 0.97))
 	button.add_theme_color_override("font_disabled_color", Color(0.45, 0.52, 0.55))
-	button.add_theme_color_override("font_hover_color", Color(1, 0.95, 0.75))
-	button.add_theme_color_override("font_focus_color", Color(1, 0.95, 0.75) if not row.get("picked", false) else EDGE)
+	button.add_theme_color_override("font_hover_color", Color(0.6, 1, 1))
+	button.add_theme_color_override("font_focus_color", Color(0.6, 1, 1) if not row.get("picked", false) else EDGE)
 	for state in ["normal", "hover", "focus", "pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, _art({normal = "ui_button", disabled = "ui_button_off"}.get(state, "ui_button_hot"), 8, 11))
 	if row.has("look"):

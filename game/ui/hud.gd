@@ -2,20 +2,17 @@ class_name Hud
 extends Control
 ## What you see on top of a Breach. Everything is drawn from the run's current state.
 
-const DIM := Color(0.02, 0.05, 0.07, 0.62)
-const EDGE := Color(0.25, 0.95, 0.9)
+const DIM := Color(0.02, 0.025, 0.08, 0.7)
+const EDGE := Color(0.2, 0.95, 1)
+const PINK := Color(1, 0.3, 0.65)
 const SOFT := Color(0.75, 0.85, 0.88)
 
 var run: Run
 var messages: Array[Dictionary] = []
 var show_build := false
 var font: Font
-var frame: TextureRect
-var heart: Organ
-var bullet: Organ
-var last_ammo := 0
+var visor: Visor
 var last_yaw := 0.0
-var glance := Vector2.ZERO
 var shown_health := 0.0
 
 func watch(which: Run) -> void:
@@ -25,20 +22,12 @@ func watch(which: Run) -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	run.said.connect(say)
-	# The frame lies under the words that this node draws.
-	frame = TextureRect.new()
-	frame.texture = Paint.picture("hud_frame")
-	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	frame.show_behind_parent = true
-	frame.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(frame)
-	heart = Organ.new()
-	bullet = Organ.new()
-	for each in [heart, bullet]:
-		each.show_behind_parent = true
-		add_child(each)
+	# The glass lies under the words, which are projected on it.
+	visor = Visor.new()
+	visor.show_behind_parent = true
+	add_child(visor)
 
-## From the frame's own picture, which is 1280 by 720, to the screen.
+## From a screen of 1280 by 720 to the real one.
 func spot(x: float, y: float) -> Vector2:
 	return Vector2(x * size.x / 1280.0, y * size.y / 720.0)
 
@@ -54,7 +43,7 @@ func say(text: String, colour: Color) -> void:
 static func break_lines(text: String) -> PackedStringArray:
 	var lines := PackedStringArray([""])
 	for word in text.split(" "):
-		if lines[-1].length() + word.length() > 50:
+		if lines[-1].length() + word.length() > 40:
 			lines.append(word)
 		else:
 			lines[-1] = (lines[-1] + " " + word) if lines[-1] else word
@@ -71,23 +60,13 @@ func _process(delta: float) -> void:
 
 func _animate(delta: float) -> void:
 	var player := run.player
-	var part := clampf(player.health / player.max_health, 0, 1)
 	var hurt := clampf(1 - player.since_hurt * 3, 0, 1)
-	var shake: Vector2 = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * hurt * 9 * float(run.save.data.settings.shake)
-	frame.position = shake
-	frame.size = size
-	frame.modulate = Color.WHITE.lerp(Color(1.5, 0.35, 0.35), maxf(hurt * 0.8, (1 - part * 3) * (0.5 + 0.3 * sin(run.clock.elapsed() * 6)) if part < 0.33 else 0.0))
-	var turned := wrapf(player.yaw - last_yaw, -PI, PI)
+	var turned := wrapf(player.yaw - last_yaw, -PI, PI) / maxf(delta, 0.001)
 	last_yaw = player.yaw
-	glance = (glance + Vector2(-turned * 6, 0)).limit_length(1).lerp(Vector2(0, player.pitch * 0.8), minf(1, 4 * delta))
-	heart.live(delta, part, player.since_hurt, glance)
-	bullet.load_round(run._gun_id(player.gun()))
-	bullet.turn(delta, player.gun().ammo < last_ammo, player.gun().reloading > 0)
-	last_ammo = player.gun().ammo
-	var wide := size.y / 720.0 * 176
-	for pair in [[heart, 97.6], [bullet, 1182.4]]:
-		pair[0].size = Vector2(wide, wide)
-		pair[0].position = spot(pair[1], 621) - pair[0].size / 2 + shake
+	visor.live(delta, player.health / player.max_health, player.since_hurt, turned * 0.2)
+	# A little larger than the screen, so that a shake never shows its edge.
+	visor.size = size
+	visor.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * hurt * 5 * float(run.save.data.settings.shake)
 	shown_health = lerpf(shown_health, player.health, minf(1, 12 * delta))
 
 func _text(at: Vector2, words: String, size := 16, colour := Color.WHITE, align := 0) -> float:
@@ -122,7 +101,7 @@ func _draw_aim(middle: Vector2) -> void:
 	var wide := 7.0 + run.player.kick.length() * 3 + clampf(run.player.moved, 0, 9) * 0.6
 	if run.player.gun().data.pellets > 3:
 		wide += 9
-	var colour := Color(1, 0.22, 0.2)
+	var colour := EDGE
 	draw_arc(middle, wide, 0, TAU, 28, Color(0, 0, 0, 0.55), 4.5, true)
 	draw_arc(middle, wide, 0, TAU, 28, colour, 2.2, true)
 	draw_circle(middle, 2.6, Color(0, 0, 0, 0.6))
@@ -181,12 +160,6 @@ func _marker(at: Vector3, colour: Color, word: String) -> void:
 
 func _draw_damage() -> void:
 	var player := run.player
-	var fresh := clampf(1 - player.since_hurt * 2, 0, 1)
-	var low := clampf(1 - player.health / player.max_health * 3, 0, 1) * (0.5 + 0.2 * sin(run.clock.elapsed() * 5))
-	var red := maxf(fresh * 0.55, low * 0.6)
-	if red > 0:
-		for i in 6:
-			draw_rect(Rect2(Vector2.ONE * i * 9, size - Vector2.ONE * i * 18), Color(0.9, 0.08, 0.1, red * (1 - i / 6.0)), false, 9)
 	if player.blind > 0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.5, 0.25, 0.7, minf(0.45, player.blind)))
 	if run.water - player.position.y > 1.55:
@@ -195,19 +168,14 @@ func _draw_damage() -> void:
 func _draw_top() -> void:
 	var clock := run.clock
 	var hot := clock.left < 180
-	_text(spot(640, 42), clock.text(), big(34), Color(1, 0.35, 0.25) if hot else Color(1, 0.92, 0.7), 1)
-	# One lamp for each step of danger. Each opens like an eye.
+	_text(spot(640, 50), clock.text(), big(34), Color(1, 0.25, 0.35) if hot else Color(0.85, 0.97, 1), 1)
+	# One bar for each step of danger, like the depth scale of a diver.
 	var danger := clock.danger() * run.build.of("danger")
 	for i in 5:
-		var open := clampf(danger - i, 0, 1)
-		if open > 0.03:
-			var lamp := spot(640 + (i - 2) * 36.8, 72)
-			var wide := size.y / 720.0 * 8.5
-			draw_circle(lamp, wide * 1.5, Color(1, 0.15, 0.1, 0.22 * open))
-			draw_set_transform(lamp, 0, Vector2(1, maxf(0.15, open)))
-			draw_circle(Vector2.ZERO, wide, Color(1, 0.72 - i * 0.14, 0.12))
-			draw_circle(Vector2.ZERO, wide * 0.45, Color(0.12, 0.02, 0.02))
-			draw_set_transform(Vector2.ZERO)
+		var full := clampf(danger - i, 0, 1)
+		var bar := Rect2(spot(640 + (i - 2.5) * 34 + 3, 60), spot(28, 5))
+		draw_rect(bar, Color(0.1, 0.12, 0.2, 0.85))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * full, bar.size.y)), EDGE.lerp(Color(1, 0.1, 0.4), i / 4.0))
 	var goal := ""
 	if run.can_leave():
 		goal = "Get back to the submarine"
@@ -217,44 +185,57 @@ func _draw_top() -> void:
 		goal = "Beat %s" % run.boss.title
 	else:
 		goal = "%s   %d left" % [Data.OBJECTIVES[run.breach.objective].name, run.goals_left()]
-	_text(spot(640, 106), goal, big(17), Color(1, 0.87, 0.4), 1)
+	_text(spot(640, 88), goal, big(17), PINK, 1)
 	if clock.water_warning():
-		_text(spot(640, 127), "WATER RISING", big(16), Color(0.4, 0.85, 1), 1)
+		_text(spot(640, 109), "WATER RISING", big(16), Color(0.4, 0.85, 1), 1)
 	if run.boss and run.boss.alive:
-		var box := Rect2(spot(400, 136), spot(480, 20))
-		draw_rect(box.grow(4), Color(0.55, 0.35, 0.12))
+		var box := Rect2(spot(400, 120), spot(480, 14))
+		draw_rect(box.grow(3), run.boss.glow, false, 2)
 		draw_rect(box, Color(0.06, 0.03, 0.05))
 		draw_rect(Rect2(box.position, Vector2(box.size.x * clampf(run.boss.health / run.boss.max_health, 0, 1), box.size.y)), run.boss.glow)
 		draw_rect(Rect2(box.position, Vector2(box.size.x * clampf(run.boss.health / run.boss.max_health, 0, 1), box.size.y * 0.35)), Color(1, 1, 1, 0.35))
-		_text(spot(640, 176), run.boss.title, big(18), run.boss.glow, 1)
+		_text(spot(640, 154), run.boss.title, big(18), run.boss.glow, 1)
 	var y := 70.0
 	for each in messages:
 		for line in break_lines(each.text):
-			_text(spot(62, y), line, big(16), Color(each.colour, minf(1, each.left)))
+			_text(spot(78, y), line, big(16), Color(each.colour, minf(1, each.left)))
 			y += 22
-	_text(spot(1218, 64), "Salvage %d" % run.pot, big(20), Color(1, 0.85, 0.3), 2)
+	_text(spot(1200, 66), "Salvage %d" % run.pot, big(20), Color(1, 0.8, 0.35), 2)
 	if run.allies:
-		_text(spot(1218, 86), "shared with %s" % ", ".join(run.allies.map(func(a): return a.title)), big(14), SOFT, 2)
+		_text(spot(1200, 88), "shared with %s" % ", ".join(run.allies.map(func(a): return a.title)), big(14), SOFT, 2)
 	if run.event != "calm":
-		_text(spot(1218, 106), Data.EVENTS[run.event].name, big(15), Color(0.6, 1, 0.35) if run.acid else Color(1, 0.7, 0.4), 2)
+		_text(spot(1200, 108), Data.EVENTS[run.event].name, big(15), Color(0.6, 1, 0.35) if run.acid else Color(1, 0.7, 0.4), 2)
 
 func _draw_bottom() -> void:
 	var player := run.player
-	_text(spot(265, 686), str(maxi(0, ceili(shown_health))), big(44), heart.mood, 1)
-	var slot := Rect2(spot(179, 616.5), spot(168, 8.5))
+	# Air on the left, rounds on the right, projected on the glass.
+	var air := maxi(0, ceili(shown_health / player.max_health * 100))
+	_text(spot(84, 654), "AIR", big(15), visor.mood.lightened(0.35 if air < 40 else 0.0))
+	_text(spot(120, 656), "%d%%" % air, big(40), visor.mood.lightened(0.35 if air < 40 else 0.0))
+	_text(spot(100, 673), "%d of %d" % [maxi(0, ceili(shown_health)), roundi(player.max_health)], big(13), SOFT)
+	var slot := Rect2(spot(66, 611), spot(190, 5))
 	var part := clampf(run.surge / run.surge_needed(), 0, 1) if run.level < Run.MOST_LEVELS else 1.0
-	draw_rect(Rect2(slot.position, Vector2(slot.size.x * part, slot.size.y)), Color(1, 0.8, 0.15))
-	_text(spot(190, 604), "SURGE %d" % run.level, big(15), Color(1, 0.88, 0.4))
-	_text(spot(355, 604), "CHIPS %d/%d" % [run.chips.size(), run.build.of("chip_slots")], big(15), EDGE, 2)
+	draw_rect(slot, Color(0.1, 0.12, 0.2, 0.85))
+	draw_rect(Rect2(slot.position, Vector2(slot.size.x * part, slot.size.y)), PINK)
+	_text(spot(66, 604), "SURGE %d" % run.level, big(14), PINK)
+	_text(spot(256, 604), "CHIPS %d/%d" % [run.chips.size(), run.build.of("chip_slots")], big(14), EDGE, 2)
 	var gun := player.gun()
 	var few: bool = gun.ammo * 4 <= gun.data.magazine
+	var ink := Color(1, 0.2, 0.4) if few else Color(0.85, 0.97, 1)
+	_text(spot(1214, 604), gun.data.name, big(16), SOFT, 2)
 	if gun.reloading > 0:
 		var done: float = 1 - gun.reloading / gun.data.reload
-		draw_rect(Rect2(spot(936, 645), spot(156 * done, 50)), Color(1, 0.55, 0.1, 0.55))
-		_text(spot(1014, 678), "RELOADING", big(20), Color(1, 0.9, 0.6), 1)
+		draw_rect(Rect2(spot(1064, 611), spot(150, 5)), Color(0.1, 0.12, 0.2, 0.85))
+		draw_rect(Rect2(spot(1064, 611), spot(150 * done, 5)), EDGE)
+		_text(spot(1196, 652), "RELOADING", big(20), EDGE, 2)
 	else:
-		_text(spot(1014, 686), str(gun.ammo), big(44), Color(1, 0.3, 0.15) if few else Color(1, 0.9, 0.55), 1)
-	_text(spot(1086, 622), gun.data.name, big(16), SOFT, 2)
+		var wide_max := _text(spot(1196, 656), "/%d" % gun.data.magazine, big(18), SOFT, 2)
+		_text(spot(1196, 656) - Vector2(wide_max + big(6), 0), str(gun.ammo), big(40), ink, 2)
+		# One stroke for each round, or for each few in a long magazine.
+		var strokes := mini(gun.data.magazine, 30)
+		for i in strokes:
+			var on: bool = i < ceili(gun.ammo * strokes / float(gun.data.magazine))
+			draw_rect(Rect2(spot(1214 - (i + 1) * 150.0 / strokes, 611), Vector2(maxf(2, spot(150.0 / strokes, 0).x - 2), spot(0, 6).y)), ink if on else Color(0.1, 0.12, 0.2, 0.85))
 	var abilities := [["AUTO", Data.HACKS[run.save.data.hack].name, run.hack_wait]]
 	abilities.append(["Q", "Possess", run.possess_wait])
 	if run.save.data.helper == "turret":
@@ -267,11 +248,11 @@ func _draw_bottom() -> void:
 	var x := 640 - abilities.size() * wide / 2
 	for each in abilities:
 		var ready: bool = each[2] <= 0
-		draw_rect(Rect2(spot(x + 2, 668), spot(wide - 4, 32)), Color(0.02, 0.05, 0.07, 0.75))
+		draw_rect(Rect2(spot(x + 2, 655), spot(wide - 4, 32)), Color(0.02, 0.025, 0.07, 0.75))
 		if ready:
-			draw_rect(Rect2(spot(x + 2, 697), spot(wide - 4, 3)), EDGE)
-		_text(spot(x + wide / 2, 681), each[1].substr(0, int(wide / 8)), big(12), Color.WHITE if ready else Color(0.55, 0.62, 0.65), 1)
-		_text(spot(x + wide / 2, 695), "[%s]" % each[0] if ready else ("DOWN" if each[2] == INF else "%d s" % ceili(each[2])), big(12), EDGE if ready else Color(0.6, 0.65, 0.7), 1)
+			draw_rect(Rect2(spot(x + 2, 684), spot(wide - 4, 3)), EDGE)
+		_text(spot(x + wide / 2, 668), each[1].substr(0, int(wide / 8)), big(12), Color.WHITE if ready else Color(0.55, 0.62, 0.65), 1)
+		_text(spot(x + wide / 2, 682), "[%s]" % each[0] if ready else ("DOWN" if each[2] == INF else "%d s" % ceili(each[2])), big(12), EDGE if ready else Color(0.6, 0.65, 0.7), 1)
 		x += wide
 
 func _draw_focus(middle: Vector2) -> void:
@@ -310,7 +291,7 @@ func _draw_build() -> void:
 	if rows.is_empty():
 		rows.append(["No chips yet", "Open chests, crack the vault, and take them from elites", SOFT])
 	var box := Rect2(size.x / 2 - 300, 180, 600, 50 + rows.size() * 24)
-	draw_rect(box, Color(0.02, 0.05, 0.07, 0.9))
+	draw_rect(box, Color(0.02, 0.025, 0.08, 0.92))
 	draw_rect(box, EDGE, false, 2)
 	_text(box.position + Vector2(18, 30), "YOUR CHIPS AND DEALS", 18, EDGE)
 	for i in rows.size():

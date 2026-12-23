@@ -257,15 +257,15 @@ func _lamp(at: Vector3, colour: Color, reach: float, power: float) -> OmniLight3
 func _add_lamps() -> void:
 	var i := 0
 	for at in [Vector3(-9.6, 3.2, -2), Vector3(9.6, 3.2, -2), Vector3(-9.6, 3.2, 4.4), Vector3(9.6, 3.2, 4.4), Vector3(-3, 3.3, 6.4), Vector3(3, 3.3, 6.4)]:
-		var colour: Color = [Color(1, 0.72, 0.4), Color(1, 0.55, 0.65)][i % 2]
+		var colour: Color = Night.NEON[i % 3]
 		var one := Models.make("lantern", colour)
 		one.position = at
 		one.scale = Vector3.ONE * 1.35
 		add_child(one)
-		_lamp(at, colour, 8.5, 2.0)
+		_lamp(at, colour, 8.5, 3.6)
 		i += 1
-	_lamp(Vector3(0, 0.6, -0.4), Color(0.25, 0.95, 1), 7.5, 1.6)
-	_lamp(Vector3(0, 2.6, 5.3), Color(1, 0.85, 0.65), 4.5, 1.3)
+	_lamp(Vector3(0, 0.6, -0.4), Color(0.05, 0.85, 1), 8.5, 3.4)
+	_lamp(Vector3(0, 2.6, 5.3), Color(1, 0.45, 0.7), 5.0, 1.0)
 	# Neon over the doors.
 	for each in [[Vector3(-11.8, 3.75, -4), true, "DEN", Color(0.35, 1, 0.5)], [Vector3(-11.8, 3.75, 4), true, "WORKSHOP", Color(1, 0.8, 0.3)], [Vector3(11.8, 3.75, -4), true, "GUNS", Color(1, 0.35, 0.3)],
 			[Vector3(11.8, 3.75, 4), true, "CREW", Color(0.4, 0.8, 1)], [Vector3(-6.5, 3.75, 7.85), false, "AQUARIUM", Color(0.3, 1, 0.95)], [Vector3(6.5, 3.75, 7.85), false, "TROPHIES", Color(1, 0.45, 0.85)]]:
