@@ -29,6 +29,20 @@ const ROOMS := {
 	"trophies": [],
 }
 
+const PANE := "
+shader_type spatial;
+render_mode depth_draw_never, shadows_disabled;
+" + Sea.MURK + "
+void fragment() {
+	float murk = murk_to(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
+	float all = 1.0 - (1.0 - murk) * 0.95;
+	ALBEDO = vec3(0.5, 1.0, 1.0) * 0.05 / all;
+	EMISSION = murk_colour(VERTEX, INV_VIEW_MATRIX) * murk * 0.95 / all;
+	ROUGHNESS = 0.04;
+	SPECULAR = 0.6 * 0.05 / all;
+	ALPHA = all;
+}"
+
 var save: Save
 var sheets := {}
 var sea: Sea
@@ -229,12 +243,7 @@ func _round_window(name: String, at: Vector3, size: Vector2, radius: float, flat
 
 func _pane(at: Vector3, size: Vector3, disc := false) -> void:
 	if not Paint.kept.has("pane"):
-		var paint := StandardMaterial3D.new()
-		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		paint.albedo_color = Color(0.5, 1, 1, 0.05)
-		paint.roughness = 0.04
-		paint.metallic_specular = 0.6
-		Paint.kept.pane = paint
+		Paint.kept.pane = Sea.pane(PANE, Color(0.03, 0.13, 0.26), Sea.THIN)
 	var glass := MeshInstance3D.new()
 	if disc:
 		glass.mesh = CylinderMesh.new()

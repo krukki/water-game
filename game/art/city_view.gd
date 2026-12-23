@@ -96,6 +96,9 @@ var lamps: Array[OmniLight3D] = []
 ## Every shop sign, and the colour it throws on the street.
 var signs: Array[Dictionary] = []
 var beast: Node3D
+## See-through things in the halls: holograms and tanks.
+var ghosts: Array[GeometryInstance3D] = []
+var ghost := 0
 var rain: GPUParticles3D
 var was_under := false
 var sea: Sea
@@ -411,6 +414,7 @@ func _add_props() -> void:
 			for part in mascot.find_children("*", "MeshInstance3D", true, false):
 				part.material_override = _hologram(glows[1], glows[0])
 				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				ghosts.append(part)
 			add_child(mascot)
 			mascots.append(mascot)
 		else:
@@ -449,6 +453,7 @@ func _add_great_tank(at: Vector3, wide: float) -> void:
 	paint.roughness = 0.05
 	glass.material_override = paint
 	glass.position = at + Vector3.UP * high / 2
+	ghosts.append(glass)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(glass)
 	var steel := Paint.surface("metal", Color.WHITE, Color.WHITE)
@@ -512,6 +517,7 @@ func _add_boards() -> void:
 		sheet.material_override = _hologram(colour, palette.neon[(i + 1) % palette.neon.size()])
 		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(sheet)
+		ghosts.append(sheet)
 		_lamp(at - Vector3.UP * 1.5 + out, colour, 12, 2.0)
 
 func _fill_tank(on: Node3D, tall: bool) -> void:
@@ -536,6 +542,7 @@ func _fill_tank(on: Node3D, tall: bool) -> void:
 	glass.material_override = paint
 	glass.position = Vector3.UP * (1.2 if tall else 1.24)
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ghosts.append(glass)
 	on.add_child(glass)
 	if not tall:
 		for i in 5:
@@ -610,6 +617,8 @@ func _words(text: String, at: Vector3, turn: float, colour: Color, size: float) 
 	label.position = at
 	label.rotation.y = turn
 	label.double_sided = false
+	# Solid letters, so that the water behind a window hides them.
+	label.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	add_child(label)
 
@@ -751,6 +760,8 @@ func _add_water() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = Shader.new()
 	paint.shader.code = WATER_SHADER
+	# Before the panes, so that they hide the canals of other halls.
+	paint.render_priority = -2
 	paint.set_shader_parameter("tint", palette.water)
 	paint.set_shader_parameter("shine", palette.shine)
 	var from := PackedVector4Array()
@@ -841,8 +852,24 @@ func _add_rain() -> void:
 	rain.position = Vector3(middle.x, top[0].a.y + (top[0].half.y if top[0].has("half") else top[0].r) - 1.6, middle.z)
 	add_child(rain)
 
+## Whether the straight line between two places stays indoors.
+func dry_between(from: Vector3, to: Vector3) -> bool:
+	var steps := maxi(1, ceili(from.distance_to(to) / 1.5))
+	for i in range(1, steps):
+		var at := from.lerp(to, float(i) / steps)
+		if not city.shells.any(func(shell): return City.within(shell, at) > -0.3):
+			return false
+	return true
+
 func _process(delta: float) -> void:
+	# The panes cannot hide what is see-through itself. One of them a frame is enough.
+	var eye := get_viewport().get_camera_3d()
+	if eye and not ghosts.is_empty():
+		ghost = (ghost + 1) % ghosts.size()
+		var one := ghosts[ghost]
+		one.visible = eye.global_position.distance_to(one.global_position) < 6 or dry_between(eye.global_position, one.global_position)
 	water.position.y = run.water
+	capsules.glass.set_shader_parameter("level", run.water)
 	var now := run.clock.elapsed()
 	for i in lifts.size():
 		lifts[i].position = city.lift_middle(i) + Vector3.UP * 0.01

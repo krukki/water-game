@@ -2,6 +2,9 @@ extends Node3D
 ## Pictures from chosen places: godot --path game res://tests/views.tscn -- city|house <name:x,y,z,yaw,pitch> ...
 ## <name:HALL_NAME:x,y,z,yaw,pitch> counts from the corner of a hall. HALLS=ONE,THE_OTHER makes sure that they are there.
 ## tunnels takes one of every kind of tunnel.
+## windows looks at the other halls through eight windows, with clear water and as it is.
+## WATER=3 floods the market up to that height.
+## QUICK=1 waits a few frames only, for computers without a graphics card.
 ## In the house, <name=station,seconds[,row]> uses a station and waits that long first.
 func _ready() -> void:
 	_go.call_deferred()
@@ -15,6 +18,7 @@ func _go() -> void:
 	save.data = Save.DEFAULTS.duplicate(true)
 	save.data.merge({salvage = 400, rooms = (["crew", "range", "aquarium", "trophies"] if not OS.has_environment("ALL") else ["crew", "range", "aquarium", "trophies", "den", "workshop"]), crew = ["breacher"], team = ["breacher"], pets = ["lamp_squid", "coin_crab"], bosses = ["warden", "static", "anchor"], people = ["moss", "vex", "juno"]}, true)
 	Game.save = save
+	var quick := OS.has_environment("QUICK")
 	var eye := Camera3D.new()
 	eye.fov = 80
 	var stage: Node
@@ -22,6 +26,8 @@ func _go() -> void:
 		var run := Run.new()
 		run.manual = true
 		run.setup(save, {number = int(OS.get_environment("NUMBER")) if OS.has_environment("NUMBER") else 7, objective = "reactor", boss = "warden", event = event, rivals = [], halls = Array(OS.get_environment("HALLS").replace("_", " ").split(",", false))})
+		if OS.has_environment("WATER"):
+			run.water = float(OS.get_environment("WATER"))
 		stage = run
 	else:
 		stage = House.new()
@@ -53,6 +59,9 @@ func _go() -> void:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("res://../builds/pictures/t_%s.png" % each.kind)
 			continue
+		if word == "windows":
+			await _windows(stage, eye)
+			continue
 		if "=" in word:
 			var how := word.get_slice("=", 1).split(",")
 			stage.eye.make_current()
@@ -77,14 +86,41 @@ func _go() -> void:
 			# In the tiles of a hall that HALLS asks for.
 			eye.position = stage.city.spot_in(word.get_slice(":", 1).replace("_", " "), eye.position)
 		eye.rotation_degrees = Vector3(at[4], at[3], 0)
-		for i in 30:
+		for i in 6 if quick else 30:
 			if stage is House:
 				stage.step(1 / 60.0)
 			await get_tree().process_frame
 		var from := Time.get_ticks_usec()
-		for i in 60:
+		for i in 2 if quick else 60:
 			await get_tree().process_frame
-		print("%s: %.0f frames a second, %d draws" % [name, 60e6 / (Time.get_ticks_usec() - from), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		print("%s: %.0f frames a second, %d draws" % [name, (2e6 if quick else 60e6) / (Time.get_ticks_usec() - from), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://../builds/pictures/v_%s.png" % name)
 	get_tree().quit()
+
+func _windows(run: Run, eye: Camera3D) -> void:
+	var panes: ShaderMaterial
+	for each in run.find_children("*", "MultiMeshInstance3D", true, false):
+		if each.material_override is ShaderMaterial and each.material_override.get_shader_parameter("reach") != null:
+			panes = each.material_override
+	var capsules: Capsules = run.find_children("*", "", true, false).filter(func(n): return n is Capsules)[0]
+	var seen := {}
+	for each in capsules.windows:
+		if absf(each.out.y) > 0.5 or seen.size() == 8:
+			continue
+		# How far it is through the water to the next hull.
+		var far := 1.0
+		while far < 40 and not run.city.shells.any(func(shell): return City.within(shell, each.at + each.out * far) > 0):
+			far += 0.5
+		if far > 30 or seen.has(each.shell):
+			continue
+		seen[each.shell] = true
+		eye.position = each.at - each.out * 2.2
+		eye.look_at(each.at + each.out * 0.01)
+		for clear in [true, false]:
+			panes.set_shader_parameter("reach", 1e6 if clear else Sea.THICK)
+			for i in 4:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("res://../builds/pictures/w%d_%s.png" % [seen.size(), "clear" if clear else "murky"])
+		print("window %d in shell %d: %.1f m to the next hull, frames" % [seen.size(), each.shell, far])

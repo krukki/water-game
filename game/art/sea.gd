@@ -68,6 +68,25 @@ void fragment() {
 	ALPHA = 1.0;
 }"
 
+## How many metres of water hide two thirds of what is behind them: around the market, and around the house.
+const THICK := 5.5
+const THIN := 9.0
+## For the panes. The rooms stay clear: a pane measures the water between itself and what is behind it.
+const MURK := "
+uniform sampler2D behind : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float reach = 5.5;
+uniform vec3 murk_low : source_color;
+uniform vec3 murk_high : source_color;
+float murk_to(vec2 screen, vec3 pane, mat4 from_screen) {
+	vec4 there = from_screen * vec4(screen * 2.0 - 1.0, texture(behind, screen).r, 1.0);
+	return 1.0 - exp(-max(distance(there.xyz / there.w, pane), 0.0) / reach);
+}
+vec3 murk_colour(vec3 pane, mat4 to_world) {
+	float up = normalize(mat3(to_world) * pane).y;
+	return mix(murk_low, murk_high, smoothstep(-0.35, 0.9, floor(up * 40.0) / 40.0));
+}
+"
+
 var environment: Environment
 var sun: DirectionalLight3D
 var sky: ShaderMaterial
@@ -89,6 +108,22 @@ var nearest := Callable()
 var front := Vector3.ZERO
 ## How far above the floor they go by.
 var pass_high := 9.0
+
+## How much of what lies this far behind a pane is lost in the water, from 0 to 1.
+static func murk(far: float, reach: float) -> float:
+	return 1 - exp(-far / reach)
+
+## A material for a pane, from a shader that has MURK in it.
+static func pane(code: String, water: Color, reach: float) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = Shader.new()
+	paint.shader.code = code
+	paint.set_shader_parameter("reach", reach)
+	paint.set_shader_parameter("murk_low", water * 0.35)
+	paint.set_shader_parameter("murk_high", water)
+	# Behind everything see-through indoors, and in front of the light in the water.
+	paint.render_priority = -1
+	return paint
 
 static func hour() -> float:
 	return fposmod(time / DAY, 1.0)
@@ -389,6 +424,7 @@ static func bubble() -> Mesh:
 
 func _add_shafts() -> void:
 	shafts = _shader(SHAFT_SHADER)
+	shafts.render_priority = -2
 	var sheet := QuadMesh.new()
 	sheet.size = Vector2(7, 46)
 	for i in 12:

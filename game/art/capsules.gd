@@ -44,21 +44,33 @@ void fragment() {
 	SPECULAR = 0.6;
 }"
 ## Hardly there, except where it shines: two slanted streaks, and brighter towards the rim.
+## The water behind it hides what is far away.
 const PANE := "
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, shadows_disabled, specular_schlick_ggx;
+" + Sea.MURK + "
+// The market's own water, which is drawn before the panes. One that lies on its other side must not cover it.
+uniform float level = -1000.0;
 varying vec3 spot;
-void vertex() { spot = VERTEX; }
+varying float height;
+void vertex() {
+	spot = VERTEX;
+	height = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
 void fragment() {
 	// Two short glints near the edge, and nothing over the view.
 	float far = length(spot.xz);
 	float turn = atan(spot.z, spot.x);
 	float shine = step(abs(far - 0.76), 0.022) * (step(abs(turn - 0.8), 0.42) + step(abs(turn - 1.42), 0.07));
 	float rim = smoothstep(0.8, 1.0, far);
-	ALBEDO = vec3(0.55, 0.9, 1.0);
-	EMISSION = vec3(0.25, 0.6, 0.8) * (shine * 0.55 + rim * 0.08);
+	float murk = murk_to(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX);
+	float glass = 0.03 + shine * 0.25 + rim * 0.10;
+	float all = 1.0 - (1.0 - murk) * (1.0 - glass);
+	ALBEDO = vec3(0.55, 0.9, 1.0) * glass / all;
+	EMISSION = (vec3(0.25, 0.6, 0.8) * (shine * 0.55 + rim * 0.08) * glass + murk_colour(VERTEX, INV_VIEW_MATRIX) * murk * (1.0 - glass)) / all;
 	ROUGHNESS = 0.06;
-	ALPHA = 0.03 + shine * 0.25 + rim * 0.10;
+	SPECULAR = 0.5 * glass / all;
+	ALPHA = (height < level) == (CAMERA_POSITION_WORLD.y < level) ? all : 0.0;
 }"
 
 var city: City
@@ -66,6 +78,7 @@ var palette: Dictionary
 var dark := false
 ## Every round window: {at, out, wide, shell}
 var windows: Array[Dictionary] = []
+var glass: ShaderMaterial
 
 func build(from: City, colours: Dictionary, no_power: bool) -> void:
 	city = from
@@ -275,9 +288,7 @@ func _add_rings() -> void:
 	disc.height = 0.004
 	disc.radial_segments = 28
 	disc.rings = 0
-	var glass := ShaderMaterial.new()
-	glass.shader = Shader.new()
-	glass.shader.code = PANE
+	glass = Sea.pane(PANE, palette.water * 1.15, Sea.THICK)
 	_copies(disc, glass, panes)
 
 ## Where a tunnel opens into a hall: a heavy ring or a frame, and a line of light.
