@@ -498,3 +498,15 @@ The owner played the capsules, liked the maps, and found the stairs a little str
 | Structure | Beams, pipes and posts in halls without windows, and frames with numbers on the freight |
 | Lifts | Two or three floors, with a call post on each |
 | Toxic Leak | Falls in a different hall each time, and says which |
+
+## Murky water
+
+The sea around the house and the market is thick. Rooms stay clear, because the fog is not in the air: each window measures the water between itself and what is behind it, and hides that by how far it is.
+
+| Topic | What was built |
+|---|---|
+| Market | 5.5 metres of water hide two thirds of what is behind them. Fish and plants at the glass show, other halls do not |
+| House | 9 metres, so that the plants, lamps and fish near the windows stay |
+| Colour | The water colour of the district, brighter towards the surface |
+| Signs, canals, holograms and tanks | Hidden behind the windows of other halls too |
+| Pictures | `tests/views.tscn -- city windows` compares clear and murky water |

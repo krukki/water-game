@@ -60,6 +60,48 @@ func test_the_sea_never_sees_the_sun() -> void:
 	Sea.time = kept
 	sea.free()
 
+func test_the_water_behind_the_windows_is_murky() -> void:
+	check(Sea.murk(1, Sea.THICK) < 0.45, "what swims at the window can be seen")
+	check(Sea.murk(12, Sea.THICK) > 0.8, "the next hall is hardly there")
+	check(Sea.murk(25, Sea.THICK) > 0.97, "and nothing far away")
+	check(Sea.murk(3, Sea.THIN) < 0.5 and Sea.murk(30, Sea.THIN) > 0.9, "the house sees a little further")
+	var run := _run()
+	var view := CityView.new()
+	view.build(run)
+	run.add_child(view)
+	var save := Save.new("user://test_night.json")
+	save.data = Save.DEFAULTS.duplicate(true)
+	Game.save = save
+	var house := House.new()
+	house.manual = true
+	tree.root.add_child(house)
+	var root := Control.new()
+	tree.root.add_child(root)
+	house.start(save, root)
+	for place in [view, house]:
+		var panes := 0
+		for one in _all(place):
+			if one is GeometryInstance3D and one.material_override is ShaderMaterial:
+				var paint: ShaderMaterial = one.material_override
+				if paint.get_shader_parameter("reach") != null:
+					panes += one.multimesh.instance_count if one is MultiMeshInstance3D else 1
+					check("hint_depth_texture" in paint.shader.code, "the pane measures the water behind it")
+					check(paint.render_priority < 0, "drawn before what is see-through indoors")
+				elif paint.shader.code == Sea.SHAFT_SHADER:
+					check(paint.render_priority < -1, "the light in the water lies behind the panes")
+		var due: int = view.capsules.windows.size() if place == view else 11
+		same(panes, due, "every window")
+	for each in _all(view):
+		if each is Label3D:
+			check(each.alpha_cut == Label3D.ALPHA_CUT_DISCARD, "the water hides the sign %s" % each.text)
+	check(view.water.material_override.render_priority < -1, "and the canals")
+	var within: Vector3 = run.city.spot_in("BAZAAR", Vector3(24.5, 1.5, 12.5))
+	check(view.dry_between(within, within + Vector3(1, 0, 0)), "dry in a hall")
+	check(not view.dry_between(within, within + Vector3.UP * 60), "wet outside")
+	run.free()
+	house.free()
+	root.free()
+
 func test_pictures_are_small_with_few_colours() -> void:
 	for file in DirAccess.get_files_at("res://art/textures"):
 		if not file.ends_with(".png") or file.begins_with("ui_"):
