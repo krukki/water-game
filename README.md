@@ -33,7 +33,9 @@ You look out of a diving helmet. Hits crack the glass and healing mends it. The 
 
 ## Play
 
-Open `game/project.godot` in Godot 4.8 and press F5. To make a Windows program, put `windows_release_x86_64.exe` from Godot's export templates in `builds/templates/` and run `sh game/build.sh`.
+**[Download WaterGame.exe](https://github.com/krukki/water-game/releases/latest/download/WaterGame.exe)** for 64-bit Windows and start it. There is nothing to install. Windows may warn you, because the game is not signed: choose *More info*, then *Run anyway*.
+
+To run it from the source, open `game/project.godot` in Godot 4.8 and press F5. To make a Windows program, put `windows_release_x86_64.exe` from Godot's export templates in `builds/templates/` and run `sh game/build.sh`.
 
 | Key | Does |
 |---|---|
