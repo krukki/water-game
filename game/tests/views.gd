@@ -20,7 +20,7 @@ func _go() -> void:
 		Sea.time = Sea.DAY * float(OS.get_environment("HOUR"))
 	var save := Save.new("user://views.json")
 	save.data = Save.DEFAULTS.duplicate(true)
-	save.data.merge({salvage = 400, rooms = (["crew", "range", "aquarium", "trophies"] if not OS.has_environment("ALL") else ["crew", "range", "aquarium", "trophies", "den", "workshop"]), crew = ["breacher"], team = ["breacher"], pets = ["lamp_squid", "coin_crab"], bosses = ["warden", "static", "anchor"], people = ["moss", "vex", "juno"]}, true)
+	save.data.merge({salvage = 400, rooms = (["crew", "range", "aquarium", "trophies"] if not OS.has_environment("ALL") else ["crew", "range", "aquarium", "trophies", "den", "workshop"]), crew = ["breacher"], team = ["breacher"], pets = ["lamp_squid", "coin_crab"], bosses = ["warden", "static", "anchor"], people = ["moss", "vex", "juno", "pike", "tally"]}, true)
 	Game.save = save
 	# LOOK=low takes the pictures with that quality. By itself a computer without a graphics card would choose the lowest.
 	save.data.settings.quality = OS.get_environment("LOOK") if OS.has_environment("LOOK") else "high"

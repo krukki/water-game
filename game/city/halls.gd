@@ -424,9 +424,10 @@ func theatre(p: Plot) -> void:
 	p.stairs(8, 8, 3, 2, N, 0, 1.0)
 	p.stairs(17, 8, 3, 2, N, 0, 1.0)
 	p.stairs(12, 13, 4, 8, S)
-	for i in 7:
+	# Low enough to walk up over the seats.
+	for i in 8:
 		for x in [7, 16]:
-			p.block(x, 14 + i, 5, 1, 0, 0.62 * (i + 1), "flesh")
+			p.block(x, 13 + i, 5, 1, 0, City.UP / 9 * (i + 1), "flesh")
 	p.deck(2, 21, 24, 6, "carpet")
 	p.block(7, 3, 1, 5, 1.0, 6, "brick")
 	p.block(20, 3, 1, 5, 1.0, 6, "brick")

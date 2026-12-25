@@ -108,3 +108,12 @@ func test_every_flight_of_many_markets_can_be_used() -> void:
 	for each in found:
 		check(false, "%s: %s" % [each, found[each].slice(0, 3)])
 	run.free()
+
+## The rows of seats once were two centimetres too high for a diver.
+func test_you_can_walk_up_over_the_seats_of_the_theatre() -> void:
+	var city := _open(1, ["THEATRE"])
+	var plot: Plot = city.hall("THEATRE").plot
+	for x in [9.5, 18.5]:
+		var bad := _go(plot.at(Vector3(x, 0, 11.5)), plot.at(Vector3(x, City.UP, 21.6)))
+		check(bad == "", "at %.1f: %s" % [x, bad])
+	run.free()
