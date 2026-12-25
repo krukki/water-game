@@ -146,3 +146,28 @@ func test_anchors_outlive_their_boss() -> void:
 	_step(run, 12)
 	same(run.arena.anchors.size(), 0, "and goes again")
 	run.free()
+
+## Many Welders at once used to heal a boss faster than a gun could hurt it.
+func test_several_welders_heal_a_boss_no_faster_than_one() -> void:
+	var healed := []
+	for many: int in [1, 4]:
+		var run := _run()
+		run.wake_boss()
+		run.boss.place = run.player.place + Vector3(6, 0, 0)
+		run.boss.position = run.boss.place
+		run.boss.health = run.boss.max_health * 0.6
+		var before: float = run.boss.health
+		var welders := []
+		for i in many:
+			var welder: Welder = run.spawn("welder", run.boss.place + Vector3(3, 0, i - 2))
+			welder.awake = true
+			welder.friend = run.boss
+			welder.target = run.player
+			welders.append(welder)
+		for i in 60:
+			for welder: Welder in welders:
+				welder._fight(DT)
+		healed.append(run.boss.health - before)
+		run.free()
+	check(healed[0] > 1, "one does heal it")
+	near(healed[1], healed[0], "four are no worse", healed[0] * 0.05)
