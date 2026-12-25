@@ -63,6 +63,15 @@ func tracer(from: Vector3, to: Vector3, colour: Color, life := 0.07, thick := 0.
 	var turn := Basis.looking_at(gap, up)
 	_add(Transform3D(turn * Basis.from_scale(Vector3(thick, thick, gap.length())), (from + to) / 2), colour, life)
 
+## The trail of your own bullet. It begins right in front of your eyes, so it is thin there, and as thick as others only some steps away.
+func own_tracer(from: Vector3, to: Vector3, colour: Color, life: float, thick: float) -> void:
+	var gap := from.distance_to(to)
+	var at := from
+	for each: Vector2 in [Vector2(1.2, 0.2), Vector2(3.5, 0.5), Vector2(INF, 1.0)]:
+		var next := from.lerp(to, minf(1, each.x / maxf(gap, 0.01)))
+		tracer(at, next, colour, life, thick * each.y)
+		at = next
+
 func beam(from: Vector3, to: Vector3, colour: Color, life: float) -> void:
 	tracer(from, to, colour, life, 0.05)
 

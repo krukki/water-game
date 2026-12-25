@@ -734,7 +734,8 @@ func bullet(who: Body, from: Vector3, way: Vector3, gun: Gun, with: Build) -> vo
 			if struck.size() == through:
 				end = at
 			_bullet_hit(who, body, at, damage, hit[2], gun, with, way)
-		fx.tracer(from + way * 0.6 - Vector3.UP * 0.12, end, Color(1, 0.35, 0.85) if smart else (FIRES[fire()] if who is Player else who.glow), 0.22 if smart else (0.06 if who is not Player or fire() == 0 else 0.11), 0.05 if smart else (0.035 if gun.data.pellets == 1 else 0.012) * (1.0 if who is not Player else 1.0 + 0.4 * fire()))
+		var trail := fx.own_tracer if who is Player else fx.tracer
+		trail.call(from + way * 0.6 - Vector3.UP * 0.12, end, Color(1, 0.35, 0.85) if smart else (FIRES[fire()] if who is Player else who.glow), 0.22 if smart else (0.06 if who is not Player or fire() == 0 else 0.11), 0.05 if smart else (0.035 if gun.data.pellets == 1 else 0.012) * (1.0 if who is not Player else 1.0 + 0.4 * fire()))
 		if struck or wall.normal == Vector3.ZERO:
 			return
 		fx.burst(end, Color(0.8, 0.75, 0.6), 2)
