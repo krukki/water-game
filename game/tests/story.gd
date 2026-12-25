@@ -709,6 +709,19 @@ func _go() -> void:
 				_stand(_first("snack"), 1.6, 1.2)
 				await _play(0.5)
 				await _picture("snack")
+			"flash":
+				# How much of the target each gun hides as it fires, from the hip and aimed.
+				_start()
+				for id: String in Data.GUNS:
+					run.player.guns = [Gun.new(Data.gun(id))] as Array[Gun]
+					run.player.held = 0
+					for aimed in [false, true]:
+						run.player.controls.aim = aimed
+						_skip(1.5)
+						run.player.controls.fire = true
+						await _play(DT * 2)
+						run.player.controls.fire = false
+						await _picture("flash_%s%s" % [id, "_aim" if aimed else ""])
 			"reload":
 				for id in ["glock", "deagle", "ak47", "shotgun"]:
 					_start()
