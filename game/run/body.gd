@@ -104,15 +104,18 @@ func show_pose(delta: float) -> void:
 func turn_to(point: Vector3) -> void:
 	heading = atan2(position.x - point.x, position.z - point.z)
 
-## Walks one step towards a place, around the city.
+## Where the way leads, how few steps were left at best, for how long it was no fewer, and how long to go one place at a time.
 var bound_for := -1
 var closest := 0
 var no_gain := 0.0
 var tight := 0.0
 
+## Walks one step towards a place, around the city.
 func go_to(goal: Vector3, delta: float, near := 1.0) -> bool:
 	var gap := Vector2(goal.x - place.x, goal.z - place.z)
 	if gap.length() < near and absf(goal.y - place.y) < 2.5:
+		# Whoever comes back here later starts to count again.
+		bound_for = -1
 		return true
 	look_wait -= delta
 	no_gain += delta

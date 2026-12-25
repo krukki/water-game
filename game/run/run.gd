@@ -2178,6 +2178,8 @@ func talk(rival: Diver, roll := -1.0) -> void:
 
 ## The next useful thing for a diver who works alone.
 func errand_for(who: Body) -> Item:
+	if done:
+		return items.filter(func(i): return i.kind == "dock")[0]
 	var best: Item = null
 	var nearest := INF
 	if guard_left > 0 and who == player:
@@ -2188,21 +2190,16 @@ func errand_for(who: Body) -> Item:
 			continue
 		var gap: float = item.position.distance_to(who.place)
 		if item.kind == "dock":
-			if not done and not (clock.broken() and who == player):
+			if not (clock.broken() and who == player):
 				continue
 			return item
 		if item.kind == "chest":
 			gap += 25
 		elif not item.goal or not usable(item):
 			continue
-		if done:
-			if item.kind != "chest" or gap > 50:
-				continue
 		if gap < nearest:
 			nearest = gap
 			best = item
-	if done:
-		return items.filter(func(i): return i.kind == "dock")[0]
 	return best
 
 # --- The boss and the end.
