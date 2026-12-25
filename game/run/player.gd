@@ -233,7 +233,10 @@ func _walk(delta: float) -> void:
 	push *= maxf(0, 1 - 6 * delta)
 	if hook != Vector3.INF:
 		by = _reel_in(delta) * delta
-	if not _clear(place.x, place.z, place.y, tall) or run.city.fenced(place.x, place.z, place.y, radius):
+	if low < 1 and not _clear(place.x, place.z, place.y, tall) and _clear(place.x, place.z, place.y, CROUCHED):
+		# You came down where a round wall leans over you. Duck, until there is room again.
+		low = maxf(low, 0.1)
+	elif not _clear(place.x, place.z, place.y, tall) or run.city.fenced(place.x, place.z, place.y, radius):
 		# Should not happen, but nobody should ever be stuck in a wall.
 		place = place.move_toward(run.city.node_position(run.city.node_at(place)), 3 * delta)
 	var pieces := ceili(by.length() / 0.3)

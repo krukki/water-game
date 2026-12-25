@@ -117,3 +117,41 @@ func test_you_can_walk_up_over_the_seats_of_the_theatre() -> void:
 		var bad := _go(plot.at(Vector3(x, 0, 11.5)), plot.at(Vector3(x, City.UP, 21.6)))
 		check(bad == "", "at %.1f: %s" % [x, bad])
 	run.free()
+
+## Round walls lean over some cabinets and crates. Whoever comes down on one ducks, instead of looking through the wall.
+func test_you_duck_where_a_wall_leans_over_you() -> void:
+	var save := Save.new("user://test_stairs.json")
+	save.data = Save.DEFAULTS.duplicate(true)
+	var run := Run.new()
+	run.manual = true
+	run.setup(save, {number = 1421, objective = "data", boss = "warden", event = "calm", rivals = [], halls = ["CLINIC"]})
+	tree.root.add_child(run)
+	run.quiet = true
+	for body in run.bodies.duplicate():
+		if body != run.player:
+			run.remove(body)
+	var me := run.player
+	var tried := 0
+	var bad := []
+	for i in City.WIDE * City.DEEP * 4:
+		var x := (i % (City.WIDE * 2)) * 0.5 + 0.25
+		var z := (i / (City.WIDE * 2)) * 0.5 + 0.25
+		if tried >= 60:
+			continue
+		for from: float in [3.0, 8.0]:
+			var y := me._floor(x, z, from)
+			if y < from - 2.5 or me._clear(x, z, y, Player.TALL) or not me._clear(x, z, y, Player.CROUCHED) or run.city.fenced(x, z, y, me.radius):
+				continue
+			tried += 1
+			me.place = Vector3(x, y, z)
+			me.low = 0.0
+			me.slide = Vector3.ZERO
+			me.fall_speed = 0.0
+			for step in 20:
+				me.tick(1 / 30.0)
+			if not me._clear(me.place.x, me.place.z, me.place.y, me.tall):
+				bad.append(Vector3(x, y, z))
+	print("   low places: %d" % tried)
+	check(tried > 5, "there are such places")
+	same(bad.size(), 0, "head in a wall: %s" % [bad.slice(0, 5)])
+	run.free()
