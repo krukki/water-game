@@ -189,6 +189,8 @@ func test_two_guns_in_one_look_like_both_on_the_floor() -> void:
 	for id: String in Data.FUSIONS.keys() + Data.GUNS.keys():
 		var look := Looks.item("gun", id)
 		same(look.find_children("muzzle", "", true, false).size(), id.split("+").size(), id)
-		for hand in look.find_children("hand[RL]", "", true, false):
+		var hands := look.find_children("hand?", "", true, false)
+		same(hands.size(), 2 * id.split("+").size(), "each model comes with two hands: " + id)
+		for hand in hands:
 			check(not hand.visible, "no hands on it: " + id)
 		look.free()

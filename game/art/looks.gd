@@ -46,7 +46,7 @@ static func item(kind: String, id: String) -> Node3D:
 				second.position = Vector3(-0.075, 0.05, -0.10)
 				second.rotation.z = 0.5
 				gun.add_child(second)
-			for hand in gun.find_children("hand[RL]", "", true, false):
+			for hand in gun.find_children("hand?", "", true, false):
 				hand.visible = false
 			gun.position = Vector3(0, -0.04, 0.12)
 			_loose(root, gun, glow, 1.9 if both[0] in ["glock", "deagle"] else 1.25)
