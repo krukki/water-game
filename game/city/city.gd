@@ -670,11 +670,21 @@ func _link() -> void:
 				# Off the side of a stair, someone may still stand on the next step with their other foot, and a low deck beside it hits their head.
 				var across := way.orthogonal()
 				var feet := maxf(nodes[node].y + absf(lean[node].dot(across)) * 0.39, nodes[other].y + absf(lean[other].dot(across)) * 0.39)
-				if minf(above[node], above[other]) - feet > 1.8:
+				if minf(above[node], above[other]) - feet > 1.8 and _through(nodes[node], nodes[other]):
 					links[node * 4 + w] = other
 	home.resize(nodes.size())
 	home.fill(0)
 	home = reach_from(node_at(dock))
+
+## Whether there is room all the way between two neighbouring places. Where two hulls meet there can be a narrow neck.
+func _through(from: Vector3, to: Vector3) -> bool:
+	if near[_tile(from.x, from.z)].size() == 1 and near[_tile(from.x, from.z)] == near[_tile(to.x, to.z)]:
+		return true
+	for part: float in [0.2, 0.35, 0.5, 0.65, 0.8]:
+		var at := from.lerp(to, part)
+		if not _roomy(at.x, at.z, at.y, 1.8, 0.41):
+			return false
+	return true
 
 ## Whether a diver can stand here with both shoulders inside the hull, and nothing thin in the way.
 func _upright(x: float, z: float, feet: float) -> bool:

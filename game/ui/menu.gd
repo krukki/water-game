@@ -96,6 +96,7 @@ func _row(row: Dictionary) -> Control:
 		line.add_child(slider)
 		var number := _label("", 16, Color(0.6, 0.85, 0.9))
 		number.autowrap_mode = TextServer.AUTOWRAP_OFF
+		number.size_flags_horizontal = SIZE_FILL
 		number.custom_minimum_size.x = 56
 		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
