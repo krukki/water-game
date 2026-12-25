@@ -197,7 +197,7 @@ const WORDS := {
 	"Creatures you catch in a Breach help you from here.": "As criaturas que você pega numa Brecha ajudam você daqui.",
 	"(hurt, misses the next Breach)": "(com ferimentos, perde a próxima Brecha)",
 	"(coming with you)": "(vai com você)",
-	"%d can come with you. They never die for good. You have %d salvage.": "%d de cada vez pode ir com você. Eles nunca morrem de vez. Você tem %d de sucata.",
+	"Up to %d can come with you. They never die for good. You have %d salvage.": "Até %d por vez pode ir com você. Eles nunca morrem de vez. Você tem %d de sucata.",
 	"Back to the range": "Voltar ao estande",
 	"Nothing on it yet": "Nada nela ainda",
 	"What you put on a gun stays on it, in every Breach. You have %d salvage.": "O que você põe numa arma fica nela, em toda Brecha. Você tem %d de sucata.",

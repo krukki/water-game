@@ -97,7 +97,7 @@ func _settings(back: Callable) -> void:
 			_say_it_again()
 			_settings(back)},
 		{text = "Mouse speed", slider = [0.2, 3.0, settings.mouse], do = set_to.call("mouse")},
-		{text = "Field of view", slider = [60.0, 110.0, settings.view], do = set_to.call("view")},
+		{text = "Field of view", slider = [60.0, 110.0, settings.view, 1.0], do = set_to.call("view")},
 		{text = "", say = func(): return Lang.t("Crosshair: %s") % Lang.t(Data.CROSSHAIRS[settings.sight][0]), hint = Callable(), turn = turn_sight, do = turn_sight.bind(1)},
 		{text = "Screen shake", slider = [0.0, 1.5, settings.shake], do = set_to.call("shake")},
 		{text = "Volume", slider = [0.0, 1.0, settings.volume], do = set_to.call("volume")},
@@ -344,11 +344,11 @@ func _result() -> void:
 				rows.append({text = "%s: %s" % [Lang.t(pair[2]), Lang.t(pair[1][id].name)], colour = Color(0.5, 1, 0.9)})
 	if not r.left and run.chips:
 		rows.append({text = "A copy of you will carry your chips next time. Take them back.", colour = Color(0.6, 0.9, 1)})
+	rows.append({text = "Go home", do = home})
 	var day: String = run.breach.get("daily", "")
 	if day:
 		rows.append({text = "Copy your daily result to send to friends", do = func():
 			DisplayServer.clipboard_set(Lang.t("Water Game daily %s: %s, depth %d, score %d, %d kills") % [day, Lang.t("escaped" if r.won else "sank"), r.depth, r.score, r.kills])})
-	rows.append({text = "Go home", do = home})
 	menu = Menu.open(root, (Lang.t("ESCAPED FROM DEPTH %d") % r.depth if r.depth > 1 else "ESCAPED") if r.won else ("BARELY OUT" if r.left else "YOU DIED"), "The chips burn out. Everything at home is yours." if r.left else "You keep half of the salvage. Everything at home is safe.", rows, "")
 
 func _process(delta: float) -> void:

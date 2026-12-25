@@ -426,7 +426,7 @@ func _open_menu(id: String) -> void:
 								data.team.pop_front()
 							data.team.append(member)
 						_changed("crew")})
-			_show("Crew quarters", Lang.t("%d can come with you. They never die for good. You have %d salvage.") % [room, data.salvage], rows)
+			_show("Crew quarters", Lang.t("Up to %d can come with you. They never die for good. You have %d salvage.") % [room, data.salvage], rows)
 
 ## First the guns, then everything for one of them.
 func _bench(gun: String) -> void:

@@ -1,7 +1,8 @@
 class_name Menu
 extends Control
 ## One panel with a title and rows. Every menu in the game is this.
-## A row: {text, note, price, off, picked, colour, look, do}, with turn(by) as well if left and right change it, say() and hint() instead of words that change, or {text, slider: [low, high, value], do}.
+## A row: {text, note, price, off, picked, colour, look, do}, with turn(by) as well if left and right change it, say() and hint() instead of words that change, or {text, slider: [low, high, value, step], do}.
+## A slider shows its number as a part of a hundred, or as it is where the numbers are large.
 
 signal closed
 
@@ -87,12 +88,22 @@ func _row(row: Dictionary) -> Control:
 		var slider := HSlider.new()
 		slider.min_value = row.slider[0]
 		slider.max_value = row.slider[1]
-		slider.step = (row.slider[1] - row.slider[0]) / 20.0
+		slider.step = row.slider[3] if row.slider.size() > 3 else 0.05
 		slider.value = row.slider[2]
 		slider.size_flags_horizontal = SIZE_EXPAND_FILL
 		slider.custom_minimum_size.y = 30
 		slider.value_changed.connect(row.do)
 		line.add_child(slider)
+		var number := _label("", 16, Color(0.6, 0.85, 0.9))
+		number.autowrap_mode = TextServer.AUTOWRAP_OFF
+		number.custom_minimum_size.x = 56
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		number.size_flags_vertical = SIZE_FILL
+		var tell := func(value: float): number.text = str(roundi(value)) if slider.max_value > 10 else "%d%%" % roundi(value * 100)
+		tell.call(slider.value)
+		slider.value_changed.connect(tell)
+		line.add_child(number)
 		return line
 	if not row.has("do"):
 		return _label(row.text, 18, row.get("colour", Color(0.85, 0.9, 0.92)))
