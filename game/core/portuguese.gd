@@ -848,4 +848,5 @@ const WORDS := {
 	"It keeps your money and hums": "Ela fica com o seu dinheiro e zumbe",
 	"A can of brine: %d salvage": "Uma lata de salmoura: %d de sucata",
 	"Green": "Verde",
+	"BREAK IT UP FOR SALVAGE": "DESMONTAR PARA SUCATA",
 }

@@ -52,7 +52,7 @@ func tick(delta: float) -> void:
 
 ## How fast time goes for someone.
 func pace(body: Body) -> float:
-	return 1.0 if overclock <= 0 or body == run.player or body == run.player.puppet or body in run.drones or body in run.turrets else 0.3
+	return 1.0 if overclock <= 0 or body == run.player or body == run.player.puppet or body is Helper else 0.3
 
 # --- Power Line
 

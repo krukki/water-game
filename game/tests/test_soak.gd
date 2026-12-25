@@ -136,3 +136,50 @@ class Prey extends Body:
 	func hurt(_much: float, _from: Body, _head := false) -> void:
 		bitten = true
 		eel.target = null
+
+## Two weapon chests could give the same gun, and the workbench cannot join a gun with itself.
+func test_the_same_gun_twice_becomes_salvage() -> void:
+	var run := _run()
+	var me := run.player
+	var own := run._gun_id(me.guns[0])
+	var before := run.pot
+	run._finish_item(run.drop("gun", own, me.place), me)
+	same(me.guns.size(), 1, "guns")
+	check(run.pot > before, "it is worth something")
+	for i in 30:
+		run._open_crate(run.add_item("crate", "", "", me.place, 1.0))
+	var kinds := {}
+	for item in run.items:
+		if item.kind == "gun":
+			kinds[item.id] = kinds.get(item.id, 0) + 1
+	check(kinds.size() == Data.CRATE_GUNS.filter(func(id): return id != own).size(), "every other gun: %s" % kinds)
+	run.free()
+
+func test_two_guns_in_one_are_not_thrown_away() -> void:
+	var run := _run()
+	var me := run.player
+	var fused := Gun.new(Data.fuse("ak47", "glock"))
+	me.guns = [fused, Gun.new(Data.gun("shotgun"))]
+	me.held = 0
+	run._take_gun("deagle")
+	check(fused in me.guns, "you still have it")
+	same(me.guns[me.held].data.name, Data.GUNS.deagle.name, "you hold the new one")
+	# With a third slot, the bench takes the two that are still plain.
+	me.guns.append(Gun.new(Data.gun("glock")))
+	run._finish_item(run.items.filter(func(i): return i.kind == "bench")[0], me)
+	same(me.guns.size(), 2, "guns after the bench")
+	check(fused in me.guns and me.gun().data.has("about") and me.gun() != fused, "two pairs")
+	run.free()
+
+## Every tick of slow time once wrote an error, because an enemy is no helper.
+func test_slow_time_slows_enemies_and_not_your_machines() -> void:
+	var run := _run()
+	run.black.overclock = 5.0
+	var turret := Helper.new()
+	var enemy := Enemy.new()
+	same(run.black.pace(enemy), 0.3, "an enemy")
+	same(run.black.pace(turret), 1.0, "a turret")
+	same(run.black.pace(run.player), 1.0, "you")
+	turret.free()
+	enemy.free()
+	run.free()

@@ -305,8 +305,10 @@ func _draw_box(each: Dictionary) -> void:
 	var press := Lang.t("TAKE IT")
 	if item.kind == "chip" and wakes(item.id):
 		press = Lang.t("WAKES %s") % Lang.t(Data.BLACK[wakes(item.id)].name).to_upper()
-	if item.kind == "gun" and run.player.guns.size() >= run.gun_slots():
-		press = Lang.t("SWAP FOR %s") % Lang.t(run.player.guns[run.player.held].data.name).to_upper()
+	if item.kind == "gun" and run.has_gun(item.id):
+		press = Lang.t("BREAK IT UP FOR SALVAGE")
+	elif item.kind == "gun" and run.player.guns.size() >= run.gun_slots():
+		press = Lang.t("SWAP FOR %s") % Lang.t(run.player.guns[run.gives_way()].data.name).to_upper()
 	var key := Rect2(there.position + Vector2(_big(left), there.size.y - _big(22) * scale), Vector2(_big(18), _big(16)) * scale)
 	draw_rect(key, Color(STRIPE, late))
 	_words(key.position + Vector2(_big(4.5), _big(13)) * scale, "E", 13 * scale, Color(INK, late), there)

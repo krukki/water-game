@@ -18,6 +18,8 @@ const CAN := 10
 const CAN_HEALS := 14.0
 const CANS := 2
 const KEEPS := 0.12
+## What a gun is worth that you have already.
+const SPARE := 15.0
 const BOUNTY := 80
 ## How much health each of two bosses has, of what it would have alone.
 const TOGETHER := 0.65
@@ -1597,7 +1599,7 @@ func usable(item: Item) -> bool:
 			# Only from the front, and not while you look at something else.
 			var way: Vector3 = player.eyes() - item.position
 			return way.dot(item.basis.z) > 0.2 and player.aim_way().dot((item.position + Vector3.UP * 1.1 - player.eyes()).normalized()) > 0.75
-		"bench": return player.guns.size() >= 2 and not player.guns[0].data.has("about") and not player.guns[1].data.has("about")
+		"bench": return plain_guns().size() >= 2
 	return true
 
 func _tick_items(delta: float) -> void:
@@ -1818,7 +1820,13 @@ func _finish_item(item: Item, who: Body) -> void:
 			fx.burst(at + Vector3.UP * Looks.FLOAT, Looks.GLOWS.chip, 14)
 			_clear_choice(item)
 		"gun":
-			_take_gun(item.id)
+			if has_gun(item.id):
+				# Two of the same are no use to anyone.
+				var before := pot
+				gain_salvage(SPARE)
+				loot.spill(at + Vector3.UP * 0.5, pot - before, 8)
+			else:
+				_take_gun(item.id)
 			wait_for_release = true
 		"chest":
 			if mine:
@@ -1847,13 +1855,14 @@ func _finish_item(item: Item, who: Body) -> void:
 			if mine:
 				accept_deal(item.id)
 		"bench":
-			var ids := [_gun_id(player.guns[0]), _gun_id(player.guns[1])]
+			var two := plain_guns().slice(0, 2)
+			var ids := two.map(_gun_id)
 			ids.sort()
 			var pair := "+".join(ids)
 			var fused := Bench.gun(save.data, pair)
-			player.guns.remove_at(1)
-			player.guns[0] = Gun.new(fused)
-			player.held = 0
+			player.guns.erase(two[1])
+			player.held = player.guns.find(two[0])
+			player.guns[player.held] = Gun.new(fused)
 			got.emit("fusion", pair)
 		"creature":
 			if mine:
@@ -1975,14 +1984,31 @@ func _gun_id(gun: Gun) -> String:
 func gun_slots() -> int:
 	return int(build.of("gun_slots"))
 
+## Those that have not been joined with another one.
+func plain_guns() -> Array:
+	return player.guns.filter(func(gun): return not gun.data.has("about"))
+
+func has_gun(id: String) -> bool:
+	return player.guns.any(func(gun): return gun.data.name == Data.GUNS[id].name)
+
+## Which of your guns makes room for a new one: the one you hold. But two guns in one are not thrown away while you have another.
+func gives_way() -> int:
+	if player.guns[player.held].data.has("about"):
+		for i in player.guns.size():
+			if not player.guns[i].data.has("about"):
+				return i
+	return player.held
+
 func _take_gun(id: String) -> void:
 	var gun := Gun.new(Bench.gun(save.data, id))
 	if player.guns.size() < gun_slots():
 		player.guns.append(gun)
 		player.held = player.guns.size() - 1
 	else:
-		var old := player.gun()
-		player.guns[player.held] = gun
+		var slot := gives_way()
+		var old := player.guns[slot]
+		player.guns[slot] = gun
+		player.held = slot
 		if not old.data.has("about"):
 			drop("gun", _gun_id(old), player.place)
 	got.emit("gun", id)
@@ -2004,6 +2030,10 @@ func _open_chest(item: Item) -> void:
 ## Guns only come out of these.
 func _open_crate(item: Item) -> void:
 	var fresh := Data.CRATE_GUNS.filter(func(id): return not player.guns.any(func(g): return g.data.name == Data.GUNS[id].name))
+	# Nor one that lies around already.
+	var rare := fresh.filter(func(id): return not items.any(func(i): return i.kind == "gun" and i.id == id))
+	if rare:
+		fresh = rare
 	if fresh.is_empty():
 		fresh = Data.CRATE_GUNS
 	var inside := item.position + Vector3.UP * 0.55
