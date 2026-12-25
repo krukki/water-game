@@ -151,6 +151,12 @@ func test_you_duck_where_a_wall_leans_over_you() -> void:
 				me.tick(1 / 30.0)
 			if not me._clear(me.place.x, me.place.z, me.place.y, me.tall):
 				bad.append(Vector3(x, y, z))
+	# Too low even to crouch: you are moved aside.
+	me.place = run.city.spot_in("CLINIC", Vector3(12.5, 7.4, 21.5))
+	me.low = 0.0
+	for step in 40:
+		me.tick(1 / 30.0)
+	check(me._clear(me.place.x, me.place.z, me.place.y, me.tall), "pushed out of the wall: %s" % me.place)
 	print("   low places: %d" % tried)
 	check(tried > 5, "there are such places")
 	same(bad.size(), 0, "head in a wall: %s" % [bad.slice(0, 5)])

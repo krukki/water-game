@@ -622,13 +622,13 @@ The owner asked for a night of refining: better display and light, more cyberpun
 | Topic | What was built |
 |---|---|
 | Display | Everything around the bowl is new. One shape for all panels, rounds as an arc beside the crosshair, a crosshair for each kind of gun, arcs that show where a hit came from, abilities as cells that fill up again, surge as an arc around the bowl |
-| Room to see | The flash of a gun is small and does not hide the target. A boss in front of you has no sign on its head |
+| Room to see | The flash of a gun is small, and the trail of your bullet is thin in front of your eyes. Whoever is hit close by glows only a little. A boss in front of you has no sign on its head |
 | Light | Dark between the lamps, light at doors, stairs and goals. Wet floors with puddles that mirror the neon |
 | Street | Adverts that move, arrows on the floor, tubes of light that fail now and then, steam and loose wires |
 | Market | 36 halls and 34 kinds of tunnel, with more ways between the upper floors |
-| Stairs | Every flight can be walked on every line, up and down. Nothing stands in a doorway |
+| Stairs | Every flight can be walked on every line, up and down. Nothing stands in a doorway. You duck by yourself where a round wall leans over you |
 | Speed | Only what you can see is drawn. Markets are freed when you leave them |
-| Fair play | Nothing hits you that you could not have seen or avoided |
+| Fair play | Nothing hits you that you could not have seen or avoided. Several Welders heal a boss no faster than one |
 | Guns | The gun you already have becomes salvage. Crates do not hold one that you have. A gun made of two is never lost by accident |
 | Small things | Presses a moment too early still count, a calmer mouse while you aim, cans from vending machines, a tip on the way, colours for the crosshair |
 

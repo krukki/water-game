@@ -238,7 +238,8 @@ func _walk(delta: float) -> void:
 		low = maxf(low, 0.1)
 	elif not _clear(place.x, place.z, place.y, tall) or run.city.fenced(place.x, place.z, place.y, radius):
 		# Should not happen, but nobody should ever be stuck in a wall.
-		place = place.move_toward(run.city.node_position(run.city.node_at(place)), 3 * delta)
+		var beside := _free_beside()
+		place = place.move_toward(beside if beside != Vector3.INF else run.city.node_position(run.city.node_at(place)), 3 * delta)
 	var pieces := ceili(by.length() / 0.3)
 	for i in pieces:
 		_slide(by / pieces)
@@ -317,6 +318,15 @@ func _clear(x: float, z: float, feet: float, high: float) -> bool:
 		if run.city.blocks(x + corner.x, z + corner.y, feet, high):
 			return false
 	return not run.city.squeezed(x, z, feet, radius, high)
+
+## The nearest place at the same height where you fit at least crouched, or INF.
+func _free_beside() -> Vector3:
+	for far: float in [0.2, 0.4, 0.6, 0.9, 1.2]:
+		for i in 8:
+			var there := place + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 4) * far
+			if _clear(there.x, there.z, there.y, CROUCHED) and not run.city.fenced(there.x, there.z, there.y, radius):
+				return there
+	return Vector3.INF
 
 ## A round wall leans over you as you jump, and under you as you fall: it pushes you aside.
 func _give_way(up: float) -> bool:
