@@ -5,6 +5,7 @@ extends Node3D
 ## halls looks at every hall that HALLS asks for from four places, two of them on its highest floor.
 ## windows looks at the other halls through eight windows, with clear water and as it is.
 ## WATER=3 floods the market up to that height.
+## LOOK=low uses another quality than high.
 ## QUICK=1 waits a few frames only, for computers without a graphics card.
 ## In the house, <name=station,seconds[,row]> uses a station and waits that long first.
 func _ready() -> void:
@@ -21,6 +22,9 @@ func _go() -> void:
 	save.data = Save.DEFAULTS.duplicate(true)
 	save.data.merge({salvage = 400, rooms = (["crew", "range", "aquarium", "trophies"] if not OS.has_environment("ALL") else ["crew", "range", "aquarium", "trophies", "den", "workshop"]), crew = ["breacher"], team = ["breacher"], pets = ["lamp_squid", "coin_crab"], bosses = ["warden", "static", "anchor"], people = ["moss", "vex", "juno"]}, true)
 	Game.save = save
+	# LOOK=low takes the pictures with that quality. By itself a computer without a graphics card would choose the lowest.
+	save.data.settings.quality = OS.get_environment("LOOK") if OS.has_environment("LOOK") else "high"
+	Video.use(save.data.settings, get_tree())
 	var quick := OS.has_environment("QUICK")
 	var eye := Camera3D.new()
 	eye.fov = 80
@@ -46,6 +50,10 @@ func _go() -> void:
 	add_child(eye)
 	eye.make_current()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	if stage is Run:
+		# Until every mirror has looked around.
+		for i in stage.view.mirrors.size() * 7:
+			await get_tree().process_frame
 	for word in words.slice(1):
 		if word == "tunnels":
 			# One picture of every kind of tunnel in this market, from its mouth.

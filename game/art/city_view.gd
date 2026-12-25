@@ -110,6 +110,7 @@ static func colours(district: String, depth: int) -> Dictionary:
 var sheets := {}
 var water: MeshInstance3D
 var lamps: Array[OmniLight3D] = []
+var mirrors: Array[ReflectionProbe] = []
 ## How bright each lamp is when nobody turns it off.
 var bright: PackedFloat32Array = []
 ## How far the lights are out, and how thick the mist is, from 0 to 1.
@@ -145,8 +146,9 @@ func build(from: Run) -> void:
 	for z in City.DEEP:
 		for x in City.WIDE:
 			_tile(x, z)
-	for name in sheets:
-		sheets[name].show(self, Sea.painted(name))
+	for name: String in sheets:
+		var wet: bool = name.begins_with("floor_") and name != "floor_grate"
+		sheets[name].show(self, Wet.ground(name, 0.0 if name == "floor_carpet" else 1.0) if wet else Sea.painted(name))
 	_add_rails()
 	_add_flights()
 	_add_beams()
@@ -162,6 +164,7 @@ func build(from: Run) -> void:
 	_add_lamps()
 	_add_water()
 	_add_submarine()
+	_add_mirrors()
 	if run.event == "leviathan":
 		_add_beast()
 	if run.event == "acid_rain":
@@ -284,9 +287,13 @@ const BEYOND := -0.3
 
 func _flat(skin: String, from: Vector2, to: Vector2, y: float, normal: Vector3, shade: Color) -> void:
 	shade *= BARE.get(skin, 1.0)
+	var corners := _corners(from, y, shade) if normal.y > 0 and to - from == Vector2.ONE else []
 	var whole := true
 	for corner in [from, to, Vector2(from.x, to.y), Vector2(to.x, from.y)]:
 		whole = whole and city.depth(Vector3(clampf(corner.x, 0, City.WIDE - 0.01), y, clampf(corner.y, 0, City.DEEP - 0.01))) > 0
+	if whole and corners:
+		_sheet(skin).blend(Vector3(from.x, y, from.y), Vector3(to.x, y, from.y), Vector3(to.x, y, to.y), Vector3(from.x, y, to.y), normal, corners, 2.0, corners[0].v + corners[2].v < corners[1].v + corners[3].v)
+		return
 	var many := 1 if whole else 4
 	var step := (to - from) / many
 	for i in many:
@@ -295,6 +302,47 @@ func _flat(skin: String, from: Vector2, to: Vector2, y: float, normal: Vector3, 
 			var b := a + step
 			if whole or city.depth(Vector3((a.x + b.x) / 2, y, (a.y + b.y) / 2)) > BEYOND:
 				_sheet(skin).quad(Vector3(a.x, y, a.y), Vector3(b.x, y, a.y), Vector3(b.x, y, b.y), Vector3(a.x, y, b.y), normal, shade, 2.0)
+
+## How much light is left where a floor meets one wall, and in a corner between two.
+const NOOK := [1.0, 0.68, 0.5, 0.4]
+
+## The colours of the four corners of a tile of floor: darker next to walls. Nothing if no wall is near.
+func _corners(from: Vector2, y: float, shade: Color) -> Array:
+	var x := int(from.x)
+	var z := int(from.y)
+	if x < 1 or z < 1 or x > City.WIDE - 2 or z > City.DEEP - 2:
+		return []
+	var walls := PackedByteArray()
+	var any := false
+	for way in 9:
+		var there := way != 4 and _walled((z - 1 + way / 3) * City.WIDE + x - 1 + way % 3, y)
+		walls.append(int(there))
+		any = any or there
+	if not any:
+		return []
+	var made := []
+	for corner: Vector3i in [Vector3i(1, 3, 0), Vector3i(1, 5, 2), Vector3i(7, 5, 8), Vector3i(7, 3, 6)]:
+		made.append(shade * Color(1, 1, 1) * NOOK[mini(3, walls[corner.x] + walls[corner.y] + walls[corner.z])])
+	return made
+
+## Whether something solid stands on this tile, over a floor of this height.
+func _walled(tile: int, y: float) -> bool:
+	var pieces := city.solid[tile]
+	for i in range(0, pieces.size(), 4):
+		if pieces[i] < y + 0.5 and pieces[i + 1] > y + 0.5:
+			return true
+	return false
+
+## Walls are darker at the foot, where the wet comes up, and under the roof.
+func _wall(skin: String, from: Vector2, to: Vector2, bottom: float, top: float, out: Vector3, shade: Color) -> void:
+	var sheet := _sheet(skin)
+	var steps := [[bottom, 0.45], [bottom + 1.3, 1.0], [top - 0.9, 1.0], [top, 0.55]] if top - bottom > 2.6 else [[bottom, 0.6], [top, 1.0]]
+	for i in steps.size() - 1:
+		var low: Array = steps[i]
+		var high: Array = steps[i + 1]
+		var lower := Color(shade * low[1], 1)
+		var upper := Color(shade * high[1], 1)
+		sheet.blend(Vector3(from.x, high[0], from.y), Vector3(to.x, high[0], to.y), Vector3(to.x, low[0], to.y), Vector3(from.x, low[0], from.y), out, [upper, upper, lower, lower], 3.0)
 
 func _upright(skin: String, a: Vector2, b: Vector2, low: float, high: float, out: Vector3, shade: Color) -> void:
 	shade *= BARE.get(skin, 1.0)
@@ -316,7 +364,7 @@ func _upright(skin: String, a: Vector2, b: Vector2, low: float, high: float, out
 				top -= 0.25
 			if top - bottom < 0.02:
 				continue
-		_sheet(skin).quad(Vector3(from.x, top, from.y), Vector3(to.x, top, to.y), Vector3(to.x, bottom, to.y), Vector3(from.x, bottom, from.y), out, shade, 3.0)
+		_wall(skin, from, to, bottom, top, out, shade)
 
 ## Rails along every edge you could walk off, and along the open side of every flight.
 func _add_rails() -> void:
@@ -823,24 +871,64 @@ func _add_lamps() -> void:
 		if item.goal or item.kind in ["idol", "bench", "vault"]:
 			_lamp(item.position + Vector3.UP * 2.5, Color(1, 0.65, 0.25) if item.goal else Color(0.9, 0.5, 0.9), 7, 2.4)
 
+## What the puddles and the steel show again: one picture from the middle of each hall, taken when you arrive.
+func _add_mirrors() -> void:
+	for shell in city.shells:
+		if shell.kind != "hall":
+			continue
+		var size := Capsules.bounds(shell)
+		var probe := ReflectionProbe.new()
+		probe.position = size.get_center()
+		probe.size = size.size
+		probe.origin_offset = _airy_middle(probe.position) - probe.position
+		probe.box_projection = true
+		probe.interior = true
+		probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+		probe.max_distance = 45
+		probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		add_child(probe)
+		mirrors.append(probe)
+	_light_mirrors()
+
+## Somewhere over your head near the middle of a hall, with air around it.
+func _airy_middle(middle: Vector3) -> Vector3:
+	for far in 12:
+		for i in 6:
+			var at := Vector3(middle.x, 2.9, middle.z) + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 6) * far
+			if city.airy(at, 1) and city.airy(at + Vector3.UP * 0.8, 1) and city.airy(at - Vector3.UP * 0.8, 1):
+				return at
+	return middle
+
+## The mirrors have an ambient light of their own, which has to be the same as that of the market.
+func _light_mirrors() -> void:
+	for probe in mirrors:
+		probe.visible = Video.now.detail != "low"
+		probe.ambient_color = environment.ambient_light_color
+		probe.ambient_color_energy = environment.ambient_light_energy
+
+const LAMPS := 1.35
+
 func _lamp(at: Vector3, colour: Color, reach: float, power: float) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = at
 	lamp.light_color = colour
 	lamp.omni_range = reach
-	lamp.light_energy = power
+	lamp.light_energy = power * LAMPS
 	lamp.light_specular = 0.6
+	# Pools of light, with dark between them.
+	lamp.omni_attenuation = 1.3
 	lamp.distance_fade_enabled = true
 	lamp.distance_fade_begin = Video.DETAIL[Video.now.detail][1]
 	lamp.distance_fade_length = 15
 	add_child(lamp)
 	lamps.append(lamp)
-	bright.append(power)
+	bright.append(power * LAMPS)
 
 ## The video settings have changed.
 func on_video() -> void:
 	for lamp in lamps:
 		lamp.distance_fade_begin = Video.DETAIL[Video.now.detail][1]
+	_light_mirrors()
 
 ## Through this much water nothing is left of what lies behind it.
 const SIGHT := 22.0
@@ -876,15 +964,15 @@ func _add_sky() -> void:
 		near_fish = _schools()})
 	environment = Night.air(palette.fog, palette.ambient, true)
 	if dark:
-		environment.ambient_light_energy = 0.17
+		environment.ambient_light_energy = 0.14
 	calm = environment.ambient_light_energy
 	environment.fog_depth_begin = FOG_NEAR
 	environment.fog_depth_end = 150
 	environment.fog_density = 0.85
 	# The air is damp enough to see the light in it.
-	environment.volumetric_fog_density = 0.013
+	environment.volumetric_fog_density = 0.011
 	environment.volumetric_fog_albedo = Color(0.8, 0.8, 0.9)
-	environment.volumetric_fog_ambient_inject = 0.1
+	environment.volumetric_fog_ambient_inject = 0.0
 	environment.volumetric_fog_length = 60
 	var world := WorldEnvironment.new()
 	world.environment = environment
@@ -1019,6 +1107,7 @@ func _change_air(delta: float) -> void:
 		for i in lamps.size():
 			lamps[i].light_energy = bright[i] * lerpf(1, 0.07, gloom) * flicker
 		environment.ambient_light_energy = calm * lerpf(1, 0.2, gloom)
+		_light_mirrors()
 	want = 1.0 if run.arena.has("mist") else 0.0
 	if mist != want:
 		mist = move_toward(mist, want, delta * 0.7)
@@ -1057,6 +1146,7 @@ func _process(delta: float) -> void:
 	if run.clock.broken():
 		environment.fog_light_color = environment.fog_light_color.lerp(Color(0.6, 0.08, 0.1), delta * 0.2)
 		environment.ambient_light_color = environment.ambient_light_color.lerp(Color(1, 0.45, 0.45), delta * 0.1)
+		_light_mirrors()
 	_change_air(delta)
 	var under := run.under_water()
 	if under != was_under:
