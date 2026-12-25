@@ -126,12 +126,12 @@ func depth(place: Vector3) -> float:
 		best = maxf(best, within(shells[i], place))
 	return best
 
-## Whether a place is inside a hull. Quicker than its depth, as one hull is enough.
-func holds(place: Vector3) -> bool:
+## Whether a place is inside a hull, by more than so much. Quicker than its depth, as one hull is enough.
+func holds(place: Vector3, room := 0.0) -> bool:
 	if place.x < 0 or place.z < 0 or place.x >= WIDE or place.z >= DEEP:
 		return false
 	for i in near[int(place.z) * WIDE + int(place.x)]:
-		if within(shells[i], place) > 0:
+		if within(shells[i], place) > room:
 			return true
 	return false
 
@@ -206,7 +206,7 @@ func spot_in(name: String, place: Vector3) -> Vector3:
 	return hall(name).plot.at(place)
 
 func _roomy(x: float, z: float, feet: float, tall: float, room: float) -> bool:
-	return depth(Vector3(x, feet + 0.1, z)) > room and depth(Vector3(x, feet + tall, z)) > room
+	return holds(Vector3(x, feet + 0.1, z), room) and holds(Vector3(x, feet + tall, z), room)
 
 # --- The building.
 

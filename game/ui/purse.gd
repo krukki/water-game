@@ -40,7 +40,8 @@ func _init() -> void:
 
 func tell(data: Dictionary) -> void:
 	if started and data.salvage != salvage:
-		change = data.salvage - salvage
+		# Whoever pays twice in one menu sees both together afterwards.
+		change = data.salvage - salvage + (change if change_left > 0 else 0)
 		change_left = 1.8
 		haste = 9
 	salvage = data.salvage

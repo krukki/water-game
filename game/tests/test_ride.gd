@@ -128,11 +128,13 @@ func test_the_plate_shows_your_numbers() -> void:
 	near(purse.needle, -4, "the needle too")
 	purse.tell({salvage = 40, escapes = 2, deaths = 3, reputation = 6})
 	same(purse.change, -60, "what you paid")
+	purse.tell({salvage = 30, escapes = 2, deaths = 3, reputation = 6})
+	same(purse.change, -70, "both payments together")
 	purse.live(0.1)
 	check(purse.counted < 100 and purse.counted > 40, "it counts")
 	for i in 60:
 		purse.live(0.1)
-	near(purse.counted, 40, "down to what is left")
+	near(purse.counted, 30, "down to what is left")
 	near(purse.needle, 6, "the needle went over", 0.1)
 	purse.free()
 	var before := ""
