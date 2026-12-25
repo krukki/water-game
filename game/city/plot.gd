@@ -25,6 +25,7 @@ func _init(in_city: City, called: String, corner: Vector2i, x_way := Vector2i.RI
 	origin = corner
 	ax = x_way
 	az = z_way
+	city.boards.append(self)
 
 # --- From its own tiles to those of the market.
 

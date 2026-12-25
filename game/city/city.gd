@@ -71,6 +71,8 @@ var words: Array[Array] = []
 var ornaments: Array[Array] = []
 ## Beams and pipes that nobody touches: from, to, how thick, and whether it is a pipe.
 var beams: Array[Array] = []
+## Every plot that was drawn on, also those that did not fit. Only while the market is being built.
+var boards: Array[Plot] = []
 
 # What is thinner than a tile, or stands across two.
 ## Posts: the ground each covers, its bottom and its top.
@@ -295,6 +297,11 @@ func _build(wanted: Array) -> void:
 	for plot in plots:
 		for each: Callable in plot.waiting:
 			each.call()
+	# What still waits holds on to its plot, and the plot to this market: nothing would ever be freed.
+	for plot in boards:
+		plot.waiting.clear()
+		plot.city = null
+	boards.clear()
 	_tidy()
 	_set_things()
 	for each in columns:
