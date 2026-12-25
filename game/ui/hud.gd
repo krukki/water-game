@@ -259,7 +259,7 @@ func _draw_aim(middle: Vector2) -> void:
 	var id := run._gun_id(gun)
 	var unit := size.y / 720.0
 	var gap := (6.0 + run.player.kick.length() * 3 + clampf(run.player.moved, 0, 9) * 0.6 + minf(6, gun.data.spread * 2)) * unit
-	var ink := Color(1, 0.32, 0.4) if on_target and is_instance_valid(on_target) else EDGE
+	var ink := Color(1, 0.32, 0.4) if on_target and is_instance_valid(on_target) else (Data.CROSSHAIRS[run.save.data.settings.sight][1] as Color)
 	var line := func(from: Vector2, to: Vector2) -> void:
 		pen.draw_line(middle + from, middle + to, Color(0, 0, 0, 0.55), 4.5 * unit)
 		pen.draw_line(middle + from, middle + to, ink, 2.2 * unit)
@@ -842,6 +842,8 @@ func _draw_focus(middle: Vector2) -> void:
 		press = focus.kind in Item.QUICK
 		if focus.kind == "idol":
 			words = Lang.t("Make the deal")
+		elif focus.kind == "snack":
+			words = Lang.t("A can of brine: %d salvage") % Run.CAN
 		elif focus.kind in ["chip", "gun"]:
 			# The box over it says it all.
 			return

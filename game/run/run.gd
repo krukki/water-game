@@ -13,6 +13,11 @@ signal docked
 
 ## What a rescued prisoner is worth.
 const RESCUE := 60
+## A can from a vending machine: what it costs, how much it heals, how many there are, and how often it keeps your money.
+const CAN := 10
+const CAN_HEALS := 14.0
+const CANS := 2
+const KEEPS := 0.12
 const BOUNTY := 80
 ## How much health each of two bosses has, of what it would have alone.
 const TOGETHER := 0.65
@@ -1548,6 +1553,13 @@ func _place_items() -> void:
 	if missing and spots.creature:
 		var pet: String = missing[rng.randi() % missing.size()]
 		add_item("creature", pet, Lang.t("Catch the %s") % Lang.t(Data.PETS[pet].name), spots.creature[0], 2)
+	for prop in city.props:
+		if prop[0] == "vending":
+			var turn: float = prop[2] * PI / 2
+			var front := (prop[1] as Vector3) + Vector3(0, 0, 0.6).rotated(Vector3.UP, turn)
+			# Some stand where nobody can get to them.
+			if city.node_position(city.node_at(front)).distance_to(front) < 1.8:
+				add_item("snack", "", "", front, 0.1).rotation.y = turn
 	for spot in spots.camera:
 		add_item("camera", "", "Take over the camera", spot, 1.5)
 	for i in city.lifts.size():
@@ -1581,6 +1593,10 @@ func usable(item: Item) -> bool:
 		"lift":
 			var which := int(item.id.get_slice(" ", 0))
 			return city.lift_waits(which) and (not " " in item.id or absf(city.lifts[which].at - item.position.y) > 1)
+		"snack":
+			# Only from the front, and not while you look at something else.
+			var way: Vector3 = player.eyes() - item.position
+			return way.dot(item.basis.z) > 0.2 and player.aim_way().dot((item.position + Vector3.UP * 1.1 - player.eyes()).normalized()) > 0.75
 		"bench": return player.guns.size() >= 2 and not player.guns[0].data.has("about") and not player.guns[1].data.has("about")
 	return true
 
@@ -1772,12 +1788,27 @@ func work(item: Item, who: Body, delta: float) -> void:
 	if item.worked >= item.hold:
 		_finish_item(item, who)
 
+## Whether the machine is empty now.
+func _buy_can(item: Item, who: Body) -> bool:
+	if pot < CAN or who != player:
+		Sfx.play("dry")
+		return false
+	pot -= CAN
+	Sfx.play("buy", item.position)
+	if randf() < KEEPS:
+		say("It keeps your money and hums", Color(1, 0.6, 0.7))
+		return false
+	player.heal(CAN_HEALS)
+	fx.burst(item.position + Vector3.UP, Color(0.4, 1, 0.9), 10)
+	item.clock += 1
+	return item.clock >= CANS
+
 func _finish_item(item: Item, who: Body) -> void:
 	var mine := who.side() == "diver"
 	var at: Vector3 = item.position
 	if who == player:
 		# A deal has a sound of its own, when it is made.
-		if item.kind != "idol":
+		if item.kind not in ["idol", "snack"]:
 			Sfx.play("chip" if item.kind == "chip" else "done_" + item.kind)
 	else:
 		Sfx.play("pickup", at)
@@ -1832,6 +1863,9 @@ func _finish_item(item: Item, who: Body) -> void:
 			item.worked = 0
 			cameras.take(item)
 			return
+		"snack":
+			if not _buy_can(item, who):
+				return
 		"market":
 			wait_for_release = true
 			trade.emit()

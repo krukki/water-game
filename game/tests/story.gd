@@ -702,6 +702,13 @@ func _go() -> void:
 					run.player.since_hurt = 1.0
 					await _play(2.0)
 					await _picture("bowl_%db" % (part * 100))
+			"snack":
+				# A vending machine that sells, and one that is empty.
+				_start()
+				run.pot = 40
+				_stand(_first("snack"), 1.6, 1.2)
+				await _play(0.5)
+				await _picture("snack")
 			"reload":
 				for id in ["glock", "deagle", "ak47", "shotgun"]:
 					_start()

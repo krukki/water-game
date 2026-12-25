@@ -83,6 +83,9 @@ func _settings(back: Callable) -> void:
 		Game.apply_settings()
 		if key == "view" and run:
 			run.eye.fov = value
+	var turn_sight := func(by: int):
+		settings.sight = Video.next(Data.CROSSHAIRS.keys(), settings.sight, by)
+		menu.refresh()
 	menu = Menu.open(root, "Settings", "", [
 		{text = "Video", note = "Resolution, gamma, quality and speed.", do = func(): _video(back)},
 		{text = Lang.t("Language: %s") % Lang.NAMES[Lang.now], do = func():
@@ -92,6 +95,7 @@ func _settings(back: Callable) -> void:
 			_settings(back)},
 		{text = "Mouse speed", slider = [0.2, 3.0, settings.mouse], do = set_to.call("mouse")},
 		{text = "Field of view", slider = [60.0, 110.0, settings.view], do = set_to.call("view")},
+		{text = "", say = func(): return Lang.t("Crosshair: %s") % Lang.t(Data.CROSSHAIRS[settings.sight][0]), hint = Callable(), turn = turn_sight, do = turn_sight.bind(1)},
 		{text = "Screen shake", slider = [0.0, 1.5, settings.shake], do = set_to.call("shake")},
 		{text = "Volume", slider = [0.0, 1.0, settings.volume], do = set_to.call("volume")},
 		{text = "Music", slider = [0.0, 1.0, settings.music], do = set_to.call("music")},
@@ -232,12 +236,12 @@ func ride(offer: Dictionary) -> void:
 	world = _sea(offer.get("depth", 1))
 	add_child(world)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	var words := Menu._label("%s\n%s" % [Board.title(offer), Board.details(offer)], 22, Color(0.8, 1, 0.97))
+	var words := Menu._label("%s\n%s\n\n%s" % [Board.title(offer), Board.details(offer), Lang.t(Board.TIPS.pick_random())], 22, Color(0.8, 1, 0.97))
 	Menu.outlined(words)
 	words.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	words.offset_left = 60
 	words.offset_right = -60
-	words.offset_top = -150
+	words.offset_top = -210
 	root.add_child(words)
 
 func breach(offer: Dictionary) -> void:

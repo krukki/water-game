@@ -96,6 +96,9 @@ const HACKS := {
 ## health, damage and what it is worth, so that a fight is as hard as it was.
 const CROWD := 1.8
 
+## What the lines of the crosshair may look like.
+const CROSSHAIRS := {cyan = ["Cyan", Color(0.2, 0.95, 1)], white = ["White", Color(1, 1, 1)], green = ["Green", Color(0.3, 1, 0.4)], yellow = ["Yellow", Color(1, 0.9, 0.2)], pink = ["Pink", Color(1, 0.35, 0.8)]}
+
 const ENEMIES := {
 	"scrapper": {name = "Scrapper", health = 45.0, speed = 7.6, damage = 12.0, reach = 1.9, every = 0.9, size = 1.0, glow = Color(1, 0.25, 0.3), surge = 6, salvage = 1},
 	"gunner": {name = "Gunner", health = 60.0, speed = 5.0, damage = 9.0, reach = 26.0, every = 1.5, size = 1.0, glow = Color(1, 0.75, 0.2), surge = 9, salvage = 2},

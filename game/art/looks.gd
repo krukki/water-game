@@ -45,6 +45,9 @@ static func item(kind: String, id: String) -> Node3D:
 				root.add_child(Models.make("lift_button", glow))
 		"core":
 			_loose(root, Models.make("core", glow), glow, 1.0)
+		"snack":
+			# The machine itself is part of the furniture.
+			pass
 		"dock", "hatch":
 			var arrow := MeshInstance3D.new()
 			var shape := CylinderMesh.new()

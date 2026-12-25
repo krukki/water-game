@@ -12,6 +12,7 @@ var last := Vector3.ZERO
 var wander := 0.0
 var pressed := false
 var careful := 0.0
+var errand: Item
 
 func _init(where: Run) -> void:
 	run = where
@@ -50,7 +51,11 @@ func play(delta: float) -> void:
 		if foe == null and me.health < me.max_health * 0.48 and not run.clock.broken():
 			doing = "resting"
 			return
-	var goal := run.errand_for(me)
+	# Between two chests that are equally near, it makes up its mind once.
+	var nearest := run.errand_for(me)
+	if errand == null or not is_instance_valid(errand) or errand.done or not run.usable(errand) or nearest == null or nearest.kind != errand.kind:
+		errand = nearest
+	var goal := errand
 	if goal == null:
 		doing = "waiting"
 		if run.boss and run.boss.alive:

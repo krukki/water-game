@@ -47,6 +47,10 @@ var low := 0.0
 var lean := 0.0
 var aiming := 0.0
 var dashes := 0
+## A jump or a click that comes a moment too early waits this long for its turn.
+const EARLY := 0.13
+var jump_kept := 0.0
+var click_kept := 0.0
 ## Where the last footstep was, in metres walked.
 var stepped := 0.0
 var beat_wait := 0.0
@@ -62,12 +66,22 @@ func _input(event: InputEvent) -> void:
 	if not human or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
-		var calm: float = 0.0022 * run.save.data.settings.mouse
-		turn_view(event.screen_relative * calm)
+		turn_view(event.screen_relative * mouse_calm())
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		click()
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		hold(posmod(held + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), guns.size()))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		_key(event.physical_keycode)
+
+## How far the view turns for each dot of the mouse. Less while you aim, as much as the picture is closer.
+func mouse_calm() -> float:
+	return 0.0022 * run.save.data.settings.mouse * (1 - gun().data.get("zoom", 0.24) * smoothstep(0, 1, aiming))
+
+## However short it is, a click fires once.
+func click() -> void:
+	click_kept = EARLY
+	gun().let_go = true
 
 func _key(key: Key) -> void:
 	if key >= KEY_1 and key <= KEY_7:
@@ -164,12 +178,16 @@ func tick(delta: float) -> void:
 		_play_puppet(delta)
 	else:
 		_walk(delta)
-		if controls.fire and stun <= 0:
+		click_kept -= delta
+		if (controls.fire or click_kept > 0) and stun <= 0:
 			var before := gun().streak
+			var rounds := gun().ammo
 			kick += gun().pull(run, self, eyes(), aim_way(), run.build, clampf(moved / 9, 0, 1) * (1 - 0.5 * low), aiming) * (1 - 0.25 * low)
 			if gun().streak != before:
 				run.fx.muzzle(self)
-		elif not controls.fire:
+			if gun().ammo < rounds or rounds == 0:
+				click_kept = 0
+		else:
 			gun().let_go = true
 	controls.jump = false
 	controls.dash = false
@@ -226,7 +244,9 @@ func _walk(delta: float) -> void:
 	var swimming := depth > 1.2
 	if on_floor or swimming:
 		jumps_left = int(build.of("jumps"))
-	if controls.jump and jumps_left > 0:
+	jump_kept = EARLY if controls.jump else jump_kept - delta
+	if jump_kept > 0 and jumps_left > 0:
+		jump_kept = 0
 		jumps_left -= 1
 		fall_speed = JUMP if on_floor or depth < 1.6 else STROKE
 		Sfx.play("swim" if swimming else "jump")
