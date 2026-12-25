@@ -65,7 +65,7 @@ func _go() -> void:
 				var mouth: Dictionary = each.mouths[0]
 				eye.position = mouth.at + Vector3.UP * 1.7 - Vector3(mouth.out.x, 0, mouth.out.y) * 1.5
 				eye.rotation = Vector3(0, atan2(-mouth.out.x, -mouth.out.y), 0)
-				for i in 30:
+				for i in 8 if quick else 30:
 					await get_tree().process_frame
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("res://../builds/pictures/t_%s.png" % each.kind)

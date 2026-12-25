@@ -672,6 +672,8 @@ func call_group_in(size: int, hunting: bool, around := Vector3.ZERO) -> void:
 		var place := _near(spot, 5)
 		if place.distance_to(player.place) < 12 or _in_sight(place):
 			place = _near(spot, 1)
+			if _in_sight(place):
+				place = spot
 		var enemy := spawn("eel" if water - place.y > 1.2 and rng.randf() < 0.3 else _pick_kind(), place)
 		enemy.hunting = hunting
 		enemy.awake = hunting
@@ -1525,7 +1527,7 @@ func _place_items() -> void:
 		var deal: String = Data.DEALS.keys()[rng.randi() % Data.DEALS.size()]
 		add_item("idol", deal, "%s: %s" % [Lang.t(Data.DEALS[deal].name), Lang.t(Data.DEALS[deal].about)], spot, 1.5)
 	var missing := Data.PETS.keys().filter(func(id): return id not in save.data.pets)
-	if missing:
+	if missing and spots.creature:
 		var pet: String = missing[rng.randi() % missing.size()]
 		add_item("creature", pet, Lang.t("Catch the %s") % Lang.t(Data.PETS[pet].name), spots.creature[0], 2)
 	for spot in spots.camera:

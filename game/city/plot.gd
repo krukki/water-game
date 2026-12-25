@@ -198,12 +198,13 @@ func put(kind: String, x: int, y: float, z: int, out := Vector2i(0, 1), size := 
 		city.raise(there, y, y + tall, "hidden")
 		city.props.append([kind, Vector3(there.position.x + there.size.x / 2.0, y, there.position.y + there.size.y / 2.0), turn_to(way(out)), extra + x + z * 3, there]))
 
-const TALL := {crate = 1.1, planter = 0.9, vending = 2.1, arcade = 1.9, shelf = 2.2, fridge = 2.0, tank_tall = 2.4, washer = 1.1, bed = 0.7, jukebox = 1.6, table = 0.8, sofa = 0.8, fish_tank = 2.0, mirror = 2.0}
-const LONG := {shelf = 2, bed = 2, sofa = 2, fish_tank = 3}
+const TALL := {crate = 1.1, planter = 0.9, vending = 2.1, arcade = 1.9, shelf = 2.2, fridge = 2.0, tank_tall = 2.4, washer = 1.1, bed = 0.7, jukebox = 1.6, table = 0.8, sofa = 0.8, fish_tank = 2.0, mirror = 2.0, van = 1.7, barrier = 1.1, scooter = 1.1}
+const LONG := {shelf = 2, bed = 2, sofa = 2, fish_tank = 3, van = 4, barrier = 2, scooter = 2}
+const DEEP := {van = 2}
 
 ## The same thing in several places: [x, z] or [x, z, height].
 func many(kind: String, spots: Array, out := Vector2i(0, 1)) -> void:
-	var size := Vector2i(LONG.get(kind, 1), 1)
+	var size := Vector2i(LONG.get(kind, 1), DEEP.get(kind, 1))
 	if out.x != 0:
 		size = Vector2i(size.y, size.x)
 	for spot in spots:

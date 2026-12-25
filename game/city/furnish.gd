@@ -7,7 +7,12 @@ const ROOM := 3
 ## Things that stand with their back to a wall.
 const AT_WALLS := ["vending", "crate", "planter", "arcade", "vending", "washer", "tank_tall", "crate"]
 
+## For checks that want to see the halls as they were drawn.
+static var bare := false
+
 static func fill(city: City) -> void:
+	if bare:
+		return
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash([city.number, "furniture"])
 	var keep_off := _keep_off(city)

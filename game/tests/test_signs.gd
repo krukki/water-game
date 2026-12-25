@@ -2,7 +2,7 @@ extends "res://tests/suite.gd"
 ## Every sign can be read: none hangs in front of another.
 
 const SETS := [["DOCKS", "REACTOR", "BAZAAR", "FOOD COURT"], ["ARCADE", "CLINIC", "THE SINK", "BATHHOUSE"], ["CARGO LOCK", "THE PIT", "NIGHT MARKET", "PUMPS"], ["STORES", "COOLING", "GUARD POST", "AQUARIUM"],
-	["THE BLOCK", "THE WELL", "SLAUGHTERHOUSE", "TRAM STOP"], ["THE STACK", "THE HOIST", "SALT CHURCH", "GREENHOUSE"], ["LOST CARGO", "LAUNDRY", "THEATRE"], ["CROSSING", "LUCKY LUNG", "SERVERS"]]
+	["THE BLOCK", "THE WELL", "SLAUGHTERHOUSE", "TRAM STOP"], ["THE STACK", "THE HOIST", "SALT CHURCH", "GREENHOUSE"], ["LOST CARGO", "LAUNDRY", "THEATRE"], ["CROSSING", "LUCKY LUNG", "SERVERS"], ["OVERPASS", "GARAGE", "TEA HOUSE"], ["ROOFTOPS", "CAPSULE INN", "CHOP SHOP"]]
 
 func test_no_sign_hides_another() -> void:
 	for i in SETS.size():

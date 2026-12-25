@@ -749,13 +749,19 @@ func _add_signs() -> void:
 		# A tall sign that you can read as you walk along the shops.
 		var blade := Lang.t(BLADES[(i * 5 + run.breach.number) % BLADES.size()])
 		var tall := blade.length() * 0.44 + 0.2
-		var at := face + side * (long / 2 + 0.3) * (1 if i % 2 else -1) + Vector3.UP * (4.25 - tall / 2) + out * 0.62
-		boards.box(at, sized.call(0.1, tall, 0.62), Color(0.10, 0.09, 0.15))
-		var rim := Sheet.new()
-		rim.box(at + out * 0.33, sized.call(0.12, tall, 0.05), Color.WHITE)
-		_neon(rim, colour)
-		for way in [-1, 1]:
-			words("\n".join(blade.split("")), at + side * way * 0.06, atan2(side.x * way, side.z * way), bright_of(second), 0.0068, BLADES[(i * 5 + run.breach.number) % BLADES.size()])
+		# On the side where nobody bumps into it: stairs may lead past a shop.
+		for way: int in ([1, -1] if i % 2 else [-1, 1]):
+			var at := face + side * (long / 2 + 0.3) * way + Vector3.UP * (4.25 - tall / 2) + out * 0.62
+			var low := at - Vector3.UP * (tall / 2 - 0.1)
+			if [-0.3, 0.0, 0.4, 0.8].any(func(off): return low.y - city.top_under(low + out * off) < 1.9 or low.y - city.top_under(low + out * off + side * 0.5) < 1.9 or low.y - city.top_under(low + out * off - side * 0.5) < 1.9):
+				continue
+			boards.box(at, sized.call(0.1, tall, 0.62), Color(0.10, 0.09, 0.15))
+			var rim := Sheet.new()
+			rim.box(at + out * 0.33, sized.call(0.12, tall, 0.05), Color.WHITE)
+			_neon(rim, colour)
+			for face_way in [-1, 1]:
+				words("\n".join(blade.split("")), at + side * face_way * 0.06, atan2(side.x * face_way, side.z * face_way), bright_of(second), 0.0068, BLADES[(i * 5 + run.breach.number) % BLADES.size()])
+			break
 		if not dark:
 			lamp(middle + out * 1.7 - Vector3.UP * 0.35, colour, 10, 3.4)
 			signs.append({at = middle, colour = colour})

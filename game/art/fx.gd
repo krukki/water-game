@@ -170,7 +170,7 @@ func step(delta: float, bolts: Array[Dictionary]) -> void:
 		# This close it would only fill the screen.
 		if eye and shot.at.distance_squared_to(eye.position) < 2.5:
 			continue
-		multimesh.set_instance_transform(count, Transform3D(Basis.looking_at(shot.way, Vector3.RIGHT) * Basis.from_scale(Vector3(0.13, 0.13, 0.55)), shot.at))
+		multimesh.set_instance_transform(count, Transform3D(Basis.looking_at(shot.way, Vector3.UP if absf(shot.way.y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(0.13, 0.13, 0.55)), shot.at))
 		multimesh.set_instance_color(count, shot.glow)
 		count += 1
 	multimesh.visible_instance_count = count
