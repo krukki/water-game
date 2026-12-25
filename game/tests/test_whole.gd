@@ -20,6 +20,8 @@ func test_whole_breaches_can_be_finished() -> void:
 			# What someone has with them by then.
 			offer.merge({depth = depth, carry = {chips = Data.CHIPS.keys().slice(0, 7 * (depth - 1)), blacks = [], deals = [], level = 11 * (depth - 1), surge = 0, pot = 300, health = 80,
 				guns = ["glock", "ak47", "shotgun"], held = 1, kills = 90, time = 700, banked = 0}})
+		if Dive.bosses(depth) > 1:
+			offer.also = [["static", "anchor", "kingfisher", "warden"][(first + i) % 4]]
 		run.setup(save, offer)
 		tree.root.add_child(run)
 		run.player.bot = Bot.new(run)
