@@ -123,10 +123,8 @@ var names := {}
 
 func _name(hall: int, taken: Array[Rect2]) -> void:
 	var middle := _middle(hall)
-	if knows(hall) == 1:
-		hud.write(self, middle + Vector2(0, hud.big(8)), "?", hud.big(24), DARK, 1)
-		return
-	var words: Array = Lang.t(run.city.halls[hall].name).split(" ")
+	var strange := knows(hall) == 1
+	var words: Array = "?".split(" ") if strange else Lang.t(run.city.halls[hall].name).split(" ")
 	var lines := [""]
 	for word: String in words:
 		if lines[-1] and lines[-1].length() + word.length() > 10:
@@ -151,6 +149,9 @@ func _name(hall: int, taken: Array[Rect2]) -> void:
 	middle = best.get_center()
 	taken.append(best)
 	names[hall] = [best, least]
+	if strange:
+		hud.write(self, middle + Vector2(0, hud.big(8)), "?", hud.big(24), DARK, 1)
+		return
 	for i in lines.size():
 		hud.write(self, middle + Vector2(0, hud.big(4) + (i - (lines.size() - 1) / 2.0) * hud.big(14)), lines[i], hud.big(13), Color(0.75, 0.93, 1, 0.8), 1)
 
