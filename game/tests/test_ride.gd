@@ -131,10 +131,9 @@ func test_the_plate_shows_your_numbers() -> void:
 	purse.live(0.1)
 	check(purse.counted < 100 and purse.counted > 40, "it counts")
 	for i in 60:
-		purse.live(0.1, true)
+		purse.live(0.1)
 	near(purse.counted, 40, "down to what is left")
 	near(purse.needle, 6, "the needle went over", 0.1)
-	near(purse.aside, 1, "it makes room for a menu")
 	purse.free()
 	var before := ""
 	for value in range(-10, 11):

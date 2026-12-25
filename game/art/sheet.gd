@@ -8,11 +8,20 @@ var c := PackedColorArray()
 
 ## Four corners in order around the face.
 func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, normal: Vector3, colour: Color, size := 3.0) -> void:
+	blend(a, b, d, e, normal, [colour, colour, colour, colour], size)
+
+## The same with a colour for each corner. flip: cuts it along the other diagonal.
+func blend(a: Vector3, b: Vector3, d: Vector3, e: Vector3, normal: Vector3, colours: Array, size := 3.0, flip := false) -> void:
 	var facing := (d - a).cross(b - a)
-	for p: Vector3 in ([a, b, d, a, d, e] if facing.dot(normal) > 0 else [a, d, b, a, e, d]):
+	var spots := [a, b, d, e]
+	var order := [1, 2, 3, 1, 3, 0] if flip else [0, 1, 2, 0, 2, 3]
+	if facing.dot(normal) <= 0:
+		order = [1, 3, 2, 1, 0, 3] if flip else [0, 2, 1, 0, 3, 2]
+	for i: int in order:
+		var p: Vector3 = spots[i]
 		v.append(p)
 		n.append(normal)
-		c.append(colour)
+		c.append(colours[i])
 		if absf(normal.y) > 0.5:
 			uv.append(Vector2(p.x, p.z) / size)
 		else:

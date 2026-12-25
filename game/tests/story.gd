@@ -59,6 +59,14 @@ func _play(seconds: float) -> void:
 		hands.move(DT)
 		await get_tree().process_frame
 
+## The same without drawing any of it.
+func _skip(seconds: float) -> void:
+	for i in ceili(seconds / DT):
+		run.step(DT)
+		hud._process(DT)
+		hud.card.step(DT)
+		hands.move(DT)
+
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, true).timeout
 
@@ -93,6 +101,8 @@ func _go() -> void:
 	# SAY=pt takes the pictures in Portuguese.
 	Lang.use(OS.get_environment("SAY") if OS.has_environment("SAY") else "en")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	if OS.has_environment("LOOK"):
+		Video.now = Video.PRESETS[OS.get_environment("LOOK")].duplicate()
 	for what in OS.get_cmdline_user_args():
 		match what:
 			"chest", "crate":
@@ -320,7 +330,7 @@ func _go() -> void:
 			"kinds":
 				# Each new enemy, close by and at work.
 				_start("data", {halls = ["BAZAAR"]})
-				run.hack_wait = 9999
+				run.hack_wait = 60
 				run.player.bot = Bot.new(run)
 				run.player.bot.idle = true
 				run.save.data.met = Data.ENEMIES.keys()
@@ -543,6 +553,24 @@ func _go() -> void:
 				run.ring_alarm(run.player.place, "A camera saw you", [5, 4])
 				await _play(1.1)
 				await _picture("alarm_0")
+				# Everything at once at the top: the alarm, a place to hold, and a boss.
+				run.guard_spot = run.player.place
+				run.guard_left = 28
+				await _play(0.1)
+				await _picture("alarm_hold")
+				run.wake_boss()
+				run.boss.awake = true
+				await _play(0.1)
+				await _picture("alarm_boss")
+				# And with the eyes of an enemy.
+				run.possess(run.spawn("gunner", run.city.walk(run.player.place, run.player.facing() * 4)))
+				run.black.overclock = 3.0
+				await _play(0.2)
+				await _picture("alarm_possess")
+				run.release()
+				run.black.overclock = 0.0
+				run.guard_left = 0
+				run.boss.awake = false
 				_stand(_first("relay"), 2.2, 1.2)
 				run.player.controls.use = true
 				await _play(2.1)
@@ -599,6 +627,60 @@ func _go() -> void:
 				run.player.controls.move = Vector2.ZERO
 				await _play(10.6)
 				await _picture("gun_11")
+			"display":
+				# What the display shows in a fight.
+				_start()
+				run.player.max_health = 9999
+				run.player.health = 9999
+				for id in ["ricochet", "contagion", "contagion", "hollow_point"]:
+					run.take_chip(id)
+				hud.card.queue.clear()
+				_skip(6)
+				var me := run.player
+				var spots := range(run.city.count()).map(func(i): return run.city.node_position(i)).filter(func(at): return at.y == 0 and at.distance_to(run.city.dock) > 20 and run.city.ray(at + Vector3.UP * 1.6, Vector3.RIGHT, 20).distance > 13)
+				me.place = spots[spots.size() / 2]
+				me.look_at_point(me.place + Vector3(10, 1.4, 0))
+				var foes := []
+				for i in 3:
+					foes.append(run.spawn(["scrapper", "gunner", "scrapper"][i], run.city.nodes[run.city.node_at(me.place + Vector3(7 + i * 2, 0, i * 2 - 2))]))
+				me.look_at_point(foes[1].chest())
+				me.gun().ammo = 9
+				_skip(0.25)
+				await _play(0.05)
+				foes[1].hurt(foes[1].max_health * 0.4, me)
+				run.on_hurt(me, foes[0], 1500, false)
+				run.fx.wound(me.place + Vector3(-5, 0, 4), 0.06)
+				run.hack_wait = 4
+				run.possess_wait = 9
+				run.surge = run.surge_needed() * 0.6
+				await _play(0.08)
+				await _picture("display_0")
+				for i in 5:
+					me.look_at_point(foes[1].chest())
+					await _play(0.02)
+				run._take_gun("shotgun")
+				me.gun().ammo = 1
+				run.possess_wait = 0
+				run.say("The market hears you", Color(1, 0.6, 0.4))
+				run.alarm_left = 20
+				run.alarm_waves.append({left = 7.0, size = 2, at = me.place})
+				_skip(0.25)
+				await _play(0.05)
+				await _picture("display_1")
+				for id in ["launcher", "harpoon", "ak47"]:
+					run._take_gun(id)
+					me.gun().ammo = maxi(1, me.gun().most / 2)
+					_skip(0.35)
+					await _play(0.05)
+					await _picture("display_" + id)
+				me.gun().reloading = me.gun().data.reload * 0.6
+				run.wake_boss()
+				run.boss.health *= 0.7
+				_skip(0.25)
+				await _play(0.05)
+				run.boss.health *= 0.7
+				await _play(0.15)
+				await _picture("display_boss")
 			"qualities":
 				# The same places with each quality of the video menu, switched while the game runs.
 				_start()
@@ -638,6 +720,62 @@ func _go() -> void:
 					run.player.since_hurt = 1.0
 					await _play(2.0)
 					await _picture("bowl_%db" % (part * 100))
+			"snack":
+				# A vending machine that sells, and one that is empty.
+				_start()
+				run.pot = 40
+				_stand(_first("snack"), 1.6, 1.2)
+				await _play(0.5)
+				await _picture("snack")
+			"readme":
+				# The fights that the README shows: hall, boss, where you stand, where you look, and who is with them.
+				for scene: Array in [
+					["warden", "FOOD COURT", "warden", Vector3(14, 0, 21), Vector3(13.4, 0, 13), [["scrapper", 11.2, 15.6], ["gunner", 17.2, 14.5], ["scrapper", 9.0, 12.5]], "deagle", false],
+					["anchor", "BAZAAR", "anchor", Vector3(16, 0, 12.5), Vector3(23, 0, 12.5), [["gunner", 24.5, 10.8], ["mine_crab", 20.5, 13.9]], "shotgun", false],
+					["shooting", "FOOD COURT", "static", Vector3(14, 0, 21), Vector3(13, 0, 13.5), [["scrapper", 13.0, 16.8], ["gunner", 9.5, 14.5], ["scrapper", 16.5, 14.0], ["gunner", 19.0, 15.0]], "ak47", true],
+				]:
+					_start("data", {halls = [scene[1]], boss = scene[2]})
+					var hall: String = scene[1]
+					run.save.data.met = Data.ENEMIES.keys()
+					run.pot = 118
+					run.level = 6
+					run.player.guns = [Gun.new(Data.gun(scene[6])), Gun.new(Data.gun("glock"))] as Array[Gun]
+					run.player.held = 0
+					run.player.place = run.city.node_position(run.city.node_at(run.city.spot_in(hall, scene[3])))
+					run.player.position = run.player.place
+					for each: Array in scene[5]:
+						var one := run.spawn(each[0], run.city.node_position(run.city.node_at(run.city.spot_in(hall, Vector3(each[1], 0, each[2])))))
+						one.speed = 0.0
+						one.turn_to(run.player.place)
+					var aim_at: Vector3 = run.city.spot_in(hall, scene[4]) + Vector3.UP * 1.6
+					if scene[0] != "shooting":
+						run.wake_boss()
+						run.boss.place = run.city.node_position(run.city.node_at(run.city.spot_in(hall, scene[4])))
+						run.boss.position = run.boss.place
+						run.boss.speed = 0.0
+						run.boss.health *= 0.8
+					run.player.look_at_point(aim_at)
+					_skip(4.2 if run.boss else 0.5)
+					await _play(0.2)
+					run.player.health = run.player.max_health * 0.74
+					run.player.look_at_point(aim_at)
+					run.player.controls.fire = scene[7]
+					await _play(DT * 2)
+					await _picture("readme_" + scene[0])
+					run.player.controls.fire = false
+			"flash":
+				# How much of the target each gun hides as it fires, from the hip and aimed.
+				_start()
+				for id: String in Data.GUNS:
+					run.player.guns = [Gun.new(Data.gun(id))] as Array[Gun]
+					run.player.held = 0
+					for aimed in [false, true]:
+						run.player.controls.aim = aimed
+						_skip(1.5)
+						run.player.controls.fire = true
+						await _play(DT * 2)
+						run.player.controls.fire = false
+						await _picture("flash_%s%s" % [id, "_aim" if aimed else ""])
 			"reload":
 				for id in ["glock", "deagle", "ak47", "shotgun"]:
 					_start()

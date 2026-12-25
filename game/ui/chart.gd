@@ -102,6 +102,8 @@ func _draw() -> void:
 				var known := knows(shell.hall) == 2
 				_shape(shell, line if round == 0 else 0, (INK if known else DARK) if round == 0 else (SEEN if known else Color(0.03, 0.05, 0.09)))
 	var taken := _signs()
+	# Your own arrow lies on top of everything.
+	taken.append(Rect2(at(run.player.place), Vector2.ZERO).grow(hud.big(15)))
 	for i in run.city.halls.size():
 		if knows(i) > 0:
 			_name(i, taken)
@@ -116,12 +118,13 @@ func _middle(hall: int) -> Vector2:
 				box = one if box.size == Vector2.ZERO else box.merge(one)
 	return box.get_center()
 
+## Where the name of each hall stands, and how much of it something else covers.
+var names := {}
+
 func _name(hall: int, taken: Array[Rect2]) -> void:
 	var middle := _middle(hall)
-	if knows(hall) == 1:
-		hud.write(self, middle + Vector2(0, hud.big(8)), "?", hud.big(24), DARK, 1)
-		return
-	var words: Array = Lang.t(run.city.halls[hall].name).split(" ")
+	var strange := knows(hall) == 1
+	var words: Array = "?".split(" ") if strange else Lang.t(run.city.halls[hall].name).split(" ")
 	var lines := [""]
 	for word: String in words:
 		if lines[-1] and lines[-1].length() + word.length() > 10:
@@ -132,12 +135,23 @@ func _name(hall: int, taken: Array[Rect2]) -> void:
 	for line in lines:
 		wide = maxf(wide, hud.font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, hud.big(13)).x)
 	var tall := lines.size() * hud.big(14)
-	# Over or under the signs, not behind them.
-	for step: int in [0, 1, -1, 2, -2, 3, -3]:
-		var there := middle + Vector2(0, step * hud.big(12))
-		if step == 3 or not taken.any(func(sign): return sign.intersects(Rect2(there - Vector2(wide, tall) / 2, Vector2(wide, tall)))):
-			middle = there
-			break
+	# Over or under the signs, not behind them. Where nothing is free, as little as possible is hidden.
+	var least := INF
+	var best := Rect2()
+	for step: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]:
+		var there := Rect2(middle + Vector2(0, step * hud.big(12)) - Vector2(wide, tall) / 2, Vector2(wide, tall))
+		var hidden := 0.0
+		for each in taken:
+			hidden += each.intersection(there).get_area()
+		if hidden < least:
+			least = hidden
+			best = there
+	middle = best.get_center()
+	taken.append(best)
+	names[hall] = [best, least]
+	if strange:
+		hud.write(self, middle + Vector2(0, hud.big(8)), "?", hud.big(24), DARK, 1)
+		return
 	for i in lines.size():
 		hud.write(self, middle + Vector2(0, hud.big(4) + (i - (lines.size() - 1) / 2.0) * hud.big(14)), lines[i], hud.big(13), Color(0.75, 0.93, 1, 0.8), 1)
 
@@ -161,18 +175,21 @@ func _signs() -> Array[Rect2]:
 	var dot := maxf(1, roundf(size.y / 420.0))
 	var named := []
 	var taken: Array[Rect2] = []
+	var arrows: Array[Rect2] = []
 	for each in signs():
 		var there := _clear(at(each[1]), taken)
 		draw_circle(there, hud.big(12), Color(0.02, 0.025, 0.07, 0.92))
 		draw_arc(there, hud.big(12), 0, TAU, 28, each[2], hud.big(1.5), true)
 		hud.dots(self, SIGNS[each[0]], there, dot, each[2])
-		_level(there, each[1], each[2])
+		if _level(there, each[1], each[2]):
+			arrows.append(Rect2(there + hud.big(12) * Vector2(1, -1), hud.big(12) * Vector2(1, 2)))
 		if not named.any(func(one): return one[0] == each[0]):
 			named.append(each)
 	for goal in run.goals():
 		var there := _clear(at(goal.at), taken)
 		hud.diamond(self, there, hud.big(9) + sin(run.clock.left * 4) * hud.big(1), Hud.GOLD if goal.ready else Color(Hud.GOLD, 0.6), goal.ready)
-		_level(there, goal.at - Vector3.UP * 1.6, Hud.GOLD)
+		if _level(there, goal.at - Vector3.UP * 1.6, Hud.GOLD):
+			arrows.append(Rect2(there + hud.big(12) * Vector2(1, -1), hud.big(12) * Vector2(1, 2)))
 	# What the signs mean, along the bottom.
 	var x := 252.0
 	var y := 588.0
@@ -181,7 +198,7 @@ func _signs() -> Array[Rect2]:
 	for each in named:
 		hud.dots(self, SIGNS[each[0]], hud.spot(x + 7, y - 5), maxf(1, roundf(size.y / 540.0)), each[2])
 		x += 18 + hud.write(self, hud.spot(x + 18, y), Lang.t(each[3]), hud.big(13), Hud.SOFT) * 1280 / size.x + 16
-	return taken
+	return taken + arrows
 
 ## Signs that would cover each other move aside a little.
 func _clear(there: Vector2, taken: Array[Rect2]) -> Vector2:
@@ -195,14 +212,15 @@ func _clear(there: Vector2, taken: Array[Rect2]) -> Vector2:
 	return there
 
 ## A small arrow says that something is on another floor.
-func _level(there: Vector2, place: Vector3, ink: Color) -> void:
+func _level(there: Vector2, place: Vector3, ink: Color) -> bool:
 	var gap := place.y - run.player.place.y
 	if absf(gap) < 2.5:
-		return
+		return false
 	var way := -1 if gap > 0 else 1
 	var tip := there + Vector2(hud.big(17), way * hud.big(5))
 	var points := PackedVector2Array([tip, tip + Vector2(-hud.big(5), -way * hud.big(8)), tip + Vector2(hud.big(5), -way * hud.big(8))])
 	draw_colored_polygon(points, ink)
+	return true
 
 func _you() -> void:
 	var there := at(run.player.place)

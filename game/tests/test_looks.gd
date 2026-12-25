@@ -301,3 +301,32 @@ func test_your_ghost_looks_like_you() -> void:
 	same(ghost.look.kind, "hero", "the model")
 	check(ghost.look.joints.helmet_octopus.visible, "the helmet")
 	run.free()
+
+## The power of a number that is a hair below zero is no number at all. The glow makes a white sun out of such a dot.
+func test_no_shader_takes_the_power_of_less_than_nothing() -> void:
+	var risky := RegEx.create_from_string("\\b(pow|sqrt)\\((?!max\\(|clamp\\(|turn,)[^\\n]*;")
+	for folder in ["art", "house", "ui", "run", "core"]:
+		for file in DirAccess.get_files_at("res://" + folder):
+			if not file.ends_with(".gd"):
+				continue
+			var code := FileAccess.get_file_as_string("res://%s/%s" % [folder, file])
+			for part in code.split("\"\n"):
+				var from := part.find("shader_type")
+				if from < 0:
+					continue
+				for hit in risky.search_all(part.substr(from).split("\n}\"")[0]):
+					check(false, "%s: %s" % [file, hit.get_string()])
+
+## A hit shows as long on a fast computer as on a slow one, and does not flood the screen when someone large stands close.
+func test_the_flash_of_a_hit_is_short_and_soft_close_by() -> void:
+	for rate: int in [30, 60, 144]:
+		var rig := Looks.figure("scrapper", Color.RED, Color.RED, 1.0)
+		rig.hurt()
+		var left := 0.0
+		while rig.flash > 0 and left < 1:
+			rig.pose(1.0 / rate)
+			left += 1.0 / rate
+		check(left >= 0.059 and left < 0.1, "at %d frames: %.3f s" % [rate, left])
+		same(rig.meshes[0].material_overlay, rig.edge, "and then it is as before")
+		rig.free()
+	same(Paint.flash().distance_fade_mode, BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA, "weaker close by")

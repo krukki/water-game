@@ -614,3 +614,25 @@ A friend of the owner has a weak computer. The owner asked for video settings, a
 - `game/core/video.gd` holds all qualities and what belongs to them
 - `tests/weight.tscn` measures how heavy the game is
 - `--hands` walks through the video menu with real keys
+
+## 25. Refined: display, light, market and fair play
+
+The owner asked for a night of refining: better display and light, more cyberpunk and still fast, the geometry of the whole market checked, more halls and tunnels, bugs found, and small things only at the end. The fishbowl and the colours stay. The plan with every step is `docs/superpowers/plans/2026-12-25-refining.md`.
+
+| Topic | What was built |
+|---|---|
+| Display | Everything around the bowl is new. One shape for all panels, rounds as an arc beside the crosshair, a crosshair for each kind of gun, arcs that show where a hit came from, abilities as cells that fill up again, surge as an arc around the bowl |
+| Room to see | The flash of a gun is small, and the trail of your bullet is thin in front of your eyes. Whoever is hit close by glows only a little. A boss in front of you has no sign on its head |
+| Light | Dark between the lamps, light at doors, stairs and goals. Wet floors with puddles that mirror the neon |
+| Street | Adverts that move, arrows on the floor, tubes of light that fail now and then, steam and loose wires |
+| Market | 36 halls and 34 kinds of tunnel, with more ways between the upper floors |
+| Stairs | Every flight can be walked on every line, up and down. Nothing stands in a doorway. You duck by yourself where a round wall leans over you |
+| Speed | Only what you can see is drawn. Markets are freed when you leave them |
+| Fair play | Nothing hits you that you could not have seen or avoided. Several Welders heal a boss no faster than one |
+| Guns | The gun you already have becomes salvage. Crates do not hold one that you have. A gun made of two is never lost by accident |
+| Small things | Presses a moment too early still count, a calmer mouse while you aim, cans from vending machines, a tip on the way, colours for the crosshair |
+
+**How it is kept in order**
+
+- `tests/test_stairs.gd`, `test_doorways.gd`, `test_fair.gd`, `test_memory.gd`, `test_sight.gd`, `test_signs.gd`, `test_small.gd` and `test_soak.gd`
+- `tests/story.tscn -- readme` takes the pictures of fights for the README

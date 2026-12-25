@@ -12,6 +12,8 @@ var last := Vector3.ZERO
 var wander := 0.0
 var pressed := false
 var careful := 0.0
+var errand: Item
+var decided := 0.0
 
 func _init(where: Run) -> void:
 	run = where
@@ -39,7 +41,7 @@ func play(delta: float) -> void:
 			run.order_crew()
 			run.use_power()
 	if run.turrets.is_empty() and foe and foe.place.distance_to(me.place) < 16:
-		run.place_turret(me.place + me.facing())
+		run.place_turret(run.in_front(me.place, me.facing(), 1))
 	if not tough:
 		# Give ground to whoever is close, and rest when hurt, like a careful person.
 		if foe and foe.place.distance_to(me.place) < 9:
@@ -50,27 +52,25 @@ func play(delta: float) -> void:
 		if foe == null and me.health < me.max_health * 0.48 and not run.clock.broken():
 			doing = "resting"
 			return
-	var goal := _errand()
+	# Between two things that are equally near, it makes up its mind, and only thinks again after a while.
+	var nearest := run.errand_for(me)
+	decided += delta
+	if errand == null or not is_instance_valid(errand) or errand.done or not run.usable(errand) or nearest == null or (nearest.kind != errand.kind and (decided > 20 or nearest.kind == "dock")):
+		errand = nearest
+		decided = 0
+	var goal := errand
 	if goal == null:
 		doing = "waiting"
 		if run.boss and run.boss.alive:
 			doing = "fighting the boss"
-			_go(run.boss.place, delta, 13)
+			_go(run.boss.place, delta, 13.0 if run.city.sees(me.eyes(), run.boss.chest()) else 1.5)
 		elif run.guard_spot != Vector3.ZERO:
 			_go(run.guard_spot, delta, 4)
 		return
 	doing = goal.label
 	if _go(goal.position, delta, 1.7):
+		me.look_at_point(goal.position + Vector3.UP * 0.6)
 		me.controls.use = goal.kind not in Item.QUICK or not run.used_last
-
-## It finishes what it set out for. Otherwise it walks to and fro between two chests that are equally far.
-var chosen: Item
-func _errand() -> Item:
-	var next := run.errand_for(run.player)
-	if next and next.kind == "chest" and is_instance_valid(chosen) and chosen in run.items and chosen.kind == "chest" and not chosen.done and chosen.position.distance_to(run.player.place) < 60:
-		return chosen
-	chosen = next
-	return next
 
 func _nearest_foe() -> Body:
 	var best: Body = null

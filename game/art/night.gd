@@ -14,7 +14,7 @@ static func air(fog: Color, ambient: Color, damp := false) -> Environment:
 	made.background_color = fog * 0.3
 	made.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	made.ambient_light_color = ambient
-	made.ambient_light_energy = 0.24
+	made.ambient_light_energy = 0.19
 	made.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	made.glow_intensity = 0.6
 	made.glow_strength = 1.1
@@ -25,7 +25,9 @@ static func air(fog: Color, ambient: Color, damp := false) -> Environment:
 	made.fog_light_color = fog * 0.6
 	made.ssr_max_steps = 40
 	made.adjustment_enabled = true
-	made.adjustment_saturation = 1.1
+	made.adjustment_saturation = 1.08
+	# Black stays black, so that the neon counts.
+	made.adjustment_contrast = 1.14
 	Video.dress(made, damp)
 	return made
 

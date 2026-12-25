@@ -29,9 +29,9 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform float reach = 5.5;
 void fragment() {
-	float soft = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.6);
+	float soft = pow(max(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0), 1.6);
 	float dust = 0.8 + 0.2 * sin(UV.x * 40.0 + TIME) * sin(UV.y * 23.0 - TIME * 3.0);
-	ALBEDO = vec3(1.0, 0.92, 0.68) * soft * dust * pow(1.0 - UV.y, 2.0) * exp(-length(VERTEX) / reach) * 0.55;
+	ALBEDO = vec3(1.0, 0.92, 0.68) * soft * dust * pow(max(1.0 - UV.y, 0.0), 2.0) * exp(-length(VERTEX) / reach) * 0.55;
 	ALPHA = 1.0;
 }"
 

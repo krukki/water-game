@@ -157,8 +157,12 @@ func step(delta: float) -> void:
 	_step_camera(delta)
 	near = _nearest(place)
 	prompt.text = "" if near == "" or not free else ("[E] %s" % Lang.t(STATIONS[near].name) if _open(near) else Lang.t("[E] Repair the %s   %d salvage") % [Lang.t(Data.ROOMS[near].name).to_lower(), Data.ROOMS[near].cost])
+	# Every menu says how much you have.
+	purse.visible = menu == null
+	if purse.visible:
+		# What you paid in a menu is counted down once you see the plate again.
+		purse.live(delta)
 	view.tick(delta, scene, eye.position)
-	purse.live(delta, menu != null and is_instance_valid(menu))
 	bubbles -= delta
 	if bubbles < 0:
 		bubbles = randf_range(4, 11)
@@ -422,7 +426,7 @@ func _open_menu(id: String) -> void:
 								data.team.pop_front()
 							data.team.append(member)
 						_changed("crew")})
-			_show("Crew quarters", Lang.t("%d can come with you. They never die for good. You have %d salvage.") % [room, data.salvage], rows)
+			_show("Crew quarters", Lang.t("Up to %d can come with you. They never die for good. You have %d salvage.") % [room, data.salvage], rows)
 
 ## First the guns, then everything for one of them.
 func _bench(gun: String) -> void:

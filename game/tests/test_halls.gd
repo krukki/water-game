@@ -1,7 +1,7 @@
 extends "res://tests/suite.gd"
 
-## Every hall once, the way it was drawn.
-var drawn := {}
+## Every hall once, the way it was drawn. Static: every test gets a suite of its own.
+static var drawn := {}
 
 func hall(name: String) -> City:
 	if not drawn.has(name):
@@ -26,8 +26,10 @@ func test_you_can_walk_everywhere_in_every_hall() -> void:
 					continue
 				all += 1
 				if city.home[node] < 0:
-					lost += 1
-					where = at
+					# Behind the counters of the alleys only their owners fit.
+					if not city.shells.any(func(each): return each.kind == "tunnel" and City.within(each, at + Vector3.UP) > 0):
+						lost += 1
+						where = at
 				else:
 					walked[roundi(at.y)] = walked.get(roundi(at.y), 0) + 1
 		check(lost <= 3, "%s: %d of %d places cannot be reached, one is %s" % [name, lost, all, _local(city, name, where)])
@@ -105,3 +107,17 @@ func test_nobody_falls_off_the_side_of_the_stairs() -> void:
 	place.y = city.top_under(place + Vector3.UP * 8.3)
 	check(place.y > 6.5 and place.y < 8.5, "stands on the flight, at %.1f" % place.y)
 	near(city.walk(place, Vector3(-1, 0, 0)).x, place.x, "the handrail holds")
+
+## Wide floors have something to hide behind, and it always stands somewhere else.
+func test_bare_floors_are_furnished() -> void:
+	for name in ["REACTOR", "ARCADE", "THE PIT", "CLINIC"]:
+		var city := hall(name)
+		var which := city.halls.find(city.hall(name))
+		var bare := 0
+		for node in city.count():
+			var at := city.nodes[node]
+			if at.y == City.UP and city.hall_at(at + Vector3.UP) == which and Furnish._open(city, int(at.x) - 5, int(at.z) - 5, 11, 11, at.y):
+				bare += 1
+		check(bare < 12, "%s: %d places upstairs with nothing around them" % [name, bare])
+	check(City.new(3).props != City.new(4).props, "another market, other things")
+	same(City.new(3).props.map(func(p): return [p[0], p[1]]), City.new(3).props.map(func(p): return [p[0], p[1]]), "the same market, the same things")

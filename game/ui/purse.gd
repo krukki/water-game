@@ -30,8 +30,6 @@ var haste := 0.0
 ## The last thing you got or paid, and how long you still see it.
 var change := 0
 var change_left := 0.0
-## 0 lies at the left. A menu needs that place, so with one open it goes to the right, up to 1.
-var aside := 0.0
 var font: Font
 var started := false
 
@@ -55,15 +53,14 @@ func tell(data: Dictionary) -> void:
 		needle = reputation
 	queue_redraw()
 
-func live(delta: float, menu_open := false) -> void:
-	var before := [roundi(counted), snappedf(needle, 0.02), snappedf(turn, 0.05), snappedf(aside, 0.002), change_left > 0]
+func live(delta: float) -> void:
+	var before := [roundi(counted), snappedf(needle, 0.02), snappedf(turn, 0.05), change_left > 0]
 	counted = move_toward(counted, salvage, delta * maxf(30, absf(salvage - counted) * 5))
 	needle = lerpf(needle, reputation, minf(1, delta * 5))
 	haste = maxf(0, haste - delta * 6)
 	turn = fposmod(turn + (0.25 + haste) * delta, TAU)
 	change_left = maxf(0, change_left - delta)
-	aside = move_toward(aside, 1.0 if menu_open else 0.0, delta * 4)
-	if change_left > 0 or before != [roundi(counted), snappedf(needle, 0.02), snappedf(turn, 0.05), snappedf(aside, 0.002), false]:
+	if change_left > 0 or before != [roundi(counted), snappedf(needle, 0.02), snappedf(turn, 0.05), false]:
 		queue_redraw()
 
 ## What the other divers call you.
@@ -85,7 +82,7 @@ func _draw() -> void:
 ## on: whatever can be drawn on, so that a test can look at it as well.
 func paint(on: Object, screen: Vector2) -> void:
 	var one := screen.y / 720.0
-	var from := (REST * one).lerp(Vector2(screen.x - (REST.x + SIZE.x) * one, REST.y * one), smoothstep(0, 1, aside))
+	var from := REST * one
 	var at := func(x: float, y: float) -> Vector2: return from + Vector2(x, y) * one
 	var points := func(all: Array) -> PackedVector2Array: return PackedVector2Array(all.map(func(p): return at.call(p[0], p[1])))
 	# The plate starts behind the window. Its corners are cut like steel.

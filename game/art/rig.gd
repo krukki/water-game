@@ -35,7 +35,8 @@ var raised := 0.0
 var swing := 0.0
 var kick := 0.0
 var jolt := 0.0
-var flash := 0
+## Seconds that a hit still shows, as long on a fast computer as on a slow one.
+var flash := 0.0
 var edge: Material
 ## A lamp that lights up once, for whoever carries a mine.
 var blink := 0.0
@@ -93,7 +94,7 @@ func recoil() -> void:
 
 func hurt(from_way := 0.0) -> void:
 	jolt = 1
-	flash = 4
+	flash = 0.06
 	fall_way = -1.0 if from_way < 0 else 1.0
 	for each in meshes:
 		each.material_overlay = Paint.flash()
@@ -101,8 +102,8 @@ func hurt(from_way := 0.0) -> void:
 func pose(delta: float) -> void:
 	clock += delta
 	if flash > 0:
-		flash -= 1
-		if flash == 0:
+		flash -= delta
+		if flash <= 0:
 			for each in meshes:
 				each.material_overlay = edge
 	raised = move_toward(raised, 1.0 if raising else 0.0, delta * 5)

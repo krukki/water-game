@@ -96,14 +96,16 @@ func _fight(delta: float) -> void:
 		if wait <= 0:
 			wait = every * run.rng.randf_range(0.9, 1.2)
 			look.strike()
-			target.hurt(damage, self)
-			# Nobody is left when that was the end of them.
-			if target and target.alive and target.wet() and run.rng.randf() < 0.35:
-				target.stun = maxf(target.stun, 0.35)
-				run.fx.burst(target.chest(), glow, 8)
+			# The bite may end it all, and then there is no target any more.
+			var prey := target
+			prey.hurt(damage, self)
+			if prey.alive and prey.wet() and run.rng.randf() < 0.35:
+				prey.stun = maxf(prey.stun, 0.35)
+				run.fx.burst(prey.chest(), glow, 8)
 				Sfx.play("zap", position, 0.6)
 			Sfx.play("eel_bite", position)
 		return
+	wait = maxf(wait, READY)
 	step_along(way.normalized(), delta)
 
 func pace() -> float:

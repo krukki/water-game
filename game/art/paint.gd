@@ -79,6 +79,10 @@ static func flash() -> StandardMaterial3D:
 		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		paint.albedo_color = Color(1, 0.85, 0.75, 0.45)
+		# Weaker close by: someone large would flood the whole screen with it at every bullet.
+		paint.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		paint.distance_fade_min_distance = 0.0
+		paint.distance_fade_max_distance = 7.0
 		kept.flash = paint
 	return kept.flash
 

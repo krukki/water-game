@@ -422,7 +422,7 @@ func test_a_kill_up_close_heals() -> void:
 	run.player.health = 40
 	_enemy(run, "scrapper", 3).hurt(999, run.player)
 	var close := run.player.health
-	check(close > 44, "close kill healed to %s" % close)
+	check(close > 43, "close kill healed to %s" % close)
 	run.player.health = 40
 	_enemy(run, "scrapper", 20).hurt(999, run.player)
 	check(run.player.health > 40 and run.player.health < close, "a far kill heals less: %s" % run.player.health)

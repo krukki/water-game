@@ -13,6 +13,13 @@ signal docked
 
 ## What a rescued prisoner is worth.
 const RESCUE := 60
+## A can from a vending machine: what it costs, how much it heals, how many there are, and how often it keeps your money.
+const CAN := 10
+const CAN_HEALS := 14.0
+const CANS := 2
+const KEEPS := 0.12
+## What a gun is worth that you have already.
+const SPARE := 15.0
 const BOUNTY := 80
 ## How much health each of two bosses has, of what it would have alone.
 const TOGETHER := 0.65
@@ -31,6 +38,8 @@ var clock := Clock.new()
 var rng := RandomNumberGenerator.new()
 var build: Build
 var fx: Fx
+## What is drawn, and what is behind a wall.
+var sight: Sight
 var loot := Loot.new()
 var cameras: Cameras
 var market: Market
@@ -154,6 +163,7 @@ func setup(from: Save, what: Dictionary) -> void:
 	add_child(fx)
 	add_child(loot)
 	cameras = Cameras.new(self)
+	sight = Sight.new(self)
 	black = Black.new(self)
 	joined_at = what.get("elapsed", 0.0)
 	clock.left -= joined_at
@@ -283,6 +293,7 @@ func step(delta: float) -> void:
 	_tick_fallen(delta)
 	_move_things(delta)
 	_move_eye(delta)
+	sight.tick(delta)
 	fx.step(delta, bolts)
 
 ## The map only shows the halls you have been in.
@@ -388,6 +399,8 @@ func rest_of(body: Body) -> float:
 	var far := gap.length()
 	if far < 7 or body == player:
 		return 0.0
+	if not body.visible:
+		return 0.4
 	if gap.dot(eye_way) < far * eye_edge:
 		return 0.25
 	return 0.0 if far < 28 else (0.03 if far < 45 else 0.06)
@@ -663,9 +676,12 @@ func _hidden_spot(middle: Vector3) -> Vector3:
 		var node := rng.randi() % city.count()
 		var place := city.node_position(node)
 		var gap := place.distance_to(middle)
-		if gap > 14 and gap < 40 and city.home[node] > 6 and place.y > -0.1 and not city.sees(place + Vector3.UP * 1.5, player.eyes()):
+		if gap > 14 and gap < 40 and city.home[node] > 6 and place.y > -0.1 and place.distance_to(player.place) > 14 and not _in_sight(place):
 			return place
 	return Vector3.ZERO
+
+func _in_sight(place: Vector3) -> bool:
+	return city.sees(place + Vector3.UP * 1.5, player.eyes()) or city.sees(place + Vector3.UP * 0.6, player.eyes())
 
 func call_group_in(size: int, hunting: bool, around := Vector3.ZERO) -> void:
 	var alive := bodies.filter(func(b): return b is Enemy).size()
@@ -674,6 +690,10 @@ func call_group_in(size: int, hunting: bool, around := Vector3.ZERO) -> void:
 		return
 	for i in mini(_crowd(size), MOST_BODIES - alive):
 		var place := _near(spot, 5)
+		if place.distance_to(player.place) < 12 or _in_sight(place):
+			place = _near(spot, 1)
+			if _in_sight(place):
+				place = spot
 		var enemy := spawn("eel" if water - place.y > 1.2 and rng.randf() < 0.3 else _pick_kind(), place)
 		enemy.hunting = hunting
 		enemy.awake = hunting
@@ -721,7 +741,8 @@ func bullet(who: Body, from: Vector3, way: Vector3, gun: Gun, with: Build) -> vo
 			if struck.size() == through:
 				end = at
 			_bullet_hit(who, body, at, damage, hit[2], gun, with, way)
-		fx.tracer(from + way * 0.6 - Vector3.UP * 0.12, end, Color(1, 0.35, 0.85) if smart else (FIRES[fire()] if who is Player else who.glow), 0.22 if smart else (0.06 if who is not Player or fire() == 0 else 0.11), 0.05 if smart else (0.035 if gun.data.pellets == 1 else 0.012) * (1.0 if who is not Player else 1.0 + 0.4 * fire()))
+		var trail := fx.own_tracer if who is Player else fx.tracer
+		trail.call(from + way * 0.6 - Vector3.UP * 0.12, end, Color(1, 0.35, 0.85) if smart else (FIRES[fire()] if who is Player else who.glow), 0.22 if smart else (0.06 if who is not Player or fire() == 0 else 0.11), 0.05 if smart else (0.035 if gun.data.pellets == 1 else 0.012) * (1.0 if who is not Player else 1.0 + 0.4 * fire()))
 		if struck or wall.normal == Vector3.ZERO:
 			return
 		fx.burst(end, Color(0.8, 0.75, 0.6), 2)
@@ -731,7 +752,7 @@ func bullet(who: Body, from: Vector3, way: Vector3, gun: Gun, with: Build) -> vo
 				shells._burst(end, 3.6, damage * 0.6, who, false)
 			return
 		if gun.quirk() == "turretlet" and rng.randf() < 0.12:
-			_add_turretlet(end)
+			_add_turretlet(end - way * 0.4)
 		if bounces <= 0:
 			return
 		bounces -= 1
@@ -874,7 +895,9 @@ func _tick_bolts(delta: float) -> void:
 		var from: Body = shot.who if is_instance_valid(shot.who) else null
 		var struck := false
 		for body in bodies:
-			if absf(body.position.x - to.x) > body.radius + 0.6 or absf(body.position.z - to.z) > body.radius + 0.6:
+			# You can lean out of the way of a shot. The others are not that quick.
+			var near: float = body.radius + (0.22 if body == player else 0.6)
+			if not _brushes(shot.at, to, body.position, near):
 				continue
 			if not body.alive or body.down or body == from or body.side() == shot.side:
 				continue
@@ -891,8 +914,20 @@ func _tick_bolts(delta: float) -> void:
 			still.append(shot)
 	bolts = still
 
-## friends: how much more it hurts the people and machines of the city.
-func blast(place: Vector3, size: float, damage: float, who: Body, small := false, friends := 1.0) -> void:
+## Whether a short flight comes this near to someone, seen from above.
+static func _brushes(from: Vector3, to: Vector3, body: Vector3, near: float) -> bool:
+	var middle := Vector2(body.x, body.z)
+	return Geometry2D.get_closest_point_to_segment(middle, Vector2(from.x, from.z), Vector2(to.x, to.z)).distance_squared_to(middle) < near * near
+
+## Whether a blast reaches you, or a wall holds it back. Something low is no cover.
+func _reaches(place: Vector3) -> bool:
+	for up: float in [0.6, 1.7]:
+		if city.sees(place + Vector3.UP * up, player.eyes()) or city.sees(place + Vector3.UP * up, player.chest()):
+			return true
+	return false
+
+## friends: how much more it hurts the people and machines of the city. through: also behind walls.
+func blast(place: Vector3, size: float, damage: float, who: Body, small := false, friends := 1.0, through := false) -> void:
 	fx.ring(arena.dry(place) if arena else place, size, Color(1, 0.6, 0.25), 0.35)
 	fx.burst(place + Vector3.UP, Color(1, 0.6, 0.25), 12 if small else 26)
 	Sfx.play("boom", place, 0.4 if small else 1.0)
@@ -901,7 +936,7 @@ func blast(place: Vector3, size: float, damage: float, who: Body, small := false
 		if not body.alive or body == who or (who and (body.side() == who.side() or not hostile(who, body))):
 			continue
 		var gap: float = body.place.distance_to(place)
-		if gap < size + body.radius and absf(body.place.y - place.y) < 4:
+		if gap < size + body.radius and absf(body.place.y - place.y) < 4 and (body != player or through or gap < 1.5 or _reaches(place)):
 			body.push = ((body.place - place) * Vector3(1, 0, 1)).normalized() * 11
 			body.blow = "blast"
 			body.hurt(damage * (friends if body is Enemy else 1.0) * (1 - 0.5 * gap / (size + body.radius)), who)
@@ -993,12 +1028,14 @@ func on_hurt(body: Body, from: Body, amount: float, head: bool) -> void:
 	if body == player:
 		if from and is_instance_valid(from) and from != player:
 			killer = from.title
+			fx.wound(from.position, amount / player.max_health)
 		else:
 			killer = {blast = "An explosion", shock = "Your own electricity"}.get(body.blow, "The city")
 		Sfx.play("hurt")
 		shake = maxf(shake, clampf(amount / 30, 0.15, 0.8))
 	elif from and from == player:
 		fx.number(body.position + Vector3.UP * body.tall, amount, head)
+		fx.strike(body)
 		moments.hit(amount, above_time())
 		last_head = head
 		Sfx.play("head" if head else "hit", null, 0.5)
@@ -1273,6 +1310,18 @@ func cast_hack(other: Body, from := Vector3.INF) -> void:
 			turn(other, 9)
 	Sfx.play("hack")
 
+## The floor so far ahead of someone, or as far as there is no wall in between.
+func in_front(from: Vector3, way: Vector3, far: float) -> Vector3:
+	var eyes := from + Vector3.UP
+	var left := clampf(city.ray(eyes, way, far + 0.5).distance - 0.5, 0, far)
+	while left > 0:
+		var at := eyes + way * left
+		at.y = city.top_under(at)
+		if at.y <= from.y + 1 and city.airy(at + Vector3.UP * 0.5, 0.2):
+			return at
+		left -= 0.4
+	return from
+
 func place_turret(place: Vector3, extra := false) -> bool:
 	if not extra and (save.data.helper != "turret" or turret_wait > 0):
 		return false
@@ -1511,9 +1560,16 @@ func _place_items() -> void:
 		var deal: String = Data.DEALS.keys()[rng.randi() % Data.DEALS.size()]
 		add_item("idol", deal, "%s: %s" % [Lang.t(Data.DEALS[deal].name), Lang.t(Data.DEALS[deal].about)], spot, 1.5)
 	var missing := Data.PETS.keys().filter(func(id): return id not in save.data.pets)
-	if missing:
+	if missing and spots.creature:
 		var pet: String = missing[rng.randi() % missing.size()]
 		add_item("creature", pet, Lang.t("Catch the %s") % Lang.t(Data.PETS[pet].name), spots.creature[0], 2)
+	for prop in city.props:
+		if prop[0] == "vending":
+			var turn: float = prop[2] * PI / 2
+			var front := (prop[1] as Vector3) + Vector3(0, 0, 0.6).rotated(Vector3.UP, turn)
+			# Some stand where nobody can get to them.
+			if city.node_position(city.node_at(front)).distance_to(front) < 1.8:
+				add_item("snack", "", "", front, 0.1).rotation.y = turn
 	for spot in spots.camera:
 		add_item("camera", "", "Take over the camera", spot, 1.5)
 	for i in city.lifts.size():
@@ -1547,12 +1603,18 @@ func usable(item: Item) -> bool:
 		"lift":
 			var which := int(item.id.get_slice(" ", 0))
 			return city.lift_waits(which) and (not " " in item.id or absf(city.lifts[which].at - item.position.y) > 1)
-		"bench": return player.guns.size() >= 2 and not player.guns[0].data.has("about") and not player.guns[1].data.has("about")
+		"snack":
+			# Only from the front, and not while you look at something else.
+			var way: Vector3 = player.eyes() - item.position
+			return way.dot(item.basis.z) > 0.2 and player.aim_way().dot((item.position + Vector3.UP * 1.1 - player.eyes()).normalized()) > 0.75
+		"bench": return plain_guns().size() >= 2
 	return true
 
 func _tick_items(delta: float) -> void:
 	focus = null
 	var nearest := 2.9
+	var first := INF
+	var way := player.aim_way()
 	for item in items.duplicate():
 		item.marked = maxf(0, item.marked - delta)
 		var gap: float = item.position.distance_to(player.place)
@@ -1574,9 +1636,13 @@ func _tick_items(delta: float) -> void:
 		if item.kind in ["dock", "hatch"]:
 			# You reach these from further away, but what lies at your feet comes first.
 			gap = maxf(gap - (1.6 if item.kind == "dock" else 1.7), 1.0 if item.kind == "dock" else 0.9)
-		if item.kind != "health" and gap < nearest and usable(item):
-			nearest = gap
-			focus = item
+		if item.kind != "health" and gap < 2.9 and usable(item):
+			# What you look at comes before what is a little nearer.
+			var turned := 1.0 if item.kind in ["dock", "hatch"] else 1 - way.dot((item.position + Vector3.UP * 0.6 - player.eyes()).normalized())
+			if gap + turned * 5 < first:
+				first = gap + turned * 5
+				nearest = gap
+				focus = item
 	for body in bodies:
 		if body is Diver and body.position.distance_to(player.position) < minf(nearest, 2.9) + 0.6:
 			if body.down or (body.team == "rival"):
@@ -1732,12 +1798,31 @@ func work(item: Item, who: Body, delta: float) -> void:
 	if item.worked >= item.hold:
 		_finish_item(item, who)
 
+## Whether the machine is empty now.
+func _buy_can(item: Item, who: Body) -> bool:
+	if pot < CAN or who != player:
+		Sfx.play("dry")
+		return false
+	if player.health >= player.max_health:
+		Sfx.play("dry")
+		say("You are not hurt. Keep your money", Color(0.6, 1, 0.9))
+		return false
+	pot -= CAN
+	Sfx.play("buy", item.position)
+	if randf() < KEEPS:
+		say("It keeps your money and hums", Color(1, 0.6, 0.7))
+		return false
+	player.heal(CAN_HEALS)
+	fx.burst(item.position + Vector3.UP, Color(0.4, 1, 0.9), 10)
+	item.clock += 1
+	return item.clock >= CANS
+
 func _finish_item(item: Item, who: Body) -> void:
 	var mine := who.side() == "diver"
 	var at: Vector3 = item.position
 	if who == player:
 		# A deal has a sound of its own, when it is made.
-		if item.kind != "idol":
+		if item.kind not in ["idol", "snack"]:
 			Sfx.play("chip" if item.kind == "chip" else "done_" + item.kind)
 	else:
 		Sfx.play("pickup", at)
@@ -1747,7 +1832,13 @@ func _finish_item(item: Item, who: Body) -> void:
 			fx.burst(at + Vector3.UP * Looks.FLOAT, Looks.GLOWS.chip, 14)
 			_clear_choice(item)
 		"gun":
-			_take_gun(item.id)
+			if has_gun(item.id):
+				# Two of the same are no use to anyone.
+				var before := pot
+				gain_salvage(SPARE)
+				loot.spill(at + Vector3.UP * 0.5, pot - before, 8)
+			else:
+				_take_gun(item.id)
 			wait_for_release = true
 		"chest":
 			if mine:
@@ -1776,13 +1867,14 @@ func _finish_item(item: Item, who: Body) -> void:
 			if mine:
 				accept_deal(item.id)
 		"bench":
-			var ids := [_gun_id(player.guns[0]), _gun_id(player.guns[1])]
+			var two := plain_guns().slice(0, 2)
+			var ids := two.map(_gun_id)
 			ids.sort()
 			var pair := "+".join(ids)
 			var fused := Bench.gun(save.data, pair)
-			player.guns.remove_at(1)
-			player.guns[0] = Gun.new(fused)
-			player.held = 0
+			player.guns.erase(two[1])
+			player.held = player.guns.find(two[0])
+			player.guns[player.held] = Gun.new(fused)
 			got.emit("fusion", pair)
 		"creature":
 			if mine:
@@ -1792,6 +1884,9 @@ func _finish_item(item: Item, who: Body) -> void:
 			item.worked = 0
 			cameras.take(item)
 			return
+		"snack":
+			if not _buy_can(item, who):
+				return
 		"market":
 			wait_for_release = true
 			trade.emit()
@@ -1901,14 +1996,31 @@ func _gun_id(gun: Gun) -> String:
 func gun_slots() -> int:
 	return int(build.of("gun_slots"))
 
+## Those that have not been joined with another one.
+func plain_guns() -> Array:
+	return player.guns.filter(func(gun): return not gun.data.has("about"))
+
+func has_gun(id: String) -> bool:
+	return player.guns.any(func(gun): return gun.data.name == Data.GUNS[id].name)
+
+## Which of your guns makes room for a new one: the one you hold. But two guns in one are not thrown away while you have another.
+func gives_way() -> int:
+	if player.guns[player.held].data.has("about"):
+		for i in player.guns.size():
+			if not player.guns[i].data.has("about"):
+				return i
+	return player.held
+
 func _take_gun(id: String) -> void:
 	var gun := Gun.new(Bench.gun(save.data, id))
 	if player.guns.size() < gun_slots():
 		player.guns.append(gun)
 		player.held = player.guns.size() - 1
 	else:
-		var old := player.gun()
-		player.guns[player.held] = gun
+		var slot := gives_way()
+		var old := player.guns[slot]
+		player.guns[slot] = gun
+		player.held = slot
 		if not old.data.has("about"):
 			drop("gun", _gun_id(old), player.place)
 	got.emit("gun", id)
@@ -1918,7 +2030,7 @@ func _open_chest(item: Item) -> void:
 	var before := pot
 	gain_salvage(worth)
 	gain_surge(12)
-	player.heal(15)
+	player.heal(15 * mends)
 	var inside := item.position + Vector3.UP * 0.6
 	loot.spill(inside, pot - before, 11, item.basis.z, 0.12)
 	fx.fountain(inside, Looks.GLOWS.chest, 26)
@@ -1930,6 +2042,10 @@ func _open_chest(item: Item) -> void:
 ## Guns only come out of these.
 func _open_crate(item: Item) -> void:
 	var fresh := Data.CRATE_GUNS.filter(func(id): return not player.guns.any(func(g): return g.data.name == Data.GUNS[id].name))
+	# Nor one that lies around already.
+	var rare := fresh.filter(func(id): return not items.any(func(i): return i.kind == "gun" and i.id == id))
+	if rare:
+		fresh = rare
 	if fresh.is_empty():
 		fresh = Data.CRATE_GUNS
 	var inside := item.position + Vector3.UP * 0.55
@@ -1995,7 +2111,7 @@ func ring_alarm(at: Vector3, why: String, sizes: Array, counts := true) -> void:
 	if alarm_cut:
 		return
 	if alarm_left <= 0:
-		say(Lang.t("ALARM! %s. More of them are coming") % Lang.t(why), ALARM_RED)
+		say(Lang.t("ALARM! %s. More of them are coming") % Lang.t(why), ALARM_RED.lightened(0.3))
 		Sfx.play("alarm_start")
 		shake = maxf(shake, 0.5)
 		for item in items:
@@ -2242,7 +2358,7 @@ func _tick_event(delta: float) -> void:
 		strike.left -= delta
 		if strike.left <= 0:
 			bolts_from_above.erase(strike)
-			blast(strike.at, 8, 55, null)
+			blast(strike.at, 8, 55, null, false, 1.0, true)
 			if over:
 				return
 

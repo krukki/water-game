@@ -248,3 +248,20 @@ func test_the_menu_stays_on_the_row_you_were_on() -> void:
 	row.pressed.emit()
 	same(house.menu.kept, at, "the same row")
 	_end(house)
+
+func test_no_lamp_hangs_in_front_of_a_sign() -> void:
+	var house := _house([])
+	var signs := house.view.find_children("*", "Label3D", true, false).filter(func(one): return one.get_meta("english", "") in ["DEN", "WORKSHOP", "GUNS", "CREW", "AQUARIUM", "TROPHIES"])
+	same(signs.size(), 6, "a sign for every room")
+	check(house.view.lanterns.size() >= 4, "lamps hang there")
+	for from: Vector3 in [house.eye.position, Vector3(-3.6, 1.7, 0), Vector3(3.6, 1.7, 0), Vector3(0, 1.7, -7)]:
+		for label: Label3D in signs:
+			for part: float in [-0.9, 0.0, 0.9]:
+				var to := label.position + label.basis.x * part
+				if (from - to).normalized().dot(label.basis.z) < 0.25:
+					continue
+				for lamp in house.view.lanterns:
+					var near := Geometry3D.get_closest_point_to_segment(lamp.position, from, to)
+					var gap := near - lamp.position
+					check(Vector2(gap.x, gap.z).length() > 0.4 or absf(gap.y) > 1.2, "a lamp at %s hides %s from %s" % [lamp.position, label.text, from])
+	_end(house)

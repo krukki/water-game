@@ -117,7 +117,7 @@ func test_the_streets_are_dry_until_the_glass_breaks() -> void:
 	check(Clock.WATER[4] > 1.7 and Clock.WATER[4] < City.UP - 1, "then the streets go under, and the galleries do not")
 
 func test_a_walker_gets_from_every_place_to_the_dock() -> void:
-	for number in [7, 8, 9]:
+	for number in [7, 8, 9, 10]:
 		var city := City.new(number)
 		for spot: Vector3 in city.spots.main + city.spots.rival.slice(0, 4) + city.spots.chest + city.spots.creature + city.spots.boss:
 			var place := spot
@@ -173,7 +173,10 @@ func test_rays_agree_with_the_solid_shape() -> void:
 					problems.append("market %d: a ray from %s went through a wall at %s" % [number, from, at])
 					return
 			if hit.normal != Vector3.ZERO and hit.distance > 0.1:
-				var past: Vector3 = from + way * hit.distance - hit.normal * 0.02
-				if not city.inside(past):
+				# inside() leaves 2 cm open, and a ray stops a hair short.
+				var past: Vector3 = from + way * hit.distance - hit.normal * 0.03
+				# The foot of a ramp is thinner than that.
+				var edge := minf(absf(past.x - roundf(past.x)), absf(past.z - roundf(past.z)))
+				if not city.inside(past) and edge > 0.03:
 					problems.append("market %d: a ray from %s stopped in thin air at %s" % [number, from, past])
 					return

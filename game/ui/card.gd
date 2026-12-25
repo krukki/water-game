@@ -238,8 +238,9 @@ func _middle(y: float, words: String, points: float, colour: Color) -> void:
 func _draw() -> void:
 	if waking:
 		_draw_waking()
+	var screen := Rect2(Vector2.ZERO, size)
 	for i in range(boxes.size() - 1, -1, -1):
-		if is_instance_valid(boxes[i].item):
+		if is_instance_valid(boxes[i].item) and screen.intersects(boxes[i].box):
 			_draw_box(boxes[i])
 	if entry and fade > 0:
 		var what := facts(entry.kind, entry.id)
@@ -305,8 +306,10 @@ func _draw_box(each: Dictionary) -> void:
 	var press := Lang.t("TAKE IT")
 	if item.kind == "chip" and wakes(item.id):
 		press = Lang.t("WAKES %s") % Lang.t(Data.BLACK[wakes(item.id)].name).to_upper()
-	if item.kind == "gun" and run.player.guns.size() >= run.gun_slots():
-		press = Lang.t("SWAP FOR %s") % Lang.t(run.player.guns[run.player.held].data.name).to_upper()
+	if item.kind == "gun" and run.has_gun(item.id):
+		press = Lang.t("BREAK IT UP FOR SALVAGE")
+	elif item.kind == "gun" and run.player.guns.size() >= run.gun_slots():
+		press = Lang.t("SWAP FOR %s") % Lang.t(run.player.guns[run.gives_way()].data.name).to_upper()
 	var key := Rect2(there.position + Vector2(_big(left), there.size.y - _big(22) * scale), Vector2(_big(18), _big(16)) * scale)
 	draw_rect(key, Color(STRIPE, late))
 	_words(key.position + Vector2(_big(4.5), _big(13)) * scale, "E", 13 * scale, Color(INK, late), there)
@@ -337,7 +340,7 @@ static func coin(on: CanvasItem, middle: Vector2, half: float, picture: Array, i
 		var points := PackedVector2Array()
 		for i in 16:
 			var way := Vector2.from_angle((i + 0.5) * TAU / 16)
-			points.append(middle + Vector2(way.x * far * maxf(absf(face), 0.04) + shift, way.y * far))
+			points.append(middle + Vector2(way.x * maxf(far * absf(face), 0.8) + shift, way.y * far))
 		return points
 	if absf(thick) > 0.4:
 		for i in 7:

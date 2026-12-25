@@ -71,6 +71,8 @@ var words: Array[Array] = []
 var ornaments: Array[Array] = []
 ## Beams and pipes that nobody touches: from, to, how thick, and whether it is a pipe.
 var beams: Array[Array] = []
+## Every plot that was drawn on, also those that did not fit. Only while the market is being built.
+var boards: Array[Plot] = []
 
 # What is thinner than a tile, or stands across two.
 ## Posts: the ground each covers, its bottom and its top.
@@ -124,6 +126,15 @@ func depth(place: Vector3) -> float:
 		best = maxf(best, within(shells[i], place))
 	return best
 
+## Whether a place is inside a hull. Quicker than its depth, as one hull is enough.
+func holds(place: Vector3) -> bool:
+	if place.x < 0 or place.z < 0 or place.x >= WIDE or place.z >= DEEP:
+		return false
+	for i in near[int(place.z) * WIDE + int(place.x)]:
+		if within(shells[i], place) > 0:
+			return true
+	return false
+
 ## Whether there is only air at a place: inside the hull by so much, and in no wall.
 func airy(place: Vector3, inside_by := 0.0) -> bool:
 	if depth(place) < inside_by:
@@ -139,6 +150,8 @@ func airy(place: Vector3, inside_by := 0.0) -> bool:
 ## The parts of a line that lie inside the hulls by so much: [[from, to], ...]. With open, no wall may be there either.
 func parts(from: Vector3, to: Vector3, inside_by := 0.0, open := false) -> Array:
 	var many := maxi(1, ceili(from.distance_to(to) / 0.08))
+	if not open and _in_one(from, to, inside_by):
+		return [[from, from.lerp(to, 1)]]
 	var found := []
 	var start := -1
 	for i in many + 2:
@@ -151,6 +164,16 @@ func parts(from: Vector3, to: Vector3, inside_by := 0.0, open := false) -> Array
 				found.append([from.lerp(to, float(start) / many), from.lerp(to, float(i - 1) / many)])
 			start = -1
 	return found
+
+## Whether one hull holds both ends of a line. No hull bends inwards, so then it holds all of it.
+func _in_one(from: Vector3, to: Vector3, inside_by: float) -> bool:
+	for end: Vector3 in [from, to]:
+		if end.x < 0 or end.z < 0 or end.x >= WIDE or end.z >= DEEP:
+			return false
+	for i in near[int(from.z) * WIDE + int(from.x)]:
+		if within(shells[i], from) >= inside_by and within(shells[i], to) >= inside_by:
+			return true
+	return false
 
 ## How far away the nearest hull is, seen from above. Below zero you are over or under one.
 func gap(x: float, z: float) -> float:
@@ -295,6 +318,12 @@ func _build(wanted: Array) -> void:
 	for plot in plots:
 		for each: Callable in plot.waiting:
 			each.call()
+	# What still waits holds on to its plot, and the plot to this market: nothing would ever be freed.
+	for plot in boards:
+		plot.waiting.clear()
+		plot.city = null
+	boards.clear()
+	Furnish.fill(self)
 	_tidy()
 	_set_things()
 	for each in columns:
@@ -609,6 +638,7 @@ func _link() -> void:
 	first.resize(WIDE * DEEP)
 	many.resize(WIDE * DEEP)
 	var lean := PackedVector2Array()
+	var above := PackedFloat32Array()
 	for tile in WIDE * DEEP:
 		first[tile] = nodes.size()
 		if near[tile].is_empty() or _lifted(tile):
@@ -619,6 +649,7 @@ func _link() -> void:
 			if free >= HEAD and pieces[i + 1] < ROOF and _roomy(tile % WIDE + 0.5, tile / WIDE + 0.5, pieces[i + 1], 1.8, 0.42) and _upright(tile % WIDE + 0.5, tile / WIDE + 0.5, pieces[i + 1]):
 				nodes.append(Vector3(tile % WIDE + 0.5, pieces[i + 1], tile / WIDE + 0.5))
 				lean.append(Vector2(pieces[i + 2], pieces[i + 3]))
+				above.append(pieces[i + 1] + free)
 		many[tile] = nodes.size() - first[tile]
 	links.resize(nodes.size() * 4)
 	links.fill(-1)
@@ -634,11 +665,26 @@ func _link() -> void:
 			if _railed(tile, z * WIDE + x, here):
 				continue
 			for other in range(first[z * WIDE + x], first[z * WIDE + x] + many[z * WIDE + x]):
-				if absf(nodes[other].y - lean[other].dot(way) / 2 - here) <= 0.35:
+				if absf(nodes[other].y - lean[other].dot(way) / 2 - here) > 0.35:
+					continue
+				# Off the side of a stair, someone may still stand on the next step with their other foot, and a low deck beside it hits their head.
+				var across := way.orthogonal()
+				var feet := maxf(nodes[node].y + absf(lean[node].dot(across)) * 0.39, nodes[other].y + absf(lean[other].dot(across)) * 0.39)
+				if minf(above[node], above[other]) - feet > 1.8 and _through(nodes[node], nodes[other]):
 					links[node * 4 + w] = other
 	home.resize(nodes.size())
 	home.fill(0)
 	home = reach_from(node_at(dock))
+
+## Whether there is room all the way between two neighbouring places. Where two hulls meet there can be a narrow neck.
+func _through(from: Vector3, to: Vector3) -> bool:
+	if near[_tile(from.x, from.z)].size() == 1 and near[_tile(from.x, from.z)] == near[_tile(to.x, to.z)]:
+		return true
+	for part: float in [0.2, 0.35, 0.5, 0.65, 0.8]:
+		var at := from.lerp(to, part)
+		if not _roomy(at.x, at.z, at.y, 1.8, 0.41):
+			return false
+	return true
 
 ## Whether a diver can stand here with both shoulders inside the hull, and nothing thin in the way.
 func _upright(x: float, z: float, feet: float) -> bool:
@@ -675,7 +721,7 @@ func node_at(place: Vector3) -> int:
 		if home[node] >= 0 and nodes[node].y <= place.y + 0.7:
 			best = node
 	if best >= 0:
-		return best
+		return best if place.y - nodes[best].y < 1.5 else _beside(place, best)
 	var nearest := INF
 	for size in [1, 2, 4, 9, 80]:
 		for z in range(maxi(0, tz - size), mini(DEEP, tz + size + 1)):
@@ -691,6 +737,31 @@ func node_at(place: Vector3) -> int:
 		if best >= 0:
 			return best
 	return 0
+
+## Someone on the rim of a high floor belongs to that floor, not to the one far below. Someone in the air belongs below.
+func _beside(place: Vector3, below: int) -> int:
+	var height := ground(place.x, place.z, place.y)
+	if height == NOWHERE or absf(height - place.y) > 0.3:
+		return below
+	var best := below
+	var nearest := INF
+	for z in range(maxi(0, int(place.z) - 1), mini(DEEP, int(place.z) + 2)):
+		for x in range(maxi(0, int(place.x) - 1), mini(WIDE, int(place.x) + 2)):
+			var tile := z * WIDE + x
+			for node in range(first[tile], first[tile] + many[tile]):
+				var gap := nodes[node].distance_squared_to(place)
+				if home[node] >= 0 and absf(nodes[node].y - place.y) < 1.0 and gap < nearest and walk(place, (nodes[node] - place).limit_length(0.1)) != place:
+					nearest = gap
+					best = node
+	return best
+
+## Whether you can walk home from exactly here. Lifts bring you somewhere by themselves.
+func leads_home(place: Vector3) -> bool:
+	if lifts and _lifted(_tile(place.x, place.z)):
+		return true
+	var there := nodes[node_at(place)]
+	var gap := Vector2(there.x - place.x, there.z - place.z).length()
+	return absf(there.y - place.y) < 0.6 and (gap < 0.6 or (gap < 1.7 and _straight(place, there)))
 
 func node_position(node: int) -> Vector3:
 	return nodes[node]

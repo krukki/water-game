@@ -30,6 +30,10 @@ func _notice() -> void:
 func _most(other: Enemy) -> float:
 	return other.max_health * (PLATE if other is not Boss else 0.05)
 
+## How many of them work on the same one. A boss heals no faster with five than with one, or no gun could ever beat it.
+func _at_work() -> int:
+	return maxi(1, run.bodies.filter(func(other): return other is Welder and other.alive and other.awake and other.friend == friend and other.position.distance_to(friend.position) <= ARM).size())
+
 func aiming_at() -> Body:
 	if friend and is_instance_valid(friend) and friend.alive and awake:
 		return friend
@@ -52,7 +56,7 @@ func _fight(delta: float) -> void:
 	elif gap > 6:
 		go_to(friend.place, delta, 5)
 		turn_to(friend.position)
-	var big := 0.03 if friend is Boss else 1.0
+	var big := 0.03 / _at_work() if friend is Boss else 1.0
 	run.meet("welder")
 	friend.heal(friend.max_health * HEALS * delta * big)
 	friend.weld(friend.max_health * WELDS * delta * big, _most(friend))

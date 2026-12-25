@@ -88,7 +88,8 @@ func _fight(delta: float) -> void:
 		Sfx.play("charge", position)
 		return
 	if target.position.distance_to(position) > 8 or not sees_target:
-		go_to(target.place, delta, 6)
+		# With a wall in between, near is not near enough.
+		go_to(target.place, delta, 6.0 if sees_target else 1.5)
 	else:
 		turn_to(target.position)
 
@@ -136,7 +137,7 @@ func _let_go() -> void:
 				if run.hostile(self, other) and other.position.distance_to(position) < 16 and (other.wet() or other.position.distance_to(position) < 6):
 					run.shock(other, damage * 1.3, self, 0)
 		"summon":
-			for i in 7 if second else 5:
+			for i in mini(7 if second else 5, Run.MOST_BODIES - run.bodies.size()):
 				var friend := run.spawn("skimmer", place)
 				friend.team = team
 				friend.hunting = true
