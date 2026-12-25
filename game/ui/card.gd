@@ -238,8 +238,9 @@ func _middle(y: float, words: String, points: float, colour: Color) -> void:
 func _draw() -> void:
 	if waking:
 		_draw_waking()
+	var screen := Rect2(Vector2.ZERO, size)
 	for i in range(boxes.size() - 1, -1, -1):
-		if is_instance_valid(boxes[i].item):
+		if is_instance_valid(boxes[i].item) and screen.intersects(boxes[i].box):
 			_draw_box(boxes[i])
 	if entry and fade > 0:
 		var what := facts(entry.kind, entry.id)
@@ -339,7 +340,7 @@ static func coin(on: CanvasItem, middle: Vector2, half: float, picture: Array, i
 		var points := PackedVector2Array()
 		for i in 16:
 			var way := Vector2.from_angle((i + 0.5) * TAU / 16)
-			points.append(middle + Vector2(way.x * far * maxf(absf(face), 0.04) + shift, way.y * far))
+			points.append(middle + Vector2(way.x * maxf(far * absf(face), 0.8) + shift, way.y * far))
 		return points
 	if absf(thick) > 0.4:
 		for i in 7:

@@ -887,7 +887,7 @@ func _draw_work(box: Rect2, part: float, rising: bool) -> void:
 		var much := clampf(full - i, 0, 1)
 		var shape := PackedVector2Array([Vector2(left + lean, box.position.y), Vector2(left + step - big(3) + lean, box.position.y), Vector2(left + step - big(3), box.end.y), Vector2(left, box.end.y)])
 		pen.draw_colored_polygon(shape, Color(0.1, 0.16, 0.2, 0.9))
-		if much <= 0:
+		if much < 0.03:
 			continue
 		var ink := EDGE.lerp(STRIPE, i / float(many - 1)) if rising else BACK
 		var last := i == int(ceilf(full)) - 1
