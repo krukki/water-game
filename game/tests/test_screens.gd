@@ -354,3 +354,21 @@ func test_the_crosshair_knows_whom_you_aim_at() -> void:
 			same(hud._under_aim(), foe, "that one")
 			break
 	run.queue_free()
+
+## A menu at the side stays inside its half, with some air around it, in both languages.
+func test_menus_at_the_side_stay_in_their_half() -> void:
+	var before := Lang.now
+	for lang in ["en", "pt"]:
+		Lang.now = lang
+		var on := Control.new()
+		tree.root.add_child(on)
+		on.size = Vector2(1280, 720)
+		var menu := Menu.open(on, "Breach board", "", [{text = "Dive deeper on another day", note = "The submarine waits at the dock. You can close the game.", do = func(): pass}])
+		menu.to_the_left()
+		await tree.process_frame
+		await tree.process_frame
+		var panel: Control = menu.get_child(1).get_child(0)
+		var box := panel.get_global_rect()
+		check(box.position.x >= 15 and box.end.x <= on.size.x / 2 - 10, "%s: the panel is at %s" % [lang, box])
+		on.queue_free()
+	Lang.now = before

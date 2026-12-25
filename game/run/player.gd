@@ -77,7 +77,7 @@ func _key(key: Key) -> void:
 		KEY_SPACE: controls.jump = true
 		KEY_SHIFT: controls.dash = true
 		KEY_R: gun().reload()
-		KEY_F: run.place_turret(place + facing() * 1.6)
+		KEY_F: run.place_turret(run.in_front(place, facing(), 1.6))
 		KEY_G: run.use_power()
 		KEY_C: run.order_crew()
 		KEY_M:

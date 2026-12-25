@@ -39,7 +39,7 @@ func play(delta: float) -> void:
 			run.order_crew()
 			run.use_power()
 	if run.turrets.is_empty() and foe and foe.place.distance_to(me.place) < 16:
-		run.place_turret(me.place + me.facing())
+		run.place_turret(run.in_front(me.place, me.facing(), 1))
 	if not tough:
 		# Give ground to whoever is close, and rest when hurt, like a careful person.
 		if foe and foe.place.distance_to(me.place) < 9:

@@ -737,7 +737,7 @@ func bullet(who: Body, from: Vector3, way: Vector3, gun: Gun, with: Build) -> vo
 				shells._burst(end, 3.6, damage * 0.6, who, false)
 			return
 		if gun.quirk() == "turretlet" and rng.randf() < 0.12:
-			_add_turretlet(end)
+			_add_turretlet(end - way * 0.4)
 		if bounces <= 0:
 			return
 		bounces -= 1
@@ -1294,6 +1294,18 @@ func cast_hack(other: Body, from := Vector3.INF) -> void:
 		"turncoat":
 			turn(other, 9)
 	Sfx.play("hack")
+
+## The floor so far ahead of someone, or as far as there is no wall in between.
+func in_front(from: Vector3, way: Vector3, far: float) -> Vector3:
+	var eyes := from + Vector3.UP
+	var left := clampf(city.ray(eyes, way, far + 0.5).distance - 0.5, 0, far)
+	while left > 0:
+		var at := eyes + way * left
+		at.y = city.top_under(at)
+		if at.y <= from.y + 1 and city.airy(at + Vector3.UP * 0.5, 0.2):
+			return at
+		left -= 0.4
+	return from
 
 func place_turret(place: Vector3, extra := false) -> bool:
 	if not extra and (save.data.helper != "turret" or turret_wait > 0):

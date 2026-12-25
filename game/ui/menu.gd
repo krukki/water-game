@@ -179,12 +179,13 @@ func keep(row: int) -> void:
 		column.get_child(row).grab_focus.call_deferred()
 
 ## Makes room for what is behind the menu.
-func to_the_left() -> void:
+func to_the_left(wide := 590.0) -> void:
 	get_child(0).color.a = 0
 	get_child(1).anchor_right = 0.5
-	get_child(1).get_child(0).custom_minimum_size.x = 440
-	for button in column.get_children():
-		button.custom_minimum_size.x = 380
+	get_child(1).get_child(0).custom_minimum_size.x = wide
+	var whole := column.get_parent().get_parent()
+	for each in column.get_children() + whole.get_children():
+		each.custom_minimum_size.x = wide - 64
 
 func close() -> void:
 	Sfx.play("ui")

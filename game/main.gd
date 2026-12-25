@@ -61,7 +61,7 @@ func title(note := "") -> void:
 	menu = Menu.open(root, "WATER GAME", note if note else ("Your submarine waits at the dock. Everything is where you left it." if waits else "Sunken cities. Bad chips. One submarine."), first + [
 		{text = "How to play", do = _help}, {text = "Settings", do = func(): _settings(title)}, {text = "Quit", do = _quit}], "")
 	menu.heading.add_theme_font_size_override("font_size", 64)
-	menu.to_the_left()
+	menu.to_the_left(444)
 	world.get_node("eye").h_offset = -4.5
 
 func _help() -> void:

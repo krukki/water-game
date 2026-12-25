@@ -143,9 +143,9 @@ func order() -> bool:
 				friend.heal(80)
 			run.fx.ring(run.player.place, 6, Color(0.5, 1, 0.5), 0.6)
 		"tinker":
-			run.place_turret(place + facing() * 1.5, true)
+			run.place_turret(run.in_front(place, facing(), 1.5), true)
 		"siren":
-			run.lure(run.player.place + run.player.facing() * 14, 7)
+			run.lure(run.in_front(run.player.place, run.player.facing(), 14), 7)
 		"magpie":
 			for item in run.items:
 				if item.kind in ["chest", "crate", "creature", "idol", "bench", "chip"]:

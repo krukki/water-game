@@ -160,6 +160,8 @@ func step(delta: float) -> void:
 	_step_camera(delta)
 	near = _nearest(place)
 	prompt.text = "" if near == "" or not free else ("[E] %s" % Lang.t(STATIONS[near].name) if _open(near) else Lang.t("[E] Repair the %s   %d salvage") % [Lang.t(Data.ROOMS[near].name).to_lower(), Data.ROOMS[near].cost])
+	# Every menu says how much you have.
+	purse.visible = menu == null
 	view.tick(delta, scene, eye.position)
 	bubbles -= delta
 	if bubbles < 0:
