@@ -69,6 +69,7 @@ func _go() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Game.save = Save.new("user://tour_%s.json" % tag)
 	Game.save.data = Save.DEFAULTS.duplicate(true)
+	Game.save.data.taught = 1
 	Game.save.data.merge({salvage = 400, rooms = ["crew", "range", "aquarium", "trophies"], crew = ["breacher", "stitcher"], team = ["breacher"], pets = ["lamp_squid", "coin_crab"],
 		bosses = ["warden", "static"], powers = ["arc", "swarm"], power = "arc", people = ["moss", "vex", "juno"], augmentations = ["thermal", "steady", "quick_hands"]}, true)
 	if event == "calm":

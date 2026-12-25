@@ -250,19 +250,23 @@ func _add_floor(reach: float) -> void:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var each := 3.0
 	var count := int(reach * 2 / each)
+	# Four squares share a corner, and finding its height is slow.
+	var known := {}
 	for z in count:
 		for x in count:
-			var corners := []
-			for step in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-				var px: float = middle.x - reach + (x + step.x) * each
-				var pz: float = middle.z - reach + (z + step.y) * each
-				corners.append(Vector3(px, height_at(px, pz), pz))
-			var out := _outside(corners[0].x + 1.5, corners[0].z + 1.5)
+			var px: float = middle.x - reach + x * each
+			var pz: float = middle.z - reach + z * each
+			var out := _outside(px + 1.5, pz + 1.5)
 			if out < -4 or out > sight + 6:
 				continue
-			for i in [0, 1, 2, 0, 2, 3]:
-				var p: Vector3 = corners[i]
-				tool.set_color(Color.WHITE * (0.78 + 0.35 * ground.get_noise_2d(p.x * 3, p.z * 3 + 500)))
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				var step := Vector2i(x + int(i in [1, 2]), z + int(i > 1))
+				if not known.has(step):
+					var at := Vector3(middle.x - reach + step.x * each, 0, middle.z - reach + step.y * each)
+					at.y = height_at(at.x, at.z)
+					known[step] = [at, Color.WHITE * (0.78 + 0.35 * ground.get_noise_2d(at.x * 3, at.z * 3 + 500))]
+				var p: Vector3 = known[step][0]
+				tool.set_color(known[step][1])
 				tool.set_uv(Vector2(p.x, p.z) / 4)
 				tool.add_vertex(p)
 	tool.generate_normals()

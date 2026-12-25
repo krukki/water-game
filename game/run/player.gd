@@ -27,6 +27,8 @@ var rush := 0.0
 var dash_wait := 0.0
 var taken := 0.0
 var since_hurt := 99.0
+## Which way and how fast you have been going along the ground, in metres a second.
+var drift := Vector3.ZERO
 var puppet: Body
 var puppet_left := 0.0
 var puppet_wait := 0.0
@@ -150,7 +152,13 @@ func turn_view(by: Vector2) -> void:
 	pitch = clampf(pitch - by.y, -1.5, 1.5)
 
 func tick(delta: float) -> void:
-	super(delta)
+	var before := place
+	_live(delta)
+	var way := (place - before) * Vector3(1, 0, 1) / maxf(delta, 0.001)
+	drift = drift.lerp(way.limit_length(14), minf(1, delta * 5))
+
+func _live(delta: float) -> void:
+	super.tick(delta)
 	if bot:
 		bot.play(delta)
 	elif human:

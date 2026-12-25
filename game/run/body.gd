@@ -104,12 +104,22 @@ func show_pose(delta: float) -> void:
 func turn_to(point: Vector3) -> void:
 	heading = atan2(position.x - point.x, position.z - point.z)
 
+## Where the way leads, how few steps were left at best, for how long it was no fewer, and how long to go one place at a time.
+var bound_for := -1
+var closest := 0
+var no_gain := 0.0
+var tight := 0.0
+
 ## Walks one step towards a place, around the city.
 func go_to(goal: Vector3, delta: float, near := 1.0) -> bool:
 	var gap := Vector2(goal.x - place.x, goal.z - place.z)
 	if gap.length() < near and absf(goal.y - place.y) < 2.5:
+		# Whoever comes back here later starts to count again.
+		bound_for = -1
 		return true
 	look_wait -= delta
+	no_gain += delta
+	tight -= delta
 	if look_wait <= 0 or Vector2(waypoint.x - place.x, waypoint.z - place.z).length() < 0.2:
 		var here := run.city.node_at(place)
 		var end := run.goal_node(goal)
@@ -124,11 +134,25 @@ func go_to(goal: Vector3, delta: float, near := 1.0) -> bool:
 				look_wait = 0
 				return false
 			last_steps = steps
-			waypoint = run.city.ahead(steps, here, place)
+			if end != bound_for or steps[here] < closest:
+				bound_for = end
+				closest = steps[here]
+				no_gain = 0
+			elif no_gain > 1:
+				# To and fro between two ways that are equally long. From here on, one place at a time.
+				tight = 1.5
+			waypoint = run.city.nodes[run.city.next_step(steps, here)] if tight > 0 else run.city.ahead(steps, here, place)
 	var way := waypoint - place
 	way.y = 0
 	if way.length() > 0.05:
-		step_along(way.normalized(), delta)
+		var from := place
+		step_along(way.normalized() * minf(1, way.length() / maxf(pace() * delta, 0.001)), delta)
+		if place.distance_to(from) < pace() * delta * 0.2:
+			# Caught on a corner beside a narrow way: back to the middle of the path first.
+			var middle: Vector3 = run.city.nodes[run.city.node_at(place)]
+			if Vector2(middle.x - place.x, middle.z - place.z).length() > 0.1:
+				waypoint = middle
+				look_wait = 0.4
 	return false
 
 func step_along(way: Vector3, delta: float) -> void:

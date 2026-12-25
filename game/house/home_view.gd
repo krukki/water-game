@@ -29,6 +29,8 @@ const ROOMS := {
 	"trophies": [],
 }
 
+## The water outside.
+const WATER := Color(0.03, 0.13, 0.26)
 const PANE := "
 shader_type spatial;
 render_mode depth_draw_never, shadows_disabled;
@@ -242,7 +244,7 @@ func _round_window(name: String, at: Vector3, size: Vector2, radius: float, flat
 
 func _pane(at: Vector3, size: Vector3, disc := false) -> void:
 	if not Paint.kept.has("pane"):
-		Paint.kept.pane = Sea.pane(PANE, Color(0.03, 0.13, 0.26), Sea.THIN)
+		Paint.kept.pane = Sea.pane(PANE, WATER, Sea.THIN)
 	var glass := MeshInstance3D.new()
 	if disc:
 		glass.mesh = CylinderMesh.new()
@@ -296,14 +298,18 @@ func _lamp(at: Vector3, colour: Color, reach: float, power: float) -> OmniLight3
 	add_child(lamp)
 	return lamp
 
+var lanterns: Array[Node3D] = []
+
 func _add_lamps() -> void:
 	var i := 0
-	for at in [Vector3(-9.6, 3.2, -2), Vector3(9.6, 3.2, -2), Vector3(-9.6, 3.2, 4.4), Vector3(9.6, 3.2, 4.4), Vector3(-3, 3.3, 6.4), Vector3(3, 3.3, 6.4)]:
+	# Between the doors and not before them, so that you can read what is written there.
+	for at in [Vector3(-9.6, 3.2, -0.2), Vector3(9.6, 3.2, -0.2), Vector3(-9.6, 3.2, 7.0), Vector3(9.6, 3.2, 7.0), Vector3(-3.3, 3.3, 7.35), Vector3(3.3, 3.3, 7.35)]:
 		var colour: Color = Night.NEON[i % 3]
 		var one := Models.make("lantern", colour)
 		one.position = at
 		one.scale = Vector3.ONE * 1.35
 		add_child(one)
+		lanterns.append(one)
 		_lamp(at, colour, 8.5, 3.6)
 		i += 1
 	_lamp(Vector3(0, 0.6, -0.4), Color(0.05, 0.85, 1), 8.5, 3.4)
@@ -463,10 +469,11 @@ func _add_green() -> void:
 		spots.append(Vector3(rng.randf_range(-11.5, 11.5), 4.2, -7.85))
 	for i in 14:
 		spots.append(Vector3(rng.randf_range(-7, 7), HIGH, [SKYLIGHT.position.y, SKYLIGHT.end.y][i % 2] + rng.randf_range(-0.1, 0.1)))
+	# None of these before the words over the doors, seen from where you come in.
 	for i in 12:
-		spots.append(Vector3([-7.0, 7.0][i % 2], HIGH, rng.randf_range(-6, 4.4)))
+		spots.append(Vector3([-7.0, 7.0][i % 2], HIGH, rng.randf_range(-6, -2) if i % 3 else rng.randf_range(1.5, 4.4)))
 	for i in 16:
-		spots.append(Vector3([-11.85, 11.85][i % 2], [4.3, DOOR + 0.1][i / 8], rng.randf_range(-7.5, 7.5)))
+		spots.append(Vector3([-11.85, 11.85][i % 2], [4.3, DOOR + 0.1][i / 8], rng.randf_range(-2, 2) if i % 4 < 2 else rng.randf_range(5.9, 7.5) * [-1, 1][i / 2 % 2 ^ i / 8]))
 	for i in 12:
 		spots.append(Vector3(rng.randf_range(-12, 12), 4.9, -8.5))
 	vines.multimesh.instance_count = spots.size()

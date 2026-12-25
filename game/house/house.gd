@@ -41,7 +41,7 @@ var pitch := 0.0
 var near := ""
 var menu: Menu
 var prompt: Label
-var purse: Label
+var purse: Purse
 ## Moves only when step() is called, for tests.
 var manual := false
 ## The station you are busy with, and how long you have been.
@@ -77,10 +77,7 @@ func start(from: Save, on: Control) -> void:
 	prompt.offset_bottom = -90
 	Menu.outlined(prompt)
 	layer.add_child(prompt)
-	purse = Menu._label("", 20, Color(1, 0.85, 0.4))
-	purse.position = Vector2(22, 16)
-	purse.size = Vector2(700, 80)
-	Menu.outlined(purse)
+	purse = Purse.new()
 	layer.add_child(purse)
 	_refresh()
 
@@ -94,7 +91,7 @@ func _open(room: String) -> bool:
 
 func _refresh() -> void:
 	view.refresh(_open)
-	purse.text = Lang.t("Salvage %d\nEscapes %d     Deaths %d     Reputation %+d") % [save.data.salvage, save.data.escapes, save.data.deaths, save.data.reputation]
+	purse.tell(save.data)
 
 func _stands(at: Vector3) -> bool:
 	const R := 0.35
@@ -162,6 +159,9 @@ func step(delta: float) -> void:
 	prompt.text = "" if near == "" or not free else ("[E] %s" % Lang.t(STATIONS[near].name) if _open(near) else Lang.t("[E] Repair the %s   %d salvage") % [Lang.t(Data.ROOMS[near].name).to_lower(), Data.ROOMS[near].cost])
 	# Every menu says how much you have.
 	purse.visible = menu == null
+	if purse.visible:
+		# What you paid in a menu is counted down once you see the plate again.
+		purse.live(delta)
 	view.tick(delta, scene, eye.position)
 	bubbles -= delta
 	if bubbles < 0:
@@ -426,7 +426,7 @@ func _open_menu(id: String) -> void:
 								data.team.pop_front()
 							data.team.append(member)
 						_changed("crew")})
-			_show("Crew quarters", Lang.t("%d can come with you. They never die for good. You have %d salvage.") % [room, data.salvage], rows)
+			_show("Crew quarters", Lang.t("Up to %d can come with you. They never die for good. You have %d salvage.") % [room, data.salvage], rows)
 
 ## First the guns, then everything for one of them.
 func _bench(gun: String) -> void:

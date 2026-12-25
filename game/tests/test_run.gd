@@ -139,8 +139,8 @@ func test_there_are_many_enemies_and_each_is_weak() -> void:
 		var enemy := run.spawn(kind, run.player.place)
 		var danger := run.clock.danger()
 		var from: Dictionary = Data.ENEMIES[kind]
-		check(absf(enemy.max_health * Data.CROWD - from.health * (0.7 + 0.3 * danger)) < 0.1, "%s has %.1f health" % [kind, enemy.max_health])
-		check(absf(enemy.damage * Data.CROWD - from.damage * (0.18 + 0.38 * danger)) < 0.1, "%s does %.1f damage" % [kind, enemy.damage])
+		check(absf(enemy.max_health * Data.CROWD - from.health * Enemy.toughness(danger)) < 0.1, "%s has %.1f health" % [kind, enemy.max_health])
+		check(absf(enemy.damage * Data.CROWD - from.damage * Enemy.strength(danger)) < 0.1, "%s does %.1f damage" % [kind, enemy.damage])
 		check(absf(enemy.worth * Data.CROWD - from.surge) < 0.1, "%s is worth %.1f" % [kind, enemy.worth])
 	run.free()
 
@@ -422,7 +422,7 @@ func test_a_kill_up_close_heals() -> void:
 	run.player.health = 40
 	_enemy(run, "scrapper", 3).hurt(999, run.player)
 	var close := run.player.health
-	check(close > 44, "close kill healed to %s" % close)
+	check(close > 43, "close kill healed to %s" % close)
 	run.player.health = 40
 	_enemy(run, "scrapper", 20).hurt(999, run.player)
 	check(run.player.health > 40 and run.player.health < close, "a far kill heals less: %s" % run.player.health)

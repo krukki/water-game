@@ -207,3 +207,31 @@ func test_nobody_is_trapped_for_good() -> void:
 	near(me.place.distance_to(here), 0, "you stay at the wall", 0.3)
 	run.free()
 
+
+## The map of ways must not lead anyone through a place where a body does not fit, like off the side of a stair under a low deck.
+func test_a_body_fits_through_every_step_of_every_way() -> void:
+	var all := 0
+	for number in [7, 31, 40, 58, 6000]:
+		var save := Save.new("user://test_stairs.json")
+		save.data = Save.DEFAULTS.duplicate(true)
+		var run := Run.new()
+		run.manual = true
+		run.setup(save, {number = number, objective = "data", boss = "warden", event = "calm", rivals = []})
+		tree.root.add_child(run)
+		var me := run.player
+		var city := run.city
+		for node in city.count():
+			if city.home[node] < 0:
+				continue
+			for w: int in [0, 2]:
+				var other := city.links[node * 4 + w]
+				if other < 0:
+					continue
+				all += 1
+				var from := city.nodes[node]
+				var to := city.nodes[other]
+				var at := from.lerp(to, 0.5)
+				var feet := me._floor(at.x, at.z, minf(from.y, to.y))
+				check(me._clear(at.x, at.z, feet, 1.8) and not city.fenced(at.x, at.z, feet, me.radius), "market %d: nobody fits between %s and %s in %s" % [number, from, to, city.room_at(from)])
+		run.free()
+	check(all > 50000, "%d steps were tried" % all)

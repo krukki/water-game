@@ -18,9 +18,15 @@ var tilt_speed := 0.0
 var over := 1.0
 var spin := 0.0
 var landed := false
+## Seconds since it came down. After a while nothing on the body moves any more.
+var lying := 0.0
+const SETTLED := 2.5
+## Whether its lights were on when they were last set: 1, 0, or -1 when nobody knows.
+var lit := -1
 var flat := PI / 2
-## Pieces and weapons that came off: {node, way, spin}
+## Pieces and weapons that came off: {node, way, spin, still}
 var loose: Array[Dictionary] = []
+var off := {}
 ## What happened since the last look: pop, land, slam, knees, spark, end.
 var news: Array[String] = []
 var next_pop := 0.35
@@ -88,10 +94,11 @@ func _loosen(piece: Node3D, toss: Vector3) -> void:
 		return
 	piece.owner = null
 	piece.reparent(rig.get_parent(), true)
-	loose.append({node = piece, way = toss, spin = Vector3(randf_range(-9, 9), randf_range(-5, 5), randf_range(-9, 9))})
+	loose.append({node = piece, way = toss, spin = Vector3(randf_range(-9, 9), randf_range(-5, 5), randf_range(-9, 9)), still = false})
+	off[piece] = true
 
 func _has(joint: String) -> bool:
-	return rig.joints.has(joint) and not loose.any(func(l): return l.node == rig.joints[joint])
+	return rig.joints.has(joint) and not off.has(rig.joints[joint])
 
 func _turn(joint: String, to: Vector3, quick: float) -> void:
 	if _has(joint):
@@ -112,8 +119,10 @@ func step(delta: float, city: City, water: float) -> bool:
 	var quick := minf(1, 9 * delta)
 	if since < TIP[how]:
 		_before(delta, quick)
-	else:
+	elif lying < SETTLED:
 		_go_over(delta, quick)
+	if landed:
+		lying += delta
 	yaw += spin * delta
 	spin *= maxf(0, 1 - (1.5 if not landed or how == "spin" else 6.0) * delta)
 	rig.rotation = Vector3(tilt * over, yaw, rig.rotation.z)
@@ -126,9 +135,13 @@ func step(delta: float, city: City, water: float) -> bool:
 func _light(delta: float) -> void:
 	if rig.flash > 0:
 		rig.flash -= delta
+		lit = -1
 		return
 	var dark := 3.2 if how == "boss" else 1.3
 	var on := since < dark * 0.4 or (since < dark and sin(since * 47) + sin(since * 31) > 0)
+	if lit == int(on):
+		return
+	lit = int(on)
 	for each in rig.meshes:
 		if is_instance_valid(each):
 			each.material_overlay = rig.edge if on else null
@@ -272,6 +285,8 @@ func _go_over(delta: float, quick: float) -> void:
 
 func _move_loose(delta: float, city: City) -> void:
 	for each in loose:
+		if each.still and since <= LIE:
+			continue
 		var one: Node3D = each.node
 		each.way.y -= GRAVITY * delta
 		var next: Vector3 = one.position + each.way * delta
@@ -284,6 +299,7 @@ func _move_loose(delta: float, city: City) -> void:
 			one.position.y = ground
 			each.way = Vector3(each.way.x * 0.5, -each.way.y * 0.35 if each.way.y < -1.5 else 0.0, each.way.z * 0.5)
 			each.spin *= 0.5
+			each.still = each.way.length() < 0.001 and each.spin.length() < 0.001
 		if since > LIE:
 			one.position.y -= (since - LIE) * delta * 0.8 + 0.09
 		one.rotation += each.spin * delta

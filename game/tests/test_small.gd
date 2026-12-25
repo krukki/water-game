@@ -92,6 +92,10 @@ func test_vending_machines_sell_cans() -> void:
 	run._finish_item(item, me)
 	check(not item.done and me.health == 20, "nothing for nothing")
 	run.pot = 100
+	me.health = me.max_health
+	run._finish_item(item, me)
+	check(not item.done and run.pot == 100, "it takes no money from someone who is not hurt")
+	me.health = 20
 	var kept := 0
 	for i in 40:
 		if item.done:

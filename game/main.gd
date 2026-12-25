@@ -11,8 +11,12 @@ var menu: Menu
 var stage := ""
 var sea_wait := 6.0
 var ride_left := 0.0
+var ride_veil: ColorRect
 var ride_offer := {}
 var ride_sub: Node3D
+## Dark while a market is built, which takes a second or two in which nothing moves.
+var curtain: ColorRect
+const DOCKING := 0.35
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
@@ -30,6 +34,7 @@ func _ready() -> void:
 
 func _clear() -> void:
 	get_tree().paused = false
+	process_mode = PROCESS_MODE_INHERIT
 	for each in [world, root]:
 		if each and is_instance_valid(each):
 			each.queue_free()
@@ -94,7 +99,7 @@ func _settings(back: Callable) -> void:
 			_say_it_again()
 			_settings(back)},
 		{text = "Mouse speed", slider = [0.2, 3.0, settings.mouse], do = set_to.call("mouse")},
-		{text = "Field of view", slider = [60.0, 110.0, settings.view], do = set_to.call("view")},
+		{text = "Field of view", slider = [60.0, 110.0, settings.view, 1.0], do = set_to.call("view")},
 		{text = "", say = func(): return Lang.t("Crosshair: %s") % Lang.t(Data.CROSSHAIRS[settings.sight][0]), hint = Callable(), turn = turn_sight, do = turn_sight.bind(1)},
 		{text = "Screen shake", slider = [0.0, 1.5, settings.shake], do = set_to.call("shake")},
 		{text = "Volume", slider = [0.0, 1.0, settings.volume], do = set_to.call("volume")},
@@ -161,7 +166,7 @@ func _say_it_again() -> void:
 	elif stage == "breach" and run and run.view:
 		run.view.speak()
 
-## The open sea with your submarine in it, for the title and the ride.
+## The open sea with your submarine in it, for the title.
 func _sea(depth := 1) -> Node3D:
 	var sea := Sea.new()
 	sea.start({seed = 21, floor = -8.0, middle = Vector3(0, 0, -60), keep_out = Rect2(-3.9, -150, 7.8, 175), reach = 150.0, plants = 420, bubbles = 9, fish = 1.4, pass_high = 7.0})
@@ -231,10 +236,17 @@ func ride(offer: Dictionary) -> void:
 	_clear()
 	stage = "ride"
 	ride_offer = offer
-	ride_left = 5.0
+	ride_left = Ride.LONG
 	Sfx.on_the_way()
-	world = _sea(offer.get("depth", 1))
+	world = Ride.new()
 	add_child(world)
+	world.start(offer, Data.SKINS[Game.save.data.skin])
+	world.eye.make_current()
+	ride_veil = ColorRect.new()
+	ride_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ride_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(ride_veil)
+	_ride_on(0)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var words := Menu._label("%s\n%s\n\n%s" % [Board.title(offer), Board.details(offer), Lang.t(Board.TIPS.pick_random())], 22, Color(0.8, 1, 0.97))
 	Menu.outlined(words)
@@ -243,6 +255,26 @@ func ride(offer: Dictionary) -> void:
 	words.offset_right = -60
 	words.offset_top = -210
 	root.add_child(words)
+	curtain = _curtain(0.0)
+	var docking := Menu._label(Lang.t("Docking..."), 22, Color(0.45, 0.9, 1))
+	docking.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	docking.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	docking.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	curtain.add_child(docking)
+
+func _curtain(shut: float) -> ColorRect:
+	var made := ColorRect.new()
+	made.color = Color(0.005, 0.01, 0.03)
+	made.modulate.a = shut
+	made.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(made)
+	return made
+
+func _ride_on(delta: float) -> void:
+	ride_left -= delta
+	world.tick(delta)
+	ride_veil.color = Color(world.colour() * 0.6, world.veil())
 
 func breach(offer: Dictionary) -> void:
 	_clear()
@@ -266,6 +298,32 @@ func breach(offer: Dictionary) -> void:
 	run.docked.connect(_docked)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Game.offers = []
+	curtain = _curtain(1.0)
+	curtain.create_tween().tween_property(curtain, "modulate:a", 0.0, 0.5)
+	if not Game.save.data.taught:
+		hud.teach()
+		get_tree().paused = true
+		# The lesson moves and hears your clicks from here, while everything else stands still.
+		process_mode = PROCESS_MODE_ALWAYS
+
+## The world waits as long as you learn what the bowl is, and not while a menu is open.
+func _teach(delta: float) -> void:
+	if menu and is_instance_valid(menu):
+		return
+	if not run.over:
+		hud.lesson.live(delta)
+	if run.over or hud.lesson.over:
+		hud.taught()
+		Game.save.data.taught = 1
+		Game.save.store()
+		process_mode = PROCESS_MODE_INHERIT
+		_wake()
+
+## Back to the game from whatever stopped it.
+func _wake() -> void:
+	menu = null
+	get_tree().paused = hud != null and hud.lesson != null
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 ## The counter of the black market. The world waits while you look around.
 func _trade() -> void:
@@ -324,30 +382,30 @@ func _result() -> void:
 				rows.append({text = "%s: %s" % [Lang.t(pair[2]), Lang.t(pair[1][id].name)], colour = Color(0.5, 1, 0.9)})
 	if not r.left and run.chips:
 		rows.append({text = "A copy of you will carry your chips next time. Take them back.", colour = Color(0.6, 0.9, 1)})
+	rows.append({text = "Go home", do = home})
 	var day: String = run.breach.get("daily", "")
 	if day:
 		rows.append({text = "Copy your daily result to send to friends", do = func():
 			DisplayServer.clipboard_set(Lang.t("Water Game daily %s: %s, depth %d, score %d, %d kills") % [day, Lang.t("escaped" if r.won else "sank"), r.depth, r.score, r.kills])})
-	rows.append({text = "Go home", do = home})
 	menu = Menu.open(root, (Lang.t("ESCAPED FROM DEPTH %d") % r.depth if r.depth > 1 else "ESCAPED") if r.won else ("BARELY OUT" if r.left else "YOU DIED"), "The chips burn out. Everything at home is yours." if r.left else "You keep half of the salvage. Everything at home is safe.", rows, "")
 
 func _process(delta: float) -> void:
 	if stage == "breach" and run and not run.over and not get_tree().paused and get_window().has_focus():
 		if Video.watch(delta, Game.save.data.settings, get_tree()):
 			run.say("The picture is simpler now, so that the game runs smoothly.", Color(0.6, 1, 0.9))
-	if stage in ["ride", "title"] and world:
-		ride_sub.find_child("screw", true, false).rotation.z += delta * (14 if stage == "ride" else 2)
+	if run and hud and hud.lesson:
+		_teach(delta)
+	if stage == "title" and world:
+		ride_sub.find_child("screw", true, false).rotation.z += delta * 2
 		ride_sub.position.y = sin(Time.get_ticks_msec() * 0.0008) * 0.3
 		ride_sub.rotation.z = sin(Time.get_ticks_msec() * 0.0006) * 0.03
 	if stage == "ride":
-		ride_left -= delta
-		ride_sub.position.z -= delta * 26
-		if ride_offer.get("depth", 1) > 1:
-			ride_sub.rotation.x = move_toward(ride_sub.rotation.x, -0.16, delta * 0.12)
-		var eye: Camera3D = world.get_node("eye")
-		eye.position.z = ride_sub.position.z + 9
-		if ride_left <= 0:
+		_ride_on(delta)
+		# Only after it was dark for one picture.
+		if curtain.modulate.a >= 1:
 			breach(ride_offer)
+		else:
+			curtain.modulate.a = clampf(1 - ride_left / DOCKING, 0, 1)
 	elif stage == "breach" and run:
 		var player := run.player
 		Sfx.in_market(run.under_water(), run.clock.danger(), player.health / player.max_health, float(run.fighting()), run.near_water())
@@ -364,8 +422,13 @@ func _hear_the_sea(delta: float) -> void:
 	Sfx.play(["creak", "creak", "bubble", "whale"][randi() % 4], run.player.position + way + Vector3.UP * 5, randf_range(0.5, 0.9))
 
 func _unhandled_input(event: InputEvent) -> void:
-	if stage == "ride" and event is InputEventMouseButton and event.pressed and ride_left < 4.3:
-		ride_left = 0
+	if stage == "ride" and event is InputEventMouseButton and event.pressed and ride_left < Ride.LONG - 0.7:
+		ride_left = minf(ride_left, DOCKING)
+	elif stage == "breach" and hud and hud.lesson and (menu == null or not is_instance_valid(menu)):
+		if (event is InputEventMouseButton and event.pressed) or event.is_action_pressed("ui_accept"):
+			get_viewport().set_input_as_handled()
+			hud.lesson.next()
+			return
 	if event.is_action_pressed("ui_cancel") and stage in ["breach", "house"] and (menu == null or not is_instance_valid(menu)):
 		get_viewport().set_input_as_handled()
 		if stage == "house" and (world.menu or world.scene):
@@ -388,10 +451,7 @@ func pause() -> void:
 		rows.append({text = "Title screen", do = title})
 	rows.append({text = "Quit the game", note = "Leaving now counts as dying in this Breach." if stage == "breach" else "", do = _quit})
 	menu = Menu.open(root, "Paused", "", rows, "Back")
-	menu.closed.connect(func():
-		menu = null
-		get_tree().paused = false
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	menu.closed.connect(_wake)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

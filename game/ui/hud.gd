@@ -30,6 +30,8 @@ var last_yaw := 0.0
 ## Your health, and nothing else says how much you have.
 var bowl: Bowl
 var goals := Goals.new()
+## The first time, the bowl shows what it is. Nothing else happens until then.
+var lesson: Lesson
 var card: Card
 var chart: Chart
 ## Numbers and lists lie on a sheet of their own, which is only drawn again when they change.
@@ -129,10 +131,32 @@ func _animate(delta: float) -> void:
 	visor.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * hurt * 5 * float(run.save.data.settings.shake)
 	goals.step(delta, run.goals(), run.clock.broken() and not run.done)
 	chart.step(delta)
-	var wide := big(BOWL_SIZE) * 2 * Bowl.ROOM
+	var place := [BOWL, BOWL_SIZE]
+	var left := player.health / player.max_health
+	if lesson:
+		place = lesson.place()
+		left = lesson.part()
+	var wide := big(place[1]) * 2 * Bowl.ROOM
+	bowl.zoom = place[1] / float(BOWL_SIZE)
 	bowl.size = Vector2(wide, wide)
-	bowl.position = spot(BOWL.x, BOWL.y) - bowl.size / 2
-	bowl.live(delta, player.health / player.max_health, turned)
+	bowl.position = spot(place[0].x, place[0].y) - bowl.size / 2
+	bowl.live(delta, left, turned)
+
+## Shows what the bowl is. Whoever starts it lets the world wait and calls lesson.live().
+func teach() -> void:
+	lesson = Lesson.new()
+	add_child(lesson)
+	# Behind the bowl, and in front of everything else.
+	for each in [card, chart]:
+		move_child(each, still.get_index())
+	move_child(lesson, bowl.get_index())
+
+func taught() -> void:
+	if lesson:
+		lesson.queue_free()
+		lesson = null
+		for each in [card, chart]:
+			move_child(each, -1)
 
 ## What fades, counts up or comes back.
 func _follow(delta: float) -> void:
@@ -238,7 +262,7 @@ func _draw() -> void:
 	_draw_wounds()
 	_draw_focus(middle)
 	if run.player.puppet:
-		_text(Vector2(middle.x, 120), Lang.t("POSSESSING   %.0f s   [Q] let go") % run.player.puppet_left, 20, Color(0.4, 1, 0.6), 1)
+		_text(spot(640, 630), Lang.t("POSSESSING   %.0f s   [Q] let go") % run.player.puppet_left, big(20), Color(0.4, 1, 0.6), 1)
 		pen.draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.9, 0.5, 0.06))
 	if run.carrying and not run.over and not run.player.puppet:
 		_text(spot(1210, 536), Lang.t("[%d] PUT THE CORE DOWN") % (run.player.held + 1), big(14), Color(1, 0.8, 0.4), 2)
@@ -383,9 +407,10 @@ func _draw_world() -> void:
 			var at := _place(body.position + Vector3.UP * 2.3)
 			var gap := body.position.distance_to(run.player.position)
 			if at.x > -999 and (gap < 40 or body.team == "diver"):
+				at = _aside(at, big(50))
 				var state: String = {"rival": "?", "hunter": "HOSTILE", "diver": ""}[body.team]
-				_text(at, (Lang.t("%s DOWN") % Lang.t(body.title)) if body.down else ("%s %s" % [Lang.t(body.title), Lang.t(state)]).strip_edges(), 14, Color(1, 0.35, 0.3) if body.team == "hunter" or body.down else body.glow, 1)
-				_bar(Rect2(at + Vector2(-26, 5), Vector2(52, 6)), body.health / body.max_health, body.glow)
+				_text(at, (Lang.t("%s DOWN") % Lang.t(body.title)) if body.down else ("%s %s" % [Lang.t(body.title), Lang.t(state)]).strip_edges(), big(14), Color(1, 0.35, 0.3) if body.team == "hunter" or body.down else body.glow, 1)
+				_bar(Rect2(at + Vector2(big(-26), big(5)), Vector2(big(52), big(6))), body.health / body.max_health, body.glow)
 	for item in run.items:
 		if not item.goal and (item.marked > 0 or (item.kind == "bomb" and item.active)):
 			_marker(item.position + Vector3.UP * 1.6, EDGE, "%d s" % ceili(item.clock) if item.kind == "bomb" and item.active else "")
@@ -433,11 +458,15 @@ func _on_screen(at: Vector3) -> Vector2:
 	var behind := run.eye.is_position_behind(at)
 	if behind:
 		spot = Vector2(size.x - spot.x, size.y - 100)
-	spot = spot.clamp(self.spot(60, 110), self.spot(1220, 505))
+	return _aside(spot.clamp(self.spot(60, 110), self.spot(1220, 505)))
+
+## Makes room for the words at both sides. half: how far a sign reaches to each side of its middle.
+func _aside(spot: Vector2, half := 0.0) -> Vector2:
 	# At the right, the list of your goals and chips comes first.
 	var list := self.spot(985, card.below + 16)
 	if card.entry:
 		list.y = maxf(list.y, card.box().end.y + big(16))
+	list.x -= half
 	if spot.x > list.x and spot.y < list.y:
 		if spot.x - list.x < list.y - spot.y:
 			spot.x = list.x
@@ -447,7 +476,7 @@ func _on_screen(at: Vector3) -> Vector2:
 	var said := 60.0
 	for each in messages:
 		said += 22 * break_lines(each.text, _wide()).size()
-	if messages and spot.x < self.spot(430, 0).x and spot.y < self.spot(0, said + 16).y:
+	if messages and spot.x < self.spot(430, 0).x + half and spot.y < self.spot(0, said + 16).y:
 		spot.y = self.spot(0, said + 16).y
 	return spot
 
@@ -601,9 +630,9 @@ func _tasks() -> Array:
 func _marker(at: Vector3, colour: Color, word: String) -> void:
 	var spot := _apart(_on_screen(at))
 	_point_out(at, spot, colour)
-	pen.draw_colored_polygon([spot + Vector2(0, -9), spot + Vector2(8, 0), spot + Vector2(0, 9), spot + Vector2(-8, 0)], Color(0, 0, 0, 0.6))
-	pen.draw_colored_polygon([spot + Vector2(0, -6), spot + Vector2(5, 0), spot + Vector2(0, 6), spot + Vector2(-5, 0)], colour)
-	_text(spot + Vector2(0, 26), "%s %dm" % [Lang.t(word), at.distance_to(run.player.position)] if word else "%dm" % at.distance_to(run.player.position), 13, colour, 1)
+	for each in [[big(9), Color(0, 0, 0, 0.6)], [big(6), colour]]:
+		pen.draw_colored_polygon([spot + Vector2(0, -each[0]), spot + Vector2(each[0] * 0.87, 0), spot + Vector2(0, each[0]), spot + Vector2(-each[0] * 0.87, 0)], each[1])
+	_text(spot + Vector2(0, big(26)), "%s %dm" % [Lang.t(word), at.distance_to(run.player.position)] if word else "%dm" % at.distance_to(run.player.position), big(13), colour, 1)
 
 func _draw_damage() -> void:
 	var player := run.player
@@ -684,7 +713,9 @@ func _draw_top() -> void:
 		for line in lines:
 			_text(spot(78 - slip, y), line, big(16), Color(each.colour, see))
 			y += 22
-	_text(spot(1202, 66), Lang.t("Salvage %d") % roundi(purse), big(20), Color(1, 0.8, 0.35), 2)
+	# The same cog as at home. It turns while salvage flies to you.
+	var wide := _text(spot(1202, 67), "%d" % roundi(purse), big(24), Purse.GOLD, 2)
+	Purse.cog(pen, spot(1202, 58) - Vector2(wide + big(20), 0), big(12), clock.elapsed() * (5.0 if run.loot.in_the_air() else 0.0))
 	if run.allies:
 		_text(spot(1202, 88), "shared with an ally" if run.allies.size() == 1 else Lang.t("shared with %d allies") % run.allies.size(), big(14), SOFT, 2)
 	if run.event != "calm":

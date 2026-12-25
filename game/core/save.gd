@@ -6,6 +6,8 @@ const DEFAULTS := {
 	person = "moss", people = ["moss"], gun = "glock", hack = "shock", helper = "turret",
 	crew = [], team = [], hurt = [], pets = [], powers = [], power = "", bosses = [],
 	look = {helmet = "bubble", suit = "jacket", back = "tanks", colour = "orange", light = "cyan"}, looked = 0,
+	# Whether you know that the fishbowl is your health.
+	taught = 0,
 	# Enemies you have been told about.
 	met = [],
 	# What you put on each gun.

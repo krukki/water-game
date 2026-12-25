@@ -13,6 +13,7 @@ var wander := 0.0
 var pressed := false
 var careful := 0.0
 var errand: Item
+var decided := 0.0
 
 func _init(where: Run) -> void:
 	run = where
@@ -51,10 +52,12 @@ func play(delta: float) -> void:
 		if foe == null and me.health < me.max_health * 0.48 and not run.clock.broken():
 			doing = "resting"
 			return
-	# Between two chests that are equally near, it makes up its mind once.
+	# Between two things that are equally near, it makes up its mind, and only thinks again after a while.
 	var nearest := run.errand_for(me)
-	if errand == null or not is_instance_valid(errand) or errand.done or not run.usable(errand) or nearest == null or nearest.kind != errand.kind:
+	decided += delta
+	if errand == null or not is_instance_valid(errand) or errand.done or not run.usable(errand) or nearest == null or (nearest.kind != errand.kind and (decided > 20 or nearest.kind == "dock")):
 		errand = nearest
+		decided = 0
 	var goal := errand
 	if goal == null:
 		doing = "waiting"

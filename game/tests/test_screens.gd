@@ -396,3 +396,19 @@ func test_menus_at_the_side_stay_in_their_half() -> void:
 		check(box.position.x >= 15 and box.end.x <= on.size.x / 2 - 10, "%s: the panel is at %s" % [lang, box])
 		on.queue_free()
 	Lang.now = before
+
+func test_a_slider_says_its_number() -> void:
+	var root := Control.new()
+	tree.root.add_child(root)
+	var got := [0.0]
+	var menu := Menu.open(root, "Title", "", [{text = "Volume", slider = [0.0, 1.0, 0.8], do = func(v): got[0] = v}, {text = "Field of view", slider = [60.0, 110.0, 85.0, 1.0], do = func(v): got[0] = v}])
+	var sliders := menu.find_children("*", "HSlider", true, false)
+	var says := func(slider: Node) -> String: return (slider.get_parent().get_child(-1) as Label).text
+	same(says.call(sliders[0]), "80%", "a part of a hundred")
+	same(says.call(sliders[1]), "85", "or the number itself")
+	(sliders[1] as HSlider).value = 91
+	same(says.call(sliders[1]), "91", "it follows")
+	same(got[0], 91.0, "and the setting too")
+	(sliders[0] as HSlider).value = 1.0
+	same(got[0], 1.0, "a hundred can be reached again")
+	root.free()

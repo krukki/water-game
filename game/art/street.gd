@@ -100,13 +100,12 @@ func build(from: CityView) -> void:
 # --- Screens.
 
 func _add_screens(shell: Dictionary) -> void:
-	var found := _round_places(shell) if not shell.has("half") else _flat_places(shell)
-	var taken: Array[Vector3] = []
-	for each in found:
-		if taken.size() >= 4 or taken.any(func(at): return at.distance_to(each.at) < 8.5):
-			continue
-		taken.append(each.at)
+	for each in _round_places(shell) if not shell.has("half") else _flat_places(shell):
 		_screen(each.at, each.out, each.wide)
+
+## Whether a hall has enough screens, or one that is too near. This is asked first: finding out whether one fits is slow.
+func _enough(found: Array, at: Vector3) -> bool:
+	return found.size() >= 4 or found.any(func(one): return one.at.distance_to(at) < 8.5)
 
 ## Leaning inwards along a round hull, between the rows of its windows.
 func _round_places(shell: Dictionary) -> Array:
@@ -124,7 +123,7 @@ func _round_places(shell: Dictionary) -> Array:
 				var out: Vector3 = (way * sqrt(shell.r * shell.r - high * high) + Vector3.UP * high) / shell.r
 				var half := Vector2(wide, wide / 2).length() / 2
 				var at: Vector3 = axis + out * (shell.r - half * half / (2 * shell.r) - 0.16)
-				if view.capsules.windows.any(func(one): return one.at.distance_to(at) < one.wide * 1.12 + half * 0.9):
+				if _enough(found, at) or view.capsules.windows.any(func(one): return one.at.distance_to(at) < one.wide * 1.12 + half * 0.9):
 					continue
 				if _clear(at, -out, wide, shell):
 					found.append({at = at, out = -out, wide = wide})
@@ -145,6 +144,8 @@ func _flat_places(shell: Dictionary) -> Array:
 					continue
 				var hit := city.ray(from, out, 40)
 				var at: Vector3 = from + out * (hit.distance - 0.12)
+				if _enough(found, at):
+					continue
 				var even := [-1, 0, 1].all(func(k): return [-1, 1].all(func(j): return absf(city.ray(at + side * wide / 2 * k + Vector3.UP * wide / 4 * j - out * 2, out, 9).distance - 2.12) < 0.05))
 				if hit.distance > 3 and even and _clear(at, -out, wide, shell):
 					found.append({at = at, out = -out, wide = wide})

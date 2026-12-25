@@ -162,7 +162,7 @@ func _go() -> void:
 				# Every menu, as the player meets them.
 				Game.save = Save.new("user://story.json")
 				Game.save.data = Save.DEFAULTS.duplicate(true)
-				Game.save.data.merge({salvage = 700, looked = 1, rooms = ["range", "crew"], crew = ["breacher"], team = ["breacher"], daily = {Game.today(): {score = 1200, depth = 2}},
+				Game.save.data.merge({salvage = 700, looked = 1, taught = 1, rooms = ["range", "crew"], crew = ["breacher"], team = ["breacher"], daily = {Game.today(): {score = 1200, depth = 2}},
 					bench = {ak47 = {owned = ["heavy", "scope", "coral"], barrel = "heavy", sight = "scope", paint = "coral"}, glock = {owned = ["long", "gold"], barrel = "long", sight = "", paint = "gold"}}}, true)
 				var main: Node = load("res://main.tscn").instantiate()
 				add_child(main)
@@ -562,6 +562,13 @@ func _go() -> void:
 				run.boss.awake = true
 				await _play(0.1)
 				await _picture("alarm_boss")
+				# And with the eyes of an enemy.
+				run.possess(run.spawn("gunner", run.city.walk(run.player.place, run.player.facing() * 4)))
+				run.black.overclock = 3.0
+				await _play(0.2)
+				await _picture("alarm_possess")
+				run.release()
+				run.black.overclock = 0.0
 				run.guard_left = 0
 				run.boss.awake = false
 				_stand(_first("relay"), 2.2, 1.2)
