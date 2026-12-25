@@ -238,7 +238,7 @@ func _draw() -> void:
 	_draw_wounds()
 	_draw_focus(middle)
 	if run.player.puppet:
-		_text(Vector2(middle.x, 120), Lang.t("POSSESSING   %.0f s   [Q] let go") % run.player.puppet_left, 20, Color(0.4, 1, 0.6), 1)
+		_text(spot(640, 630), Lang.t("POSSESSING   %.0f s   [Q] let go") % run.player.puppet_left, big(20), Color(0.4, 1, 0.6), 1)
 		pen.draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.9, 0.5, 0.06))
 	if run.carrying and not run.over and not run.player.puppet:
 		_text(spot(1210, 536), Lang.t("[%d] PUT THE CORE DOWN") % (run.player.held + 1), big(14), Color(1, 0.8, 0.4), 2)
@@ -383,9 +383,10 @@ func _draw_world() -> void:
 			var at := _place(body.position + Vector3.UP * 2.3)
 			var gap := body.position.distance_to(run.player.position)
 			if at.x > -999 and (gap < 40 or body.team == "diver"):
+				at = _aside(at, big(50))
 				var state: String = {"rival": "?", "hunter": "HOSTILE", "diver": ""}[body.team]
-				_text(at, (Lang.t("%s DOWN") % Lang.t(body.title)) if body.down else ("%s %s" % [Lang.t(body.title), Lang.t(state)]).strip_edges(), 14, Color(1, 0.35, 0.3) if body.team == "hunter" or body.down else body.glow, 1)
-				_bar(Rect2(at + Vector2(-26, 5), Vector2(52, 6)), body.health / body.max_health, body.glow)
+				_text(at, (Lang.t("%s DOWN") % Lang.t(body.title)) if body.down else ("%s %s" % [Lang.t(body.title), Lang.t(state)]).strip_edges(), big(14), Color(1, 0.35, 0.3) if body.team == "hunter" or body.down else body.glow, 1)
+				_bar(Rect2(at + Vector2(big(-26), big(5)), Vector2(big(52), big(6))), body.health / body.max_health, body.glow)
 	for item in run.items:
 		if not item.goal and (item.marked > 0 or (item.kind == "bomb" and item.active)):
 			_marker(item.position + Vector3.UP * 1.6, EDGE, "%d s" % ceili(item.clock) if item.kind == "bomb" and item.active else "")
@@ -433,11 +434,15 @@ func _on_screen(at: Vector3) -> Vector2:
 	var behind := run.eye.is_position_behind(at)
 	if behind:
 		spot = Vector2(size.x - spot.x, size.y - 100)
-	spot = spot.clamp(self.spot(60, 110), self.spot(1220, 505))
+	return _aside(spot.clamp(self.spot(60, 110), self.spot(1220, 505)))
+
+## Makes room for the words at both sides. half: how far a sign reaches to each side of its middle.
+func _aside(spot: Vector2, half := 0.0) -> Vector2:
 	# At the right, the list of your goals and chips comes first.
 	var list := self.spot(985, card.below + 16)
 	if card.entry:
 		list.y = maxf(list.y, card.box().end.y + big(16))
+	list.x -= half
 	if spot.x > list.x and spot.y < list.y:
 		if spot.x - list.x < list.y - spot.y:
 			spot.x = list.x
@@ -447,7 +452,7 @@ func _on_screen(at: Vector3) -> Vector2:
 	var said := 60.0
 	for each in messages:
 		said += 22 * break_lines(each.text, _wide()).size()
-	if messages and spot.x < self.spot(430, 0).x and spot.y < self.spot(0, said + 16).y:
+	if messages and spot.x < self.spot(430, 0).x + half and spot.y < self.spot(0, said + 16).y:
 		spot.y = self.spot(0, said + 16).y
 	return spot
 
@@ -601,9 +606,9 @@ func _tasks() -> Array:
 func _marker(at: Vector3, colour: Color, word: String) -> void:
 	var spot := _apart(_on_screen(at))
 	_point_out(at, spot, colour)
-	pen.draw_colored_polygon([spot + Vector2(0, -9), spot + Vector2(8, 0), spot + Vector2(0, 9), spot + Vector2(-8, 0)], Color(0, 0, 0, 0.6))
-	pen.draw_colored_polygon([spot + Vector2(0, -6), spot + Vector2(5, 0), spot + Vector2(0, 6), spot + Vector2(-5, 0)], colour)
-	_text(spot + Vector2(0, 26), "%s %dm" % [Lang.t(word), at.distance_to(run.player.position)] if word else "%dm" % at.distance_to(run.player.position), 13, colour, 1)
+	for each in [[big(9), Color(0, 0, 0, 0.6)], [big(6), colour]]:
+		pen.draw_colored_polygon([spot + Vector2(0, -each[0]), spot + Vector2(each[0] * 0.87, 0), spot + Vector2(0, each[0]), spot + Vector2(-each[0] * 0.87, 0)], each[1])
+	_text(spot + Vector2(0, big(26)), "%s %dm" % [Lang.t(word), at.distance_to(run.player.position)] if word else "%dm" % at.distance_to(run.player.position), big(13), colour, 1)
 
 func _draw_damage() -> void:
 	var player := run.player

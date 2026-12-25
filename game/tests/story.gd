@@ -562,6 +562,13 @@ func _go() -> void:
 				run.boss.awake = true
 				await _play(0.1)
 				await _picture("alarm_boss")
+				# And with the eyes of an enemy.
+				run.possess(run.spawn("gunner", run.city.walk(run.player.place, run.player.facing() * 4)))
+				run.black.overclock = 3.0
+				await _play(0.2)
+				await _picture("alarm_possess")
+				run.release()
+				run.black.overclock = 0.0
 				run.guard_left = 0
 				run.boss.awake = false
 				_stand(_first("relay"), 2.2, 1.2)
