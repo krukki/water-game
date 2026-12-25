@@ -1,0 +1,110 @@
+extends "res://tests/suite.gd"
+## Every flight of stairs, walked up and down by a real diver, on every line across its width.
+
+const DT := 0.02
+## So far before the first step and behind the last one a walk begins and ends.
+const BEYOND := 0.48
+
+var run: Run
+
+func _open(number: int, halls := []) -> City:
+	if run:
+		run.free()
+	var save := Save.new("user://test_stairs.json")
+	save.data = Save.DEFAULTS.duplicate(true)
+	run = Run.new()
+	run.manual = true
+	run.quiet = true
+	run.setup(save, {number = number, objective = "data", boss = "warden", event = "calm", rivals = [], halls = halls})
+	tree.root.add_child(run)
+	return run.city
+
+## A place in the tiles its hall was drawn in, to find it back.
+func _where(city: City, at: Vector3) -> String:
+	var hall := city.halls[city.hall_at(at)]
+	var ax: Vector2i = hall.plot.ax
+	var az: Vector2i = hall.plot.az
+	var from := at - Vector3(hall.plot.origin.x, 0, hall.plot.origin.y)
+	var near := ""
+	for tunnel in city.tunnels:
+		if City.within(city.shells[tunnel.shell], at + Vector3.UP) > 0:
+			near = ", tunnel " + tunnel.kind
+	return "%s %s%s" % [hall.name, Vector3(from.x * ax.x + from.z * ax.y, from.y, from.x * az.x + from.z * az.y).snappedf(0.1), near]
+
+## Where one flight ends and the next one begins, there is no flat floor.
+func _on_a_flight(at: Vector3) -> bool:
+	return run.city.flights.any(func(each): return Rect2(each.box).has_point(Vector2(at.x, at.z)) and at.y > each.from - 0.5 and at.y < each.to + 0.5)
+
+## Walks a line. Gives back "" or what went wrong.
+func _go(from: Vector3, to: Vector3) -> String:
+	var diver := run.player
+	var city := run.city
+	if not diver._clear(from.x, from.z, from.y + 0.01, Player.TALL):
+		return "something stands at the start"
+	var floor := diver._floor(from.x, from.z, from.y + 0.1)
+	if absf(floor - from.y) > (1.0 if _on_a_flight(from) else 0.35):
+		return "no floor at the start, but one at %.1f" % floor
+	diver.place = Vector3(from.x, floor, from.z)
+	diver.fall_speed = 0
+	diver.on_floor = true
+	diver.slide = Vector3.ZERO
+	diver.push = Vector3.ZERO
+	diver.low = 0
+	diver.tall = Player.TALL
+	diver.controls.move = Vector2(0, 1)
+	var way := Vector3(to.x - from.x, 0, to.z - from.z)
+	diver.yaw = atan2(-way.x, -way.z)
+	way = way.normalized()
+	var long := Vector2(to.x - from.x, to.z - from.z).length()
+	var stuck := 0
+	for i in 2000:
+		var before := diver.place
+		diver._walk(DT)
+		var gone := (diver.place - from).dot(way)
+		if gone >= long:
+			return "" if absf(diver.place.y - to.y) < (1.0 if _on_a_flight(to) else 0.35) else "ends at a height of %.1f, not %.1f" % [diver.place.y, to.y]
+		stuck = stuck + 1 if before.distance_to(diver.place) < 0.02 else 0
+		if stuck > 10:
+			return "stuck after %.1f of %.1f m, at a height of %.1f" % [gone, long, diver.place.y]
+	return "never gets there"
+
+func _walk_all(city: City, found: Dictionary, name := "") -> int:
+	var lines := 0
+	for flight in city.flights:
+		var box := Rect2(flight.box)
+		var up := Vector3(flight.way.x, 0, flight.way.y)
+		var side := Vector3(absf(up.z), 0, absf(up.x))
+		var long: float = (box.size * Vector2(flight.way).abs()).length()
+		var wide: float = (box.size * Vector2(side.x, side.z)).length()
+		var foot := Vector3(box.get_center().x, flight.from, box.get_center().y) - up * (long / 2 + BEYOND)
+		var top: Vector3 = foot + up * (long + BEYOND * 2) + Vector3.UP * (flight.to - flight.from)
+		if name and city.hall_at((foot + top) / 2) != city.halls.find(city.hall(name)):
+			continue
+		var many := maxi(2, roundi((wide - 0.9) / 0.4) + 1)
+		for i in many:
+			var off := side * lerpf(-wide / 2 + 0.45, wide / 2 - 0.45, float(i) / (many - 1))
+			for down in 2:
+				lines += 1
+				var bad := _go(foot + off, top + off) if down == 0 else _go(top + off, foot + off)
+				if bad:
+					var key := "%s, %s" % [_where(city, (foot + top) / 2), "down" if down else "up"]
+					found[key] = found.get(key, []) + ["%d/%d %s" % [i + 1, many, bad]]
+	return lines
+
+func test_every_flight_of_every_hall_can_be_used_on_its_whole_width() -> void:
+	var found := {}
+	var lines := 0
+	for name: String in Halls.ALL:
+		lines += _walk_all(_open(1, [name]), found, name)
+	for each in found:
+		check(false, "%s: %s" % [each, found[each].slice(0, 3)])
+	check(lines > 600, "only %d lines" % lines)
+	run.free()
+
+func test_every_flight_of_many_markets_can_be_used() -> void:
+	var found := {}
+	for number in range(500, 516):
+		_walk_all(_open(number), found)
+	for each in found:
+		check(false, "%s: %s" % [each, found[each].slice(0, 3)])
+	run.free()

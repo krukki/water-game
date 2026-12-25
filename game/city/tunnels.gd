@@ -214,7 +214,8 @@ func hump() -> void:
 	p.stairs(middle - 5, -3, 4, 6, Vector2i(1, 0), 0, 2)
 	p.block(middle - 1, -3, 2, 6, 0, 2, "octagon")
 	p.stairs(middle + 1, -3, 4, 6, Vector2i(-1, 0), 0, 2)
-	p.many("planter", [[middle - 1, -3, 2.0], [middle, 2, 2.0]])
+	for z in [-2.97, 2.97]:
+		p.glow(Vector3(middle - 1, 2.04, z), Vector3(middle + 1, 2.04, z), 1)
 
 func carpet_lounge() -> void:
 	_corridor("flesh", "carpet", 5, 4.6)
