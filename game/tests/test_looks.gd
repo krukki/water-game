@@ -301,3 +301,18 @@ func test_your_ghost_looks_like_you() -> void:
 	same(ghost.look.kind, "hero", "the model")
 	check(ghost.look.joints.helmet_octopus.visible, "the helmet")
 	run.free()
+
+## The power of a number that is a hair below zero is no number at all. The glow makes a white sun out of such a dot.
+func test_no_shader_takes_the_power_of_less_than_nothing() -> void:
+	var risky := RegEx.create_from_string("\\b(pow|sqrt)\\((?!max\\(|clamp\\(|turn,)[^\\n]*;")
+	for folder in ["art", "house", "ui", "run", "core"]:
+		for file in DirAccess.get_files_at("res://" + folder):
+			if not file.ends_with(".gd"):
+				continue
+			var code := FileAccess.get_file_as_string("res://%s/%s" % [folder, file])
+			for part in code.split("\"\n"):
+				var from := part.find("shader_type")
+				if from < 0:
+					continue
+				for hit in risky.search_all(part.substr(from).split("\n}\"")[0]):
+					check(false, "%s: %s" % [file, hit.get_string()])

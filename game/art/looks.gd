@@ -145,7 +145,7 @@ void fragment() {
 	float line = 0.65 + 0.35 * step(0.82, fract(gone * 9.0 - TIME * 0.9));
 	float close = smoothstep(0.5, 3.0, -VERTEX.z);
 	ALBEDO = ink.rgb;
-	ALPHA = much * edge * line * close * pow(1.0 - gone, 1.4) * 1.6;
+	ALPHA = much * edge * line * close * pow(max(1.0 - gone, 0.0), 1.4) * 1.6;
 }"
 
 ## What a camera sees: a cone in the air, and a spot of light on the floor.

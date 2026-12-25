@@ -1005,12 +1005,14 @@ func on_hurt(body: Body, from: Body, amount: float, head: bool) -> void:
 	if body == player:
 		if from and is_instance_valid(from) and from != player:
 			killer = from.title
+			fx.wound(from.position, amount / player.max_health)
 		else:
 			killer = {blast = "An explosion", shock = "Your own electricity"}.get(body.blow, "The city")
 		Sfx.play("hurt")
 		shake = maxf(shake, clampf(amount / 30, 0.15, 0.8))
 	elif from and from == player:
 		fx.number(body.position + Vector3.UP * body.tall, amount, head)
+		fx.strike(body)
 		moments.hit(amount, above_time())
 		last_head = head
 		Sfx.play("head" if head else "hit", null, 0.5)

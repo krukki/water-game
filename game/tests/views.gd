@@ -181,3 +181,26 @@ func _halls(run: Run, eye: Camera3D) -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("res://../builds/pictures/h_%s_%d.png" % [name, i])
 			print("%s %d from %s" % [name, i, best])
+			_blinding(run, eye)
+
+## Tells what stands where a picture is pure white over a wide spot. A broken shader does that, because the glow spreads it.
+func _blinding(run: Run, eye: Camera3D) -> void:
+	var image := get_viewport().get_texture().get_image()
+	var step := image.get_width() / 60
+	var found := []
+	for y in range(step, image.get_height() - step, step):
+		for x in range(step, image.get_width() - step, step):
+			if [Vector2i.ZERO, Vector2i(step, 0), Vector2i(0, step), Vector2i(step, step)].all(func(k): return image.get_pixel(x + k.x, y + k.y).get_luminance() > 0.995):
+				found.append(Vector2(x + step / 2, y + step / 2))
+	if found.is_empty():
+		return
+	var middle: Vector2 = found.reduce(func(a, b): return a + b) / found.size() * get_viewport().get_visible_rect().size.x / image.get_width()
+	var from := eye.project_ray_origin(middle)
+	var way := eye.project_ray_normal(middle)
+	print("BLINDING at %s, %d spots:" % [middle, found.size()])
+	for each: Node in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if each.is_visible_in_tree() and each.get_aabb().size.length() < 12:
+			var at: Vector3 = each.global_transform * each.get_aabb().get_center()
+			var far := (at - from).dot(way)
+			if far > 0.3 and (from + way * far).distance_to(at) < each.get_aabb().size.length() * 0.5 + 0.2:
+				print("  %.1f m  %s  %s" % [far, each.get_path(), each.get_class()])

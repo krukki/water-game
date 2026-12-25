@@ -46,7 +46,7 @@ void fragment() {
 		vec2 sun = wide - vec2(0.0, 0.02);
 		float low = step(0.0, sun.y) * step(fract(sun.y * 16.0 - time * 0.4), 0.3 + sun.y);
 		one = step(length(sun), 0.30) * (1.0 - low);
-		two = step(0.22, wide.y) * step(0.6, fract(pow(wide.y, 0.6) * 11.0 + sin(wide.x * 5.0 + time) * 0.2));
+		two = step(0.22, wide.y) * step(0.6, fract(pow(max(wide.y, 0.0), 0.6) * 11.0 + sin(wide.x * 5.0 + time) * 0.2));
 	} else if (picture == 3) {
 		float bar = floor(at.x * 12.0);
 		float high = 0.12 + 0.5 * chance(vec2(bar, floor(time * 0.8))) * (0.4 + at.x);
@@ -161,7 +161,18 @@ func _clear(at: Vector3, out: Vector3, wide: float, shell: Dictionary) -> bool:
 				return false
 			if city.shells.any(func(other): return not is_same(other, shell) and City.within(other, spot) > -0.5):
 				return false
-	return city.ray(at + out * 0.3, out, 6).distance > 5.5
+	return city.ray(at + out * 0.3, out, 6).distance > 5.5 and not _covers(Transform3D(Basis(side, up, out), at), Vector2(wide, wide / 2) / 2)
+
+## Whether a flat thing here hangs in front of words, or behind them.
+func _covers(place: Transform3D, half: Vector2) -> bool:
+	var back := place.affine_inverse()
+	for each in view.get_children():
+		if each is Label3D and place.basis.z.dot(each.basis.z) > 0.6:
+			var gap: Vector3 = back * each.position
+			var size: float = each.get_meta("size")
+			if absf(gap.z) < 2.8 and absf(gap.y) < half.y + 40 * size + 0.15 and absf(gap.x) < half.x + each.get_meta("letters") * 19 * size + 0.15:
+				return true
+	return false
 
 func _screen(at: Vector3, out: Vector3, wide: float) -> void:
 	var neon: Array = view.palette.neon
@@ -198,7 +209,7 @@ func _screen(at: Vector3, out: Vector3, wide: float) -> void:
 	label.outline_size = 14
 	label.outline_modulate = Color(0.02, 0.0, 0.05)
 	view.lamp(at + out * 1.6 - Vector3.UP * 0.4, colour, 9, 1.7)
-	screens.append({at = at, out = out, wide = wide})
+	screens.append({at = at, out = out, wide = wide, stand = stand})
 
 # --- Light.
 

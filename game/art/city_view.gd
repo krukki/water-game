@@ -68,7 +68,7 @@ void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float line = step(0.35, fract(world.y * 9.0 - TIME * 0.7));
 	float band = smoothstep(0.93, 1.0, sin(world.y * 0.9 - TIME * 1.3));
-	float rim = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 1.5);
+	float rim = pow(max(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0), 1.5);
 	float shiver = 0.88 + 0.12 * step(0.1, fract(sin(floor(TIME * 9.0) * 12.9) * 43758.5));
 	// Up close it fades, so that it never fills what you see.
 	float near = smoothstep(1.5, 9.0, -VERTEX.z);
