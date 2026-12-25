@@ -131,6 +131,23 @@ static func _loose(root: Node3D, model: Node3D, glow: Color, size: float) -> voi
 	for each: GeometryInstance3D in mark.find_children("*", "GeometryInstance3D", true, false):
 		each.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+## Light in the air: soft at its edges, and lines run through it. It fades where you stand in it.
+const GAZE := "
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 ink : source_color = vec4(1.0, 0.8, 0.3, 1.0);
+uniform float much = 0.1;
+uniform float far = 8.0;
+varying float gone;
+void vertex() { gone = 0.5 - VERTEX.y / far; }
+void fragment() {
+	float edge = smoothstep(0.0, 0.75, abs(dot(normalize(NORMAL), normalize(VIEW))));
+	float line = 0.65 + 0.35 * step(0.82, fract(gone * 9.0 - TIME * 0.9));
+	float close = smoothstep(0.5, 3.0, -VERTEX.z);
+	ALBEDO = ink.rgb;
+	ALPHA = much * edge * line * close * pow(1.0 - gone, 1.4) * 1.6;
+}"
+
 ## What a camera sees: a cone in the air, and a spot of light on the floor.
 static func _watch(root: Node3D) -> void:
 	var head: Node3D = root.find_child("head", true, false)
@@ -149,8 +166,13 @@ static func _watch(root: Node3D) -> void:
 	cone.position = Vector3(0, 0.19, -0.42 - far / 2)
 	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Its own material, since each camera has a colour of its own.
-	cone.material_override = Paint.ray(Color.WHITE, 0.08).duplicate()
-	(cone.material_override as StandardMaterial3D).albedo_texture = Paint.fading(true)
+	var paint := ShaderMaterial.new()
+	if not Paint.kept.has("gaze"):
+		Paint.kept.gaze = Shader.new()
+		Paint.kept.gaze.code = GAZE
+	paint.shader = Paint.kept.gaze
+	paint.set_shader_parameter("far", far)
+	cone.material_override = paint
 	head.add_child(cone)
 	var lamp := SpotLight3D.new()
 	lamp.name = "lamp"

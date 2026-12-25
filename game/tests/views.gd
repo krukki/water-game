@@ -73,6 +73,18 @@ func _go() -> void:
 		if word == "halls":
 			await _halls(stage, eye)
 			continue
+		if word == "adverts":
+			# From under each screen, every third one of them.
+			for i in range(0, stage.view.street.screens.size(), 3):
+				var one: Dictionary = stage.view.street.screens[i]
+				eye.position = one.at + one.out * Vector3(1, 0, 1) * 8.5
+				eye.position.y = maxf(stage.city.top_under(eye.position), one.at.y - 6) + 1.7
+				eye.look_at(one.at - Vector3.UP * 1.5)
+				for k in 8:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("res://../builds/pictures/v_ad_%d.png" % i)
+			continue
 		if word == "windows":
 			await _windows(stage, eye)
 			continue
@@ -164,7 +176,7 @@ func _halls(run: Run, eye: Camera3D) -> void:
 			taken.append(best)
 			eye.position = best + Vector3.UP * 1.62
 			eye.look_at(Vector3(middle.x, best.y + (0.2 if i % 2 else 2.2), middle.z))
-			for k in 20:
+			for k in 6 if OS.has_environment("QUICK") else 20:
 				await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("res://../builds/pictures/h_%s_%d.png" % [name, i])

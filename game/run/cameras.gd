@@ -81,7 +81,9 @@ func _show(item: Item, delta: float, found: bool) -> void:
 	var ink := GREEN if item.mine else (RED if found or run.alarm_left > 0 else YELLOW)
 	var cone: MeshInstance3D = look.find_child("cone", true, false)
 	cone.visible = on
-	(cone.material_override as StandardMaterial3D).albedo_color = Color(ink, 0.035 + 0.05 * item.notice)
+	var paint: ShaderMaterial = cone.material_override
+	paint.set_shader_parameter("ink", ink)
+	paint.set_shader_parameter("much", 0.11 + 0.14 * item.notice)
 	var lamp: SpotLight3D = look.find_child("lamp", true, false)
 	lamp.visible = on
 	lamp.light_color = ink

@@ -302,6 +302,7 @@ func _build(wanted: Array) -> void:
 		plot.waiting.clear()
 		plot.city = null
 	boards.clear()
+	Furnish.fill(self)
 	_tidy()
 	_set_things()
 	for each in columns:
