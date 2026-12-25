@@ -25,6 +25,8 @@ var slept := 0.0
 var plate := 0.0
 
 const PLATED := Color(0.75, 0.95, 1)
+## Seconds between the moment that someone could hit you, and the first time that they do.
+const READY := 0.38
 
 static func make(what: String) -> Enemy:
 	match what:
@@ -83,6 +85,7 @@ func aiming_at() -> Body:
 
 func _notice() -> void:
 	var best := INF
+	var saw := sees_target
 	target = null
 	for other in run.bodies:
 		if not other.alive or other.down or not run.hostile(self, other):
@@ -95,6 +98,8 @@ func _notice() -> void:
 	if run.carrying and target == run.player and not hunting and position.distance_to(target.position) < Run.SHINES:
 		hunting = true
 	sees_target = target != null and best < 70 and run.city.sees(chest(), target.chest())
+	if sees_target and not saw:
+		wait = maxf(wait, READY)
 	if sees_target and target == run.player and best < 24:
 		run.meet(kind)
 	if not awake and (hunting or (best < 23 and sees_target) or best < 5):
@@ -112,7 +117,7 @@ func wake() -> void:
 
 func _fight(delta: float) -> void:
 	var gap := target.position.distance_to(position)
-	look.raising = gap < reach + 1 and wait < 0.3
+	look.raising = gap < reach + 1 and wait < READY
 	if not hunting and gap > 60:
 		return
 	if gap < reach and (sees_target or reach < 3):
@@ -128,6 +133,8 @@ func _fight(delta: float) -> void:
 			if before.distance_to(place) < 0.001:
 				strafe = -strafe
 	else:
+		# Nobody hits in the same moment in which they reach you or see you.
+		wait = maxf(wait, READY)
 		# Near enough to shoot is not near enough when something is in between.
 		go_to(target.place, delta, reach * 0.8 if sees_target else 1.5)
 	spread += 1

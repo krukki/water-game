@@ -208,7 +208,8 @@ func move(delta: float) -> void:
 		_knock(Vector3(side * 0.12, 0.28, 1.75) * hard, Vector3(3.3 * (1 - 0.55 * aim), 0.7 * side, 1.5 * side) * hard)
 		heat = minf(1.6, heat + 0.16 * hold.punch)
 		star.rotation.z = randf() * TAU
-		star.scale = Vector3.ONE * randf_range(0.8, 1.25) * (1.5 if hold.punch > 1.5 else 1.0)
+		# Small enough that you still see what you shoot at, and smaller while you aim.
+		star.scale = Vector3.ONE * randf_range(0.8, 1.15) * (0.8 if hold.punch > 1.5 else 0.6) * (1 - 0.45 * run.player.aiming)
 		pumped = false
 		if kind not in SHELLS and kind != "harpoon":
 			_eject(0)

@@ -964,6 +964,76 @@ def fallen_anchor():
     m.save()
 
 
+def van():
+    """A small delivery van that used to hover. It lies on its pads, with its nose along x."""
+    m, p = one("van")
+    # The lower half, and a cabin that leans back.
+    p.box((3.86, 0.62, 1.78), (0, 0.60, 0), "2a2d3a", "plate", bevel=0.09)
+    p.box((3.72, 0.80, 1.70), (-0.05, 1.25, 0), "ffffff", "tint", bevel=0.10, top=(0.90, 0.90), slide=(-0.10, 0))
+    p.box((1.9, 0.07, 1.2), (-0.65, 1.66, 0), "3a3f4e", "metal", bevel=0.02)
+    for z in (-0.5, 0, 0.5):
+        p.box((1.9, 0.05, 0.05), (-0.65, 1.71, z), "5e6670", "metal", bevel=0)
+    # Glass all around the front, and a door that slides.
+    p.box((0.05, 0.50, 1.36), (1.70, 1.28, 0), "0b1a28", "glass", turn=(0, 0, 11), bevel=0.02)
+    for z in (-1, 1):
+        p.box((0.72, 0.42, 0.04), (1.05, 1.32, z * 0.815), "0b1a28", "glass", turn=(z * -6, 0, 0), bevel=0.01)
+        p.box((0.025, 1.05, 0.03), (0.52, 1.02, z * 0.875), "12141c", "rubber", bevel=0)
+        p.box((0.025, 1.05, 0.03), (-0.85, 1.02, z * 0.875), "12141c", "rubber", bevel=0)
+        p.box((0.22, 0.05, 0.05), (0.32, 0.98, z * 0.89), "aab4c4", "metal", bevel=0.01)
+        p.box((2.9, 0.05, 0.03), (-0.1, 0.78, z * 0.90), "ffffff", "glow", bevel=0)
+        # Pads instead of wheels.
+        for x in (-1.32, 1.32):
+            p.cyl(0.44, 0.22, (x, 0.13, z * 0.52), "1a1c26", "metal", sides=12, bevel=0.04)
+            p.ring(0.36, 0.035, (x, 0.05, z * 0.52), "ffffff", "glow", sides=12)
+            p.box((0.95, 0.20, 0.14), (x, 0.36, z * 0.84), "3a3f4e", "metal", bevel=0.05)
+    # Lamps in front and behind.
+    p.box((0.05, 0.10, 1.50), (1.94, 0.80, 0), "ffffff", "glow", bevel=0)
+    p.box((0.06, 0.26, 1.10), (1.93, 0.52, 0), "15171b", "rubber", bevel=0.02)
+    for k in range(5):
+        p.box((0.05, 0.18, 0.04), (1.95, 0.52, -0.4 + k * 0.2), "5e6670", "metal", bevel=0)
+    p.box((0.05, 0.30, 0.10), (-1.94, 0.80, 0.74), "ff2a3a", "lit", bevel=0, mirror=False)
+    p.box((0.05, 0.30, 0.10), (-1.94, 0.80, -0.74), "ff2a3a", "lit", bevel=0)
+    p.box((0.05, 0.62, 0.02), (-1.90, 1.16, 0), "12141c", "rubber", bevel=0)
+    p.box((0.04, 0.16, 0.44), (-1.95, 0.52, 0), "f2d13a", "lit", bevel=0)
+    # Rust, a patch, and tape.
+    p.box((0.50, 0.32, 0.02), (-1.3, 0.62, 0.90), "7a3b1f", "metal", bevel=0)
+    p.box((0.36, 0.26, 0.02), (-0.3, 0.55, -0.90), "8a93a3", "metal", bevel=0)
+    m.save()
+
+
+def barrier():
+    """What the city puts where it does not want you."""
+    m, p = one("barrier")
+    p.box((1.9, 0.30, 0.62), (0, 0.15, 0), "6e7480", "plate", bevel=0.03)
+    p.box((1.9, 0.72, 0.40), (0, 0.64, 0), "8a909c", "plate", bevel=0.03, top=(1, 0.62))
+    for i in range(6):
+        p.box((0.17, 0.20, 0.03), (-0.75 + i * 0.30, 0.60, 0.185), ["f2c21a", "15171b"][i % 2], "plain", turn=(-6, 0, 0), bevel=0)
+        p.box((0.17, 0.20, 0.03), (-0.75 + i * 0.30, 0.60, -0.185), ["15171b", "f2c21a"][i % 2], "plain", turn=(6, 0, 0), bevel=0)
+    p.box((1.7, 0.05, 0.10), (0, 1.02, 0), "ffffff", "glow", bevel=0)
+    for x in (-0.72, 0.72):
+        p.box((0.16, 0.10, 0.20), (x, 1.03, 0), "2a2d3a", "metal", bevel=0.02)
+    m.save()
+
+
+def scooter():
+    """Left here with the key still in it."""
+    m, p = one("scooter")
+    p.box((1.25, 0.16, 0.34), (-0.02, 0.30, 0), "2a2d3a", "plate", bevel=0.05)
+    p.box((0.74, 0.34, 0.36), (-0.42, 0.54, 0), "ffffff", "tint", bevel=0.07, top=(0.92, 0.86))
+    p.box((0.70, 0.10, 0.32), (-0.44, 0.76, 0), "1c1210", "rubber", bevel=0.04)
+    p.box((0.12, 0.66, 0.34), (0.56, 0.62, 0), "ffffff", "tint", turn=(0, 0, 14), bevel=0.04)
+    p.cyl(0.035, 0.34, (0.42, 1.03, 0), "8a93a3", "metal", turn=(0, 0, 14), sides=6)
+    p.cyl(0.028, 0.66, (0.38, 1.16, 0), "15171b", "rubber", turn=(90, 0, 0), sides=6)
+    p.box((0.10, 0.14, 0.20), (0.47, 1.10, 0), "15171b", "rubber", bevel=0.03)
+    p.box((0.03, 0.10, 0.16), (0.53, 1.10, 0), "ffffff", "glow", bevel=0)
+    for x in (-0.56, 0.62):
+        p.cyl(0.24, 0.15, (x, 0.12, 0), "1a1c26", "metal", sides=12, bevel=0.03)
+        p.ring(0.20, 0.028, (x, 0.05, 0), "ffffff", "glow", sides=12)
+    p.box((0.05, 0.10, 0.22), (-0.80, 0.58, 0), "ff2a3a", "lit", bevel=0)
+    p.box((0.34, 0.26, 0.38), (-0.80, 0.98, 0), "c85a2a", "plate", bevel=0.03)
+    m.save()
+
+
 only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for name, make in list(globals().items()):
     if only and name not in only:

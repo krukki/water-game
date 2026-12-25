@@ -8,6 +8,8 @@ const ALL := {
 	"tube": {fit = "low"}, "glass tube": {fit = "low"}, "ringed tube": {fit = "low"}, "wide tube": {fit = "low", least = 6}, "bubble": {fit = "low", least = 9}, "garden tube": {fit = "low", least = 5},
 	"corridor": {fit = "low"}, "shutter alley": {fit = "low"}, "stall alley": {fit = "low", least = 7}, "pillar hall": {fit = "low", least = 5}, "zigzag": {fit = "low", least = 8}, "airlock": {fit = "low"},
 	"side rooms": {fit = "low", least = 9}, "flooded way": {fit = "low", least = 9}, "hump": {fit = "low", least = 11}, "carpet lounge": {fit = "low", least = 5}, "washing lane": {fit = "low", least = 4}, "container run": {fit = "low", least = 7}, "fish gallery": {fit = "low", least = 5},
+	"neon arches": {fit = "low", least = 4}, "checkpoint": {fit = "low", least = 7}, "van tunnel": {fit = "low", least = 8}, "pipe works": {fit = "low", least = 5},
+	"sky bar": {fit = "high", least = 6}, "atrium": {fit = "deck", least = 6}, "escalator": {fit = "ramp", least = 9},
 	"sky tube": {fit = "high"}, "glass sky tube": {fit = "high"}, "sky bridge": {fit = "high"}, "sky garden": {fit = "high", least = 5},
 	"double deck": {fit = "deck"}, "stacked shops": {fit = "deck", least = 5}, "stair hall": {fit = "ramp", least = 9}, "twin stairs": {fit = "ramp", least = 9},
 }
@@ -20,18 +22,18 @@ static func lay(city: City, link: Dictionary, rng: RandomNumberGenerator) -> Plo
 	var near := _wall(city, link.a, link.cell_a, way, link.level_a)
 	var far := _wall(city, link.b, link.cell_b, -way, link.level_b)
 	# Measured from the middle of the first cell: where it starts inside one hall, and ends inside the other.
-	var start: int = near[0] - 1 if near[1] else floori(near[0]) - 2
-	var end: int = Layout.CELL - (int(far[0]) - 1 if far[1] else floori(far[0]) - 2)
+	var start: int = near[0] - 1 if near[1] else floori(near[3]) - 2
+	var end: int = Layout.CELL - (int(far[0]) - 1 if far[1] else floori(far[3]) - 2)
 	var middle: Vector2i = link.cell_a * Layout.CELL + Vector2i.ONE * Layout.CELL / 2
 	var plot := Plot.new(city, "tunnel %d" % city.shells.size(), middle + way * start, way, side)
 	var long := end - start
-	var gap: float = Layout.CELL - far[0] - near[0]
+	var gap: float = Layout.CELL - far[2] - near[2]
 	var one := Tunnels.new()
 	one.p = plot
 	one.long = long
 	one.rng = rng
-	one.i0 = ceili(near[0]) - start
-	one.i1 = floori(Layout.CELL - far[0]) - start
+	one.i0 = ceili(near[2] - 0.05) - start
+	one.i1 = floori(Layout.CELL - far[2] + 0.05) - start
 	one.low = link.level_a * City.UP
 	one.up_first = link.level_a == 1
 	one.ends = [near[0] - start - (0.5 if near[1] else 2.5), Layout.CELL - far[0] - start + (0.5 if far[1] else 2.5)]
@@ -62,22 +64,32 @@ static func lay(city: City, link: Dictionary, rng: RandomNumberGenerator) -> Plo
 	city.tunnels.append({kind = kind, shell = shell, a = link.a, b = link.b, mouths = mouths, middle = plot.at(Vector3(long / 2.0, one.low, 0))})
 	return plot
 
-## How far the wall of a hall is from the middle of one of its cells, and whether it is flat.
+## How far the wall of a hall is from the middle of one of its cells, and whether it is flat. Then how far
+## the hall reaches across the width of a tunnel, at most and at least: a long round hall reaches further
+## on one side, and a ball further at the floor than at the eyes.
 static func _wall(city: City, hall: int, cell: Vector2i, way: Vector2i, level: int) -> Array:
-	var from := Vector3((cell.x + 0.5) * Layout.CELL, level * City.UP + 1.4, (cell.y + 0.5) * Layout.CELL)
 	var out := Vector3(way.x, 0, way.y)
-	var far := 0.0
+	var middle := 0.0
 	var flat := false
-	for shell in city.shells:
-		if shell.get("hall", -1) != hall:
-			continue
-		var gone := 3.0
-		while City.within(shell, from + out * (gone + 0.05)) >= -0.001 and gone < 20:
-			gone += 0.05
-		if gone > far:
-			far = gone
-			flat = shell.has("half")
-	return [roundf(far), true] if flat else [far, false]
+	var most := 0.0
+	var least := 100.0
+	for look: Vector2 in [Vector2(0, 1.4), Vector2(0, 0.1), Vector2(-2.9, 0.1), Vector2(2.9, 0.1), Vector2(-2.9, 1.4), Vector2(2.9, 1.4)]:
+		var from := Vector3((cell.x + 0.5) * Layout.CELL, level * City.UP + look.y, (cell.y + 0.5) * Layout.CELL) + Vector3(way.y, 0, way.x) * look.x
+		var far := 0.0
+		for shell in city.shells:
+			if shell.get("hall", -1) != hall:
+				continue
+			var gone := 3.0
+			while City.within(shell, from + out * (gone + 0.05)) >= -0.001 and gone < 20:
+				gone += 0.05
+			if gone > far:
+				far = gone
+				if look == Vector2(0, 1.4):
+					middle = gone
+					flat = shell.has("half")
+		most = maxf(most, far)
+		least = minf(least, far)
+	return [roundf(middle), true, roundf(middle), roundf(middle)] if flat else [middle, false, most, least]
 
 # --- One being laid.
 
@@ -214,7 +226,8 @@ func hump() -> void:
 	p.stairs(middle - 5, -3, 4, 6, Vector2i(1, 0), 0, 2)
 	p.block(middle - 1, -3, 2, 6, 0, 2, "octagon")
 	p.stairs(middle + 1, -3, 4, 6, Vector2i(-1, 0), 0, 2)
-	p.many("planter", [[middle - 1, -3, 2.0], [middle, 2, 2.0]])
+	for z in [-2.97, 2.97]:
+		p.glow(Vector3(middle - 1, 2.04, z), Vector3(middle + 1, 2.04, z), 1)
 
 func carpet_lounge() -> void:
 	_corridor("flesh", "carpet", 5, 4.6)
@@ -298,3 +311,87 @@ func stair_hall() -> void:
 
 func twin_stairs() -> void:
 	_climb(true)
+
+# --- Newer ones.
+
+## Square frames of light, one behind the other, as if the way went on for ever.
+func neon_arches() -> void:
+	_corridor("metal", "octagon", 4, 4.6)
+	var tone := rng.randi() % 5
+	for x in _along(2):
+		for each in [[Vector3(x + 0.5, 0.05, -2.95), Vector3(x + 0.5, 4.1, -2.95)], [Vector3(x + 0.5, 0.05, 2.95), Vector3(x + 0.5, 4.1, 2.95)], [Vector3(x + 0.5, 4.1, -2.95), Vector3(x + 0.5, 4.1, 2.95)]]:
+			p.glow(each[0], each[1], (tone + x / 2 % 2) % 5)
+
+## Barriers from the left and from the right, and a booth where nobody asks for papers any more.
+func checkpoint() -> void:
+	_corridor("concrete", "street", 5, 5.0)
+	p.many("barrier", [[i0 + 1, -3], [i0 + 1, -1]], Vector2i(1, 0))
+	p.many("barrier", [[i0 + 4, 1], [i0 + 4, -1]], Vector2i(1, 0))
+	if i1 - i0 > 9:
+		p.many("barrier", [[i0 + 8, -4], [i0 + 8, -2]], Vector2i(1, 0))
+	p.block(i0 + 2, 3, 2, 1, 0, 2.4, "shutter")
+	p.words("STOP. PAY. SMILE", Vector3(long / 2.0, 3.5, -3.9), Vector2i(0, 1))
+
+## Somebody parked. For good.
+func van_tunnel() -> void:
+	_corridor("scales", "street", 5, 5.2)
+	var side := 1 if rng.randf() < 0.5 else -1
+	var middle := (i0 + i1) / 2
+	p.many("van", [[middle - 2, 2 if side > 0 else -4]])
+	p.many("scooter", [[middle - 4, -4 if side > 0 else 3]])
+	p.many("barrier", [[middle + 1, -3 if side > 0 else 2]])
+	for z in [-3.95, 3.95]:
+		p.glow(Vector3(i0, 1.2, z), Vector3(i1, 1.2, z), 3)
+
+## All that keeps the market warm runs through here.
+func pipe_works() -> void:
+	_corridor("concrete", "grate", 4, 4.6)
+	for each in [[-2.7, 3.9, 0.36], [-2.75, 3.4, 0.24], [2.65, 3.8, 0.46], [2.8, 0.35, 0.3], [-2.8, 0.3, 0.26]]:
+		p.beam(Vector3(i0, each[1], each[0]), Vector3(i1, each[1], each[0]), each[2], true)
+	for x in _along(3, 1):
+		p.beam(Vector3(x, 4.15, -2.9), Vector3(x, 4.15, 2.9), 0.2, true)
+	p.many("tank_tall", [[(i0 + i1) / 2, -3]])
+
+## One for the way.
+func sky_bar() -> void:
+	_tube("carpet", 4.0, {glass = true})
+	for x in _along(3, 1):
+		if x + 2 < i1:
+			p.many("table", [[x, -3, low]])
+	p.many("jukebox", [[(i0 + i1) / 2, 2, low]], Vector2i(0, -1))
+
+## Two floors with a hole between them, and a way up on the side.
+func atrium() -> void:
+	low = 0.0
+	_corridor("lilac", "marble", 6, 9.8)
+	p.deck(0, -5, long, 3, "marble")
+	p.deck(0, 2, long, 3, "marble")
+	for each in [[0, i0 + 1], [i1 - 1, long - i1 + 1]]:
+		p.deck(each[0], -2, each[1], 4, "marble")
+	for z in [-1.97, 1.97]:
+		p.glow(Vector3(i0 + 1, City.UP - 0.15, z), Vector3(i1 - 1, City.UP - 0.15, z), 1)
+	p.many("planter", [[i0 + 2, -5], [i1 - 3, 4], [i0 + 2, 4, City.UP], [i1 - 3, -5, City.UP]])
+	p.many("sofa", [[(i0 + i1) / 2, -5, City.UP]])
+	p.cable(Vector3(i0 + 1, 8.6, -3), Vector3(i1 - 1, 8.6, 3))
+	p.lamp(long / 2.0, 3.6, -3.5, rng.randi() % 5, 10, 2.6)
+	p.lamp(long / 2.0, 3.6, 3.5, rng.randi() % 5, 10, 2.6)
+
+## It stopped years ago, which makes it stairs. Steps of green on both sides.
+func escalator() -> void:
+	low = 0.0
+	_corridor("metal", "octagon", 4, 9.6)
+	var up := Vector2i(-1, 0) if up_first else Vector2i(1, 0)
+	var from := (i1 - 8) if up_first else i0
+	p.stairs(from, -2, 8, 4, up, 0, City.UP, 0)
+	for i in 8:
+		var x := from + (i if not up_first else 7 - i)
+		var high := minf(City.UP, 0.625 * (i + 1) + 0.5)
+		for z in [-3, 2]:
+			p.block(x, z, 1, 1, 0, high, "metal")
+	var foot := Vector3(from if not up_first else from + 8, 0.7, 0)
+	var head := Vector3(from + 8 if not up_first else from, City.UP + 0.7, 0)
+	for z in [-2.04, 2.04]:
+		p.glow(foot + Vector3(0, 0, z), head + Vector3(0, 0, z), 0 if z < 0 else 1)
+	var rest := [0, from] if up_first else [from + 8, long - from - 8]
+	p.deck(rest[0], -3, rest[1], 6, "octagon")
+	p.later(func(): p.city.raise(p.box(rest[0], -3, rest[1], 6), 0, City.UP - City.SLAB, "scales", true))

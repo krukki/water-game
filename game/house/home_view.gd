@@ -594,9 +594,9 @@ func refresh(open: Callable) -> void:
 			_person(Data.CREW[save.data.crew[i]].glow, spots[i][0], spots[i][1])
 	var stand := 0
 	for id in save.data.people:
-		if stand < 4:
+		if stand < 5:
 			# The first two take the sofa, the others stand around.
-			var one := _person(Data.PEOPLE[id].colour, [Vector3(11.0, 0, -0.7), Vector3(11.0, 0, 0.72), Vector3(-10.2, 0, 6.2), Vector3(9.0, 0, 7.2)][stand], [PI / 2, PI / 2, -2.2, 0.4][stand])
+			var one := _person(Data.PEOPLE[id].colour, [Vector3(11.0, 0, -0.7), Vector3(11.0, 0, 0.72), Vector3(-10.2, 0, 6.2), Vector3(9.0, 0, 7.2), Vector3(-10.5, 0, 0.95)][stand], [PI / 2, PI / 2, -2.2, 0.4, PI / 2][stand])
 			one.sitting = stand < 2
 			one.lap = one.sitting
 			if one.sitting:

@@ -11,12 +11,12 @@ You live in an ocean house. You take your submarine to the market, finish the ob
 | | |
 |---|---|
 | ![The ocean house, with the submarine in its pool](docs/pictures/house.jpg) | ![The submarine on its way to the market](docs/pictures/ride.jpg) |
-| ![The boss Anchor in a hall of the market](docs/pictures/anchor.jpg) | ![A gunfight on a metal grate](docs/pictures/shooting.jpg) |
+| ![The boss Anchor in a hall of the market](docs/pictures/anchor.jpg) | ![A gunfight in the food court](docs/pictures/shooting.jpg) |
 | ![The black market and its seller](docs/pictures/market.jpg) | ![A Welder, a Mine Crab and a Scrapper at a food stall](docs/pictures/enemies.jpg) |
 
 ## What is in it
 
-- **A market that is never the same.** It is put together from 30 kinds of hall and 27 kinds of tunnel, turned and mirrored, with stairs, wells, lifts and an aquarium.
+- **A market that is never the same.** It is put together from 36 kinds of hall and 34 kinds of tunnel, turned and mirrored, with stairs, wells, lifts and an aquarium.
 - **Four jobs.** Blow the reactor, steal the data, hunt the boss, or carry a glowing core home while everyone sees you. On the way you can crack a vault, defuse a bomb, free a prisoner or cut the alarm.
 - **Cameras and a real alarm.** A camera that sees you for too long rings the alarm, and so do vaults and goals. Then groups of enemies come. Sneak past a camera, shoot it, or take it over so that it marks enemies for you. The alarm post stops it all. Ring it three times, and a hunter comes only for you.
 - **Deeper dives.** Below each market waits another one: more salvage, more danger, and from the third on two bosses. There is no last one.
@@ -27,6 +27,7 @@ You live in an ocean house. You take your submarine to the market, finish the ob
 - **Other divers.** Invaders without a name may break into your Dive, to help you or to rob you. Make a deal or fight them for it.
 - **Nights that go wrong.** Power cuts, toxic leaks, gang wars, and something huge that rams the capsules.
 - **A home that grows.** Hire a crew, open new rooms, keep sea creatures, put barrels, sights and colours on your guns, and put your own diver together at the mirror.
+- **Neon that lives.** Wet floors mirror the lights, adverts move on the hulls, steam rises from the grates, and now and then a tube fails. A vending machine sells you a can for a little salvage, if it does not keep your money.
 - **English and Portuguese.** Choose in the settings.
 - **Made to run on weak computers too.** The video settings have the resolution, gamma, brightness, four qualities and a limit for the frames per second. The automatic quality fits your computer, and turns itself down when the game runs slowly.
 

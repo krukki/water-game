@@ -68,7 +68,7 @@ void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float line = step(0.35, fract(world.y * 9.0 - TIME * 0.7));
 	float band = smoothstep(0.93, 1.0, sin(world.y * 0.9 - TIME * 1.3));
-	float rim = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 1.5);
+	float rim = pow(max(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0), 1.5);
 	float shiver = 0.88 + 0.12 * step(0.1, fract(sin(floor(TIME * 9.0) * 12.9) * 43758.5));
 	// Up close it fades, so that it never fills what you see.
 	float near = smoothstep(1.5, 9.0, -VERTEX.z);
@@ -110,6 +110,8 @@ static func colours(district: String, depth: int) -> Dictionary:
 var sheets := {}
 var water: MeshInstance3D
 var lamps: Array[OmniLight3D] = []
+var street: Street
+var mirrors: Array[ReflectionProbe] = []
 ## How bright each lamp is when nobody turns it off.
 var bright: PackedFloat32Array = []
 ## How far the lights are out, and how thick the mist is, from 0 to 1.
@@ -117,6 +119,8 @@ var gloom := 0.0
 var mist := 0.0
 ## Every shop sign, and the colour it throws on the street.
 var signs: Array[Dictionary] = []
+## Signs with a loose wire: {paint, full, lamp, words, colour, phase}
+var faulty: Array[Dictionary] = []
 var beast: Node3D
 ## See-through things in the halls: holograms and tanks.
 var ghosts: Array[GeometryInstance3D] = []
@@ -145,8 +149,9 @@ func build(from: Run) -> void:
 	for z in City.DEEP:
 		for x in City.WIDE:
 			_tile(x, z)
-	for name in sheets:
-		sheets[name].show(self, Sea.painted(name))
+	for name: String in sheets:
+		var wet: bool = name.begins_with("floor_") and name != "floor_grate"
+		sheets[name].show(self, Wet.ground(name, 0.0 if name == "floor_carpet" else 1.0) if wet else Sea.painted(name))
 	_add_rails()
 	_add_flights()
 	_add_beams()
@@ -162,6 +167,10 @@ func build(from: Run) -> void:
 	_add_lamps()
 	_add_water()
 	_add_submarine()
+	street = Street.new()
+	add_child(street)
+	street.build(self)
+	_add_mirrors()
 	if run.event == "leviathan":
 		_add_beast()
 	if run.event == "acid_rain":
@@ -284,9 +293,13 @@ const BEYOND := -0.3
 
 func _flat(skin: String, from: Vector2, to: Vector2, y: float, normal: Vector3, shade: Color) -> void:
 	shade *= BARE.get(skin, 1.0)
+	var corners := _corners(from, y, shade) if normal.y > 0 and to - from == Vector2.ONE else []
 	var whole := true
 	for corner in [from, to, Vector2(from.x, to.y), Vector2(to.x, from.y)]:
 		whole = whole and city.depth(Vector3(clampf(corner.x, 0, City.WIDE - 0.01), y, clampf(corner.y, 0, City.DEEP - 0.01))) > 0
+	if whole and corners:
+		_sheet(skin).blend(Vector3(from.x, y, from.y), Vector3(to.x, y, from.y), Vector3(to.x, y, to.y), Vector3(from.x, y, to.y), normal, corners, 2.0, corners[0].v + corners[2].v < corners[1].v + corners[3].v)
+		return
 	var many := 1 if whole else 4
 	var step := (to - from) / many
 	for i in many:
@@ -295,6 +308,47 @@ func _flat(skin: String, from: Vector2, to: Vector2, y: float, normal: Vector3, 
 			var b := a + step
 			if whole or city.depth(Vector3((a.x + b.x) / 2, y, (a.y + b.y) / 2)) > BEYOND:
 				_sheet(skin).quad(Vector3(a.x, y, a.y), Vector3(b.x, y, a.y), Vector3(b.x, y, b.y), Vector3(a.x, y, b.y), normal, shade, 2.0)
+
+## How much light is left where a floor meets one wall, and in a corner between two.
+const NOOK := [1.0, 0.68, 0.5, 0.4]
+
+## The colours of the four corners of a tile of floor: darker next to walls. Nothing if no wall is near.
+func _corners(from: Vector2, y: float, shade: Color) -> Array:
+	var x := int(from.x)
+	var z := int(from.y)
+	if x < 1 or z < 1 or x > City.WIDE - 2 or z > City.DEEP - 2:
+		return []
+	var walls := PackedByteArray()
+	var any := false
+	for way in 9:
+		var there := way != 4 and _walled((z - 1 + way / 3) * City.WIDE + x - 1 + way % 3, y)
+		walls.append(int(there))
+		any = any or there
+	if not any:
+		return []
+	var made := []
+	for corner: Vector3i in [Vector3i(1, 3, 0), Vector3i(1, 5, 2), Vector3i(7, 5, 8), Vector3i(7, 3, 6)]:
+		made.append(shade * Color(1, 1, 1) * NOOK[mini(3, walls[corner.x] + walls[corner.y] + walls[corner.z])])
+	return made
+
+## Whether something solid stands on this tile, over a floor of this height.
+func _walled(tile: int, y: float) -> bool:
+	var pieces := city.solid[tile]
+	for i in range(0, pieces.size(), 4):
+		if pieces[i] < y + 0.5 and pieces[i + 1] > y + 0.5:
+			return true
+	return false
+
+## Walls are darker at the foot, where the wet comes up, and under the roof.
+func _wall(skin: String, from: Vector2, to: Vector2, bottom: float, top: float, out: Vector3, shade: Color) -> void:
+	var sheet := _sheet(skin)
+	var steps := [[bottom, 0.45], [bottom + 1.3, 1.0], [top - 0.9, 1.0], [top, 0.55]] if top - bottom > 2.6 else [[bottom, 0.6], [top, 1.0]]
+	for i in steps.size() - 1:
+		var low: Array = steps[i]
+		var high: Array = steps[i + 1]
+		var lower := Color(shade * low[1], 1)
+		var upper := Color(shade * high[1], 1)
+		sheet.blend(Vector3(from.x, high[0], from.y), Vector3(to.x, high[0], to.y), Vector3(to.x, low[0], to.y), Vector3(from.x, low[0], from.y), out, [upper, upper, lower, lower], 3.0)
 
 func _upright(skin: String, a: Vector2, b: Vector2, low: float, high: float, out: Vector3, shade: Color) -> void:
 	shade *= BARE.get(skin, 1.0)
@@ -316,7 +370,7 @@ func _upright(skin: String, a: Vector2, b: Vector2, low: float, high: float, out
 				top -= 0.25
 			if top - bottom < 0.02:
 				continue
-		_sheet(skin).quad(Vector3(from.x, top, from.y), Vector3(to.x, top, to.y), Vector3(to.x, bottom, to.y), Vector3(from.x, bottom, from.y), out, shade, 3.0)
+		_wall(skin, from, to, bottom, top, out, shade)
 
 ## Rails along every edge you could walk off, and along the open side of every flight.
 func _add_rails() -> void:
@@ -478,8 +532,8 @@ func _add_glows() -> void:
 				if up.distance < 4.9:
 					boards.rope(top, top + Vector3.UP * up.distance, 0.04, Color(0.3, 0.3, 0.4))
 			# And from inside, where you are about to come out.
-			_words(Lang.t(city.halls[mouth.hall].name), at + out * 0.08, atan2(out.x, out.z), _bright(palette.neon[mouth.hall % palette.neon.size()]), 0.0062 * minf(1, wide / (Lang.t(city.halls[mouth.hall].name).length() * 0.36 + 0.3)), city.halls[mouth.hall].name)
-			_words(there, at - out * 0.08, atan2(-out.x, -out.z), _bright(palette.neon[mouth.other % palette.neon.size()]), 0.0062, city.halls[mouth.other].name)
+			words(Lang.t(city.halls[mouth.hall].name), at + out * 0.08, atan2(out.x, out.z), bright_of(palette.neon[mouth.hall % palette.neon.size()]), 0.0062 * minf(1, wide / (Lang.t(city.halls[mouth.hall].name).length() * 0.36 + 0.3)), city.halls[mouth.hall].name)
+			words(there, at - out * 0.08, atan2(-out.x, -out.z), bright_of(palette.neon[mouth.other % palette.neon.size()]), 0.0062, city.halls[mouth.other].name)
 	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Names")
 
 ## Whether a flat thing of twice this size has air at all its corners, in front and behind.
@@ -575,7 +629,7 @@ func _add_great_tank(at: Vector3, wide: float) -> void:
 		one.scale = Vector3.ONE * (0.8 if big else 0.9 + 0.12 * (i % 5))
 		add_child(one)
 		swimmers.append({node = one, middle = at, wide = 2.3 if big else 1.3 + 0.18 * i, high = 4.2 if big else 1.0 + 0.47 * i, speed = 0.32 if big else (0.5 + 0.05 * (i % 6)) * (1 if i % 2 else -1), phase = i * 2.4})
-	_lamp(at + Vector3.UP * 4.4, Color(1, 0.12, 0.08) if dark else Color(0.2, 0.75, 1), 13, 0.8 if dark else 3.4)
+	lamp(at + Vector3.UP * 4.4, Color(1, 0.12, 0.08) if dark else Color(0.2, 0.75, 1), 13, 0.8 if dark else 3.4)
 
 func _hologram(colour: Color, other: Color) -> ShaderMaterial:
 	var paint := ShaderMaterial.new()
@@ -609,11 +663,11 @@ func _add_boards() -> void:
 				at += out * moved[0] * 0.1
 				break
 			size *= 0.88
-		_words(text, at + out * 0.03, turn, _bright(colour), size, city.words[i][0])
+		words(text, at + out * 0.03, turn, bright_of(colour), size, city.words[i][0])
 		if not big or dark:
 			continue
 		if free:
-			_words(text, at - out * 0.03, turn + PI, _bright(colour), size, city.words[i][0])
+			words(text, at - out * 0.03, turn + PI, bright_of(colour), size, city.words[i][0])
 		var sheet := MeshInstance3D.new()
 		var plane := QuadMesh.new()
 		plane.size = Vector2(text.length() * 0.62 + 1.2, 1.9) * size / 0.012
@@ -624,7 +678,7 @@ func _add_boards() -> void:
 		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(sheet)
 		ghosts.append(sheet)
-		_lamp(at - Vector3.UP * 1.5 + out, colour, 12, 2.0)
+		lamp(at - Vector3.UP * 1.5 + out, colour, 12, 2.0)
 
 func _fill_tank(on: Node3D, tall: bool) -> void:
 	var glass := MeshInstance3D.new()
@@ -675,17 +729,19 @@ func _add_signs() -> void:
 		var colour: Color = palette.neon[i % palette.neon.size()]
 		var second: Color = palette.neon[(i + 1) % palette.neon.size()]
 		var middle := face + Vector3.UP * 3.85 + out * 0.09
-		var words := Lang.t(SIGNS[(i + run.breach.number) % SIGNS.size()])
-		var wide := minf(long - 0.6, words.length() * 0.52 + 1.2)
+		var called := Lang.t(SIGNS[(i + run.breach.number) % SIGNS.size()])
+		var wide := minf(long - 0.6, called.length() * 0.52 + 1.2)
 		boards.box(middle, sized.call(wide, 0.9, 0.14), Color(0.10, 0.09, 0.15))
-		_words(words, middle + out * 0.08, turn, _bright(colour), 0.0085 * minf(1, wide / (words.length() * 0.48 + 0.4)), SIGNS[(i + run.breach.number) % SIGNS.size()])
+		var name_of := words(called, middle + out * 0.08, turn, bright_of(colour), 0.0085 * minf(1, wide / (called.length() * 0.48 + 0.4)), SIGNS[(i + run.breach.number) % SIGNS.size()])
 		# A tube around the board, and one on each side of the shop.
 		var tubes := Sheet.new()
 		for up in [-0.45, 0.45]:
 			tubes.box(middle + Vector3.UP * up + out * 0.06, sized.call(wide, 0.06, 0.06), Color.WHITE)
 		for way in [-1, 1]:
 			tubes.box(middle + side * way * wide / 2 + out * 0.06, sized.call(0.06, 0.96, 0.06), Color.WHITE)
-		_neon(tubes, second)
+		# One in five has a loose wire.
+		var loose := i % 5 == 2 and not dark
+		var tube := _neon(tubes, second)
 		var posts := Sheet.new()
 		for way in [-1, 1]:
 			posts.box(face + side * way * (long / 2 + 0.7) + Vector3.UP * 1.9 + out * 0.14, Vector3(0.08, 2.7, 0.08), Color.WHITE)
@@ -693,23 +749,32 @@ func _add_signs() -> void:
 		# A tall sign that you can read as you walk along the shops.
 		var blade := Lang.t(BLADES[(i * 5 + run.breach.number) % BLADES.size()])
 		var tall := blade.length() * 0.44 + 0.2
-		var at := face + side * (long / 2 + 0.3) * (1 if i % 2 else -1) + Vector3.UP * (4.25 - tall / 2) + out * 0.62
-		boards.box(at, sized.call(0.1, tall, 0.62), Color(0.10, 0.09, 0.15))
-		var rim := Sheet.new()
-		rim.box(at + out * 0.33, sized.call(0.12, tall, 0.05), Color.WHITE)
-		_neon(rim, colour)
-		for way in [-1, 1]:
-			_words("\n".join(blade.split("")), at + side * way * 0.06, atan2(side.x * way, side.z * way), _bright(second), 0.0068, BLADES[(i * 5 + run.breach.number) % BLADES.size()])
+		# On the side where nobody bumps into it: stairs may lead past a shop.
+		for way: int in ([1, -1] if i % 2 else [-1, 1]):
+			var at := face + side * (long / 2 + 0.3) * way + Vector3.UP * (4.25 - tall / 2) + out * 0.62
+			var low := at - Vector3.UP * (tall / 2 - 0.1)
+			if [-0.3, 0.0, 0.4, 0.8].any(func(off): return low.y - city.top_under(low + out * off) < 1.9 or low.y - city.top_under(low + out * off + side * 0.5) < 1.9 or low.y - city.top_under(low + out * off - side * 0.5) < 1.9):
+				continue
+			boards.box(at, sized.call(0.1, tall, 0.62), Color(0.10, 0.09, 0.15))
+			var rim := Sheet.new()
+			rim.box(at + out * 0.33, sized.call(0.12, tall, 0.05), Color.WHITE)
+			_neon(rim, colour)
+			for face_way in [-1, 1]:
+				words("\n".join(blade.split("")), at + side * face_way * 0.06, atan2(side.x * face_way, side.z * face_way), bright_of(second), 0.0068, BLADES[(i * 5 + run.breach.number) % BLADES.size()])
+			break
 		if not dark:
-			_lamp(middle + out * 1.7 - Vector3.UP * 0.35, colour, 10, 3.4)
+			lamp(middle + out * 1.7 - Vector3.UP * 0.35, colour, 10, 3.4)
 			signs.append({at = middle, colour = colour})
+			if loose:
+				tube.material_override = tube.get_active_material(0).duplicate()
+				faulty.append({paint = tube.material_override, full = tube.material_override.albedo_color, lamp = lamps.size() - 1, words = name_of, colour = name_of.modulate, phase = i * 3.7})
 	boards.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Boards")
 
-func _neon(tubes: Sheet, colour: Color) -> void:
-	tubes.show(self, Paint.glow(colour, 0.15 if dark else 5.0), false, "Neon")
+func _neon(tubes: Sheet, colour: Color) -> MeshInstance3D:
+	return tubes.show(self, Paint.glow(colour, 0.15 if dark else 5.0), false, "Neon")
 
 ## Brighter than white can be, so that it glows.
-func _bright(colour: Color) -> Color:
+func bright_of(colour: Color) -> Color:
 	return colour.darkened(0.75) if dark else Color(colour.r * 2.2 + 0.25, colour.g * 2.2 + 0.25, colour.b * 2.2 + 0.25)
 
 ## After a change of language. No sign gets wider than it was.
@@ -720,7 +785,7 @@ func speak() -> void:
 		label.text = "\n".join(words.split("")) if "\n" in label.text else words
 
 ## english: what these words are in the code.
-func _words(text: String, at: Vector3, turn: float, colour: Color, size: float, english: String) -> void:
+func words(text: String, at: Vector3, turn: float, colour: Color, size: float, english: String, on: Node3D = self) -> Label3D:
 	var label := Label3D.new()
 	label.set_meta("english", english)
 	label.set_meta("size", size)
@@ -737,7 +802,8 @@ func _words(text: String, at: Vector3, turn: float, colour: Color, size: float, 
 	# Solid letters, so that the water behind a window hides them.
 	label.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	add_child(label)
+	on.add_child(label)
+	return label
 
 ## True if what hangs down so far from here is above the heads of everyone who can walk near it.
 func _over_your_head(spot: Vector3, down: float) -> bool:
@@ -810,37 +876,78 @@ func _add_lamps() -> void:
 		var box: Rect2i = room.box
 		var middle := Vector3(box.position.x + box.size.x / 2.0, room.level + 3.7, box.position.y + box.size.y / 2.0)
 		var colour: Color = spare if dark else palette.neon[(room.index + 1) % palette.neon.size()].lerp(Color(1, 0.8, 0.7), 0.25)
-		_lamp(middle, colour, 11, 0.9 if dark else 3.0)
+		lamp(middle, colour, 11, 0.9 if dark else 3.0)
 		var strip := Sheet.new()
 		strip.box(middle + Vector3.UP * 0.85, Vector3(3, 0.12, 0.35) if room.out.y else Vector3(0.35, 0.12, 3), Color.WHITE)
 		strip.show(self, Paint.glow(colour, 1.0 if dark else 3.0), false, "ShopLight")
 	for each in city.lamps:
 		# Deep water throws its own colour on the walls.
 		var colour: Color = spare if dark else (Color(0.05, 0.9, 0.8) if each[0].y < 0 else palette.neon[each[1] % palette.neon.size()])
-		_lamp(each[0], colour, each[2], 0.8 if dark else each[3])
-	_lamp(city.dock + Vector3(0, 3, 0), Color(0.4, 1, 0.85), 12, 3.0)
+		lamp(each[0], colour, each[2], 0.8 if dark else each[3])
+	lamp(city.dock + Vector3(0, 3, 0), Color(0.4, 1, 0.85), 12, 3.0)
 	for item in run.items:
 		if item.goal or item.kind in ["idol", "bench", "vault"]:
-			_lamp(item.position + Vector3.UP * 2.5, Color(1, 0.65, 0.25) if item.goal else Color(0.9, 0.5, 0.9), 7, 2.4)
+			lamp(item.position + Vector3.UP * 2.5, Color(1, 0.65, 0.25) if item.goal else Color(0.9, 0.5, 0.9), 7, 2.4)
 
-func _lamp(at: Vector3, colour: Color, reach: float, power: float) -> void:
-	var lamp := OmniLight3D.new()
-	lamp.position = at
-	lamp.light_color = colour
-	lamp.omni_range = reach
-	lamp.light_energy = power
-	lamp.light_specular = 0.6
-	lamp.distance_fade_enabled = true
-	lamp.distance_fade_begin = Video.DETAIL[Video.now.detail][1]
-	lamp.distance_fade_length = 15
-	add_child(lamp)
-	lamps.append(lamp)
-	bright.append(power)
+## What the puddles and the steel show again: one picture from the middle of each hall, taken when you arrive.
+func _add_mirrors() -> void:
+	for shell in city.shells:
+		if shell.kind != "hall":
+			continue
+		var size := Capsules.bounds(shell)
+		var probe := ReflectionProbe.new()
+		probe.position = size.get_center()
+		probe.size = size.size
+		probe.origin_offset = _airy_middle(probe.position) - probe.position
+		probe.box_projection = true
+		probe.interior = true
+		probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+		probe.max_distance = 45
+		probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		add_child(probe)
+		mirrors.append(probe)
+	_light_mirrors()
+
+## Somewhere over your head near the middle of a hall, with air around it.
+func _airy_middle(middle: Vector3) -> Vector3:
+	for far in 12:
+		for i in 6:
+			var at := Vector3(middle.x, 2.9, middle.z) + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 6) * far
+			if city.airy(at, 1) and city.airy(at + Vector3.UP * 0.8, 1) and city.airy(at - Vector3.UP * 0.8, 1):
+				return at
+	return middle
+
+## The mirrors have an ambient light of their own, which has to be the same as that of the market.
+func _light_mirrors() -> void:
+	for probe in mirrors:
+		probe.visible = Video.now.detail != "low"
+		probe.ambient_color = environment.ambient_light_color
+		probe.ambient_color_energy = environment.ambient_light_energy
+
+const LAMPS := 1.35
+
+func lamp(at: Vector3, colour: Color, reach: float, power: float) -> void:
+	var made := OmniLight3D.new()
+	made.position = at
+	made.light_color = colour
+	made.omni_range = reach
+	made.light_energy = power * LAMPS
+	made.light_specular = 0.6
+	# Pools of light, with dark between them.
+	made.omni_attenuation = 1.3
+	made.distance_fade_enabled = true
+	made.distance_fade_begin = Video.DETAIL[Video.now.detail][1]
+	made.distance_fade_length = 15
+	add_child(made)
+	lamps.append(made)
+	bright.append(power * LAMPS)
 
 ## The video settings have changed.
 func on_video() -> void:
-	for lamp in lamps:
-		lamp.distance_fade_begin = Video.DETAIL[Video.now.detail][1]
+	for each in lamps:
+		each.distance_fade_begin = Video.DETAIL[Video.now.detail][1]
+	street.on_video()
+	_light_mirrors()
 
 ## Through this much water nothing is left of what lies behind it.
 const SIGHT := 22.0
@@ -876,15 +983,15 @@ func _add_sky() -> void:
 		near_fish = _schools()})
 	environment = Night.air(palette.fog, palette.ambient, true)
 	if dark:
-		environment.ambient_light_energy = 0.17
+		environment.ambient_light_energy = 0.14
 	calm = environment.ambient_light_energy
 	environment.fog_depth_begin = FOG_NEAR
 	environment.fog_depth_end = 150
 	environment.fog_density = 0.85
 	# The air is damp enough to see the light in it.
-	environment.volumetric_fog_density = 0.013
+	environment.volumetric_fog_density = 0.011
 	environment.volumetric_fog_albedo = Color(0.8, 0.8, 0.9)
-	environment.volumetric_fog_ambient_inject = 0.1
+	environment.volumetric_fog_ambient_inject = 0.0
 	environment.volumetric_fog_length = 60
 	var world := WorldEnvironment.new()
 	world.environment = environment
@@ -959,7 +1066,7 @@ func _add_submarine() -> void:
 	var sign := Vector3(door + 0.4, City.UP + 3.2, out)
 	while sign.x < door + 4 and not _fits(sign, Vector3(0, 0, 1.4), 0.3, Vector3(0.1, 0, 0)):
 		sign.x += 0.1
-	_words(Lang.t("WAY OUT"), sign, PI / 2, Color(0.4, 1, 0.85), 0.009, "WAY OUT")
+	words(Lang.t("WAY OUT"), sign, PI / 2, Color(0.4, 1, 0.85), 0.009, "WAY OUT")
 
 static func submarine(skin: Dictionary) -> Node3D:
 	var root := Node3D.new()
@@ -1019,11 +1126,29 @@ func _change_air(delta: float) -> void:
 		for i in lamps.size():
 			lamps[i].light_energy = bright[i] * lerpf(1, 0.07, gloom) * flicker
 		environment.ambient_light_energy = calm * lerpf(1, 0.2, gloom)
+		_light_mirrors()
 	want = 1.0 if run.arena.has("mist") else 0.0
 	if mist != want:
 		mist = move_toward(mist, want, delta * 0.7)
 		if not was_under:
 			environment.fog_light_color = (palette.fog * 0.6).lerp(Color(0.05, 0.22, 0.16), mist)
+
+## How much light a loose wire lets through: mostly all of it, and then it stutters.
+static func stutter(time: float, phase: float) -> float:
+	if fposmod(time * 0.21 + phase, 1.0) < 0.72:
+		return 1.0
+	return 0.12 if hash(int(time * 17) + int(phase * 100)) % 3 else 0.9
+
+func _crackle(now: float) -> void:
+	for each in faulty:
+		var much := stutter(now, each.phase)
+		if each.get("much") == much:
+			continue
+		each.much = much
+		each.paint.albedo_color = each.full * much
+		each.words.modulate = Color(each.colour * maxf(0.2, much), 1)
+		if gloom == 0:
+			lamps[each.lamp].light_energy = bright[each.lamp] * much
 
 func _process(delta: float) -> void:
 	# The panes cannot hide what is see-through itself. One of them every second frame is enough.
@@ -1057,7 +1182,9 @@ func _process(delta: float) -> void:
 	if run.clock.broken():
 		environment.fog_light_color = environment.fog_light_color.lerp(Color(0.6, 0.08, 0.1), delta * 0.2)
 		environment.ambient_light_color = environment.ambient_light_color.lerp(Color(1, 0.45, 0.45), delta * 0.1)
+		_light_mirrors()
 	_change_air(delta)
+	_crackle(now)
 	var under := run.under_water()
 	if under != was_under:
 		was_under = under

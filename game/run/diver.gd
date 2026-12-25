@@ -95,7 +95,7 @@ func _move(delta: float, fighting: bool) -> void:
 		return
 	if team == "hunter" or ghost:
 		if position.distance_to(run.player.position) > gun.data.range * 0.4 or target == null:
-			go_to(run.player.place, delta, 6)
+			go_to(run.player.place, delta, 6.0 if target else 1.5)
 		return
 	if fighting:
 		return
@@ -143,9 +143,9 @@ func order() -> bool:
 				friend.heal(80)
 			run.fx.ring(run.player.place, 6, Color(0.5, 1, 0.5), 0.6)
 		"tinker":
-			run.place_turret(place + facing() * 1.5, true)
+			run.place_turret(run.in_front(place, facing(), 1.5), true)
 		"siren":
-			run.lure(run.player.place + run.player.facing() * 14, 7)
+			run.lure(run.in_front(run.player.place, run.player.facing(), 14), 7)
 		"magpie":
 			for item in run.items:
 				if item.kind in ["chest", "crate", "creature", "idol", "bench", "chip"]:

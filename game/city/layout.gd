@@ -7,6 +7,7 @@ const COLUMNS := 5
 const ROWS := 3
 const WAYS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const SIDES := "NESW"
+const TRIES := 6
 
 var rng: RandomNumberGenerator
 ## {name, cells: which cells it fills, origin, ax, az, ports}
@@ -16,8 +17,23 @@ var links: Array[Dictionary] = []
 
 func _init(from: RandomNumberGenerator, wanted: Array) -> void:
 	rng = from
+	# Out of a few that work, the one with the most ways between upper floors.
+	var best := -1
+	var found := 0
+	var best_halls: Array[Dictionary] = []
+	var best_links: Array[Dictionary] = []
 	for i in 400:
-		if _try(wanted):
+		if not _try(wanted):
+			continue
+		var high := links.filter(func(l): return l.choices[0].level_a + l.choices[0].level_b > 0).size()
+		if high > best:
+			best = high
+			best_halls = halls.duplicate()
+			best_links = links.duplicate()
+		found += 1
+		if found == (1 if wanted else TRIES):
+			halls = best_halls
+			links = best_links
 			return
 	assert(false, "no market fits")
 
@@ -156,4 +172,8 @@ func _link(choices: Array, spare := false) -> void:
 	var both := choices.any(func(c): return c.level_a == 0 and c.level_b == 0) and choices.any(func(c): return c.level_a == 1 and c.level_b == 1)
 	for each in choices:
 		each.both = both
-	links.append({choices = _mix(choices), spare = spare})
+	var mixed := _mix(choices)
+	# Ways between the upper floors are rare enough: where there can be one, there mostly is.
+	if rng.randf() < 0.7:
+		mixed = mixed.filter(func(c): return c.level_a + c.level_b > 0) + mixed.filter(func(c): return c.level_a + c.level_b == 0)
+	links.append({choices = mixed, spare = spare})

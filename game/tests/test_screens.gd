@@ -308,3 +308,91 @@ func test_what_you_took_turns_like_a_coin_and_stays_out_of_the_way() -> void:
 	root.free()
 	run.free()
 
+
+func test_hits_show_where_they_came_from() -> void:
+	var run := _breach()
+	var from := run.player.position + Vector3(4, 0, 0)
+	run.fx.wound(from, 0.1)
+	run.fx.wound(from + Vector3(0.5, 0, 0), 0.1)
+	run.fx.wound(from + Vector3(0, 0, 9), 0.1)
+	same(run.fx.wounds.size(), 2, "two hits from one side are one bow")
+	check(run.fx.wounds[0].much > 0.15, "and it grows")
+	for i in 70:
+		run.fx.step(1 / 60.0, [] as Array[Dictionary])
+	check(run.fx.wounds.is_empty(), "they fade")
+	run.queue_free()
+
+func test_equal_goals_share_a_line() -> void:
+	var run := _breach({objective = "data"})
+	var hud := Hud.new()
+	run.add_child(hud)
+	hud.watch(run)
+	for i in 600:
+		hud.goals.step(1 / 60.0, run.goals())
+	var lines := hud._tasks()
+	var words := {}
+	for each in lines:
+		check(each.words not in words, "each line only once: " + str(each.words))
+		words[each.words] = true
+	check(lines.any(func(one): return one.all.size() == 3), "all three pieces of data on one line")
+	run.queue_free()
+
+func test_the_crosshair_knows_whom_you_aim_at() -> void:
+	var run := _breach()
+	var hud := Hud.new()
+	run.add_child(hud)
+	hud.watch(run)
+	for body in run.bodies.duplicate():
+		if body != run.player:
+			run.remove(body)
+	same(hud._under_aim(), null, "nobody")
+	for node in run.city.count():
+		var at := run.city.node_position(node)
+		if at.distance_to(run.player.place) < 9 and at.distance_to(run.player.place) > 3 and absf(at.y - run.player.place.y) < 0.2 and run.city.sees(run.player.eyes(), at + Vector3.UP * 1.1):
+			var foe := run.spawn("scrapper", run.city.nodes[node])
+			run.player.look_at_point(foe.chest())
+			same(hud._under_aim(), foe, "that one")
+			break
+	run.queue_free()
+
+## The sign of a boss would hide the head that you aim at.
+func test_a_boss_in_front_of_you_has_no_sign() -> void:
+	var run := _breach()
+	var hud := Hud.new()
+	run.add_child(hud)
+	hud.watch(run)
+	run.wake_boss()
+	run.boss.awake = true
+	var goal := {key = "boss " + run.boss.id}
+	for node in run.city.count():
+		var at := run.city.node_position(node)
+		if at.distance_to(run.player.place) < 12 and at.distance_to(run.player.place) > 5 and absf(at.y - run.player.place.y) < 0.2:
+			run.boss.place = at
+			run.boss.position = at
+			if run.city.sees(run.player.eyes(), run.boss.chest()):
+				break
+	run.player.look_at_point(run.boss.chest())
+	run.eye.global_transform = Transform3D(Basis(), run.player.eyes()).looking_at(run.boss.chest())
+	check(hud._fought(goal), "none while you see the boss")
+	check(not hud._fought({key = "boss nobody"}), "others keep theirs")
+	run.eye.rotate_y(PI)
+	check(not hud._fought(goal), "it is back when you turn away")
+	run.queue_free()
+
+## A menu at the side stays inside its half, with some air around it, in both languages.
+func test_menus_at_the_side_stay_in_their_half() -> void:
+	var before := Lang.now
+	for lang in ["en", "pt"]:
+		Lang.now = lang
+		var on := Control.new()
+		tree.root.add_child(on)
+		on.size = Vector2(1280, 720)
+		var menu := Menu.open(on, "Breach board", "", [{text = "Dive deeper on another day", note = "The submarine waits at the dock. You can close the game.", do = func(): pass}])
+		menu.to_the_left()
+		await tree.process_frame
+		await tree.process_frame
+		var panel: Control = menu.get_child(1).get_child(0)
+		var box := panel.get_global_rect()
+		check(box.position.x >= 15 and box.end.x <= on.size.x / 2 - 10, "%s: the panel is at %s" % [lang, box])
+		on.queue_free()
+	Lang.now = before

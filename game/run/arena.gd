@@ -136,7 +136,7 @@ func _tick_anchors(delta: float) -> void:
 			Sfx.play("anchor", each.at)
 			run.fx.dust(each.at, 1.6)
 			run.blast(each.at, ANCHOR_SIZE, _strength(each.who) * 1.7, each.who if is_instance_valid(each.who) else null, true, 0.0)
-			burn(each.at, each.who)
+			burn(each.at, each.who if is_instance_valid(each.who) else null)
 		elif each.left < -9:
 			# Back into the ground.
 			each.look.position.y -= delta * 1.2

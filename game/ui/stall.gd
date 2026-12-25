@@ -29,7 +29,7 @@ static func _row(run: Run, offer: Dictionary, do: Callable) -> Dictionary:
 				row.note += "\n" + Lang.t("Wakes up %s: %s") % [Lang.t(Data.BLACK[black].name), Lang.t(Data.BLACK[black].about)]
 		"gun":
 			row.text = Lang.t(Data.GUNS[offer.id].name)
-			row.note = Lang.t("In place of your %s") % Lang.t(run.player.guns[run.player.held].data.name) if run.player.guns.size() >= run.gun_slots() else Lang.t("For your empty slot")
+			row.note = Lang.t("In place of your %s") % Lang.t(run.player.guns[run.gives_way()].data.name) if run.player.guns.size() >= run.gun_slots() else Lang.t("For your empty slot")
 		"heal":
 			row.text = Lang.t("Patch yourself up")
 			row.note = Lang.t("All of your health, at once")

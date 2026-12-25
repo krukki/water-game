@@ -10,6 +10,10 @@ var flash := 0.0
 var hit := 0.0
 var hit_head := false
 var kill := 0.0
+## Where the last hits on you came from: {from, much: 1 takes all your health, left}
+var wounds: Array[Dictionary] = []
+## Whom you hit a moment ago: {body, left}
+var struck: Array[Dictionary] = []
 ## Sparks right in front of this are left out.
 var eye: Camera3D
 
@@ -58,6 +62,15 @@ func tracer(from: Vector3, to: Vector3, colour: Color, life := 0.07, thick := 0.
 	var up := Vector3.UP if absf(gap.normalized().y) < 0.98 else Vector3.RIGHT
 	var turn := Basis.looking_at(gap, up)
 	_add(Transform3D(turn * Basis.from_scale(Vector3(thick, thick, gap.length())), (from + to) / 2), colour, life)
+
+## The trail of your own bullet. It begins right in front of your eyes, so it is thin there, and as thick as others only some steps away.
+func own_tracer(from: Vector3, to: Vector3, colour: Color, life: float, thick: float) -> void:
+	var gap := from.distance_to(to)
+	var at := from
+	for each: Vector2 in [Vector2(1.2, 0.2), Vector2(3.5, 0.5), Vector2(INF, 1.0)]:
+		var next := from.lerp(to, minf(1, each.x / maxf(gap, 0.01)))
+		tracer(at, next, colour, life, thick * each.y)
+		at = next
 
 func beam(from: Vector3, to: Vector3, colour: Color, life: float) -> void:
 	tracer(from, to, colour, life, 0.05)
@@ -116,6 +129,22 @@ func number(at: Vector3, amount: float, head: bool) -> void:
 	hit_head = head
 	numbers.append({at = at + Vector3(randf_range(-0.3, 0.3), 0, 0), text = str(maxi(1, roundi(amount))), head = head, left = 0.7})
 
+## You were hit from there. Hits from the same side add up.
+func wound(from: Vector3, much: float) -> void:
+	for each in wounds:
+		if each.from.distance_to(from) < 1.5:
+			each.much = minf(1, each.much * each.left + much)
+			each.left = 1.0
+			each.from = from
+			return
+	wounds.append({from = from, much = much, left = 1.0})
+
+func strike(body: Body) -> void:
+	struck = struck.filter(func(each): return is_instance_valid(each.body) and each.body != body)
+	struck.append({body = body, left = 2.6})
+	if struck.size() > 6:
+		struck.pop_front()
+
 func step(delta: float, bolts: Array[Dictionary]) -> void:
 	flash = maxf(0, flash - delta)
 	hit = maxf(0, hit - delta)
@@ -124,6 +153,10 @@ func step(delta: float, bolts: Array[Dictionary]) -> void:
 		each.left -= delta
 		each.at.y += delta * 1.4
 	numbers = numbers.filter(func(n): return n.left > 0)
+	for each in wounds + struck:
+		each.left -= delta
+	wounds = wounds.filter(func(one): return one.left > 0)
+	struck = struck.filter(func(one): return one.left > 0 and is_instance_valid(one.body) and one.body.alive)
 	var still: Array[Dictionary] = []
 	var count := 0
 	for spark in sparks:
@@ -146,7 +179,7 @@ func step(delta: float, bolts: Array[Dictionary]) -> void:
 		# This close it would only fill the screen.
 		if eye and shot.at.distance_squared_to(eye.position) < 2.5:
 			continue
-		multimesh.set_instance_transform(count, Transform3D(Basis.looking_at(shot.way, Vector3.RIGHT) * Basis.from_scale(Vector3(0.13, 0.13, 0.55)), shot.at))
+		multimesh.set_instance_transform(count, Transform3D(Basis.looking_at(shot.way, Vector3.UP if absf(shot.way.y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(0.13, 0.13, 0.55)), shot.at))
 		multimesh.set_instance_color(count, shot.glow)
 		count += 1
 	multimesh.visible_instance_count = count

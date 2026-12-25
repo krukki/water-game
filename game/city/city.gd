@@ -71,6 +71,8 @@ var words: Array[Array] = []
 var ornaments: Array[Array] = []
 ## Beams and pipes that nobody touches: from, to, how thick, and whether it is a pipe.
 var beams: Array[Array] = []
+## Every plot that was drawn on, also those that did not fit. Only while the market is being built.
+var boards: Array[Plot] = []
 
 # What is thinner than a tile, or stands across two.
 ## Posts: the ground each covers, its bottom and its top.
@@ -295,6 +297,12 @@ func _build(wanted: Array) -> void:
 	for plot in plots:
 		for each: Callable in plot.waiting:
 			each.call()
+	# What still waits holds on to its plot, and the plot to this market: nothing would ever be freed.
+	for plot in boards:
+		plot.waiting.clear()
+		plot.city = null
+	boards.clear()
+	Furnish.fill(self)
 	_tidy()
 	_set_things()
 	for each in columns:
@@ -691,6 +699,14 @@ func node_at(place: Vector3) -> int:
 		if best >= 0:
 			return best
 	return 0
+
+## Whether you can walk home from exactly here. Lifts bring you somewhere by themselves.
+func leads_home(place: Vector3) -> bool:
+	if lifts and _lifted(_tile(place.x, place.z)):
+		return true
+	var there := nodes[node_at(place)]
+	var gap := Vector2(there.x - place.x, there.z - place.z).length()
+	return absf(there.y - place.y) < 0.6 and (gap < 0.6 or (gap < 1.7 and _straight(place, there)))
 
 func node_position(node: int) -> Vector3:
 	return nodes[node]

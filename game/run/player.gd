@@ -47,6 +47,10 @@ var low := 0.0
 var lean := 0.0
 var aiming := 0.0
 var dashes := 0
+## A jump or a click that comes a moment too early waits this long for its turn.
+const EARLY := 0.13
+var jump_kept := 0.0
+var click_kept := 0.0
 ## Where the last footstep was, in metres walked.
 var stepped := 0.0
 var beat_wait := 0.0
@@ -62,12 +66,22 @@ func _input(event: InputEvent) -> void:
 	if not human or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
-		var calm: float = 0.0022 * run.save.data.settings.mouse
-		turn_view(event.screen_relative * calm)
+		turn_view(event.screen_relative * mouse_calm())
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		click()
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		hold(posmod(held + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), guns.size()))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		_key(event.physical_keycode)
+
+## How far the view turns for each dot of the mouse. Less while you aim, as much as the picture is closer.
+func mouse_calm() -> float:
+	return 0.0022 * run.save.data.settings.mouse * (1 - gun().data.get("zoom", 0.24) * smoothstep(0, 1, aiming))
+
+## However short it is, a click fires once.
+func click() -> void:
+	click_kept = EARLY
+	gun().let_go = true
 
 func _key(key: Key) -> void:
 	if key >= KEY_1 and key <= KEY_7:
@@ -77,7 +91,7 @@ func _key(key: Key) -> void:
 		KEY_SPACE: controls.jump = true
 		KEY_SHIFT: controls.dash = true
 		KEY_R: gun().reload()
-		KEY_F: run.place_turret(place + facing() * 1.6)
+		KEY_F: run.place_turret(run.in_front(place, facing(), 1.6))
 		KEY_G: run.use_power()
 		KEY_C: run.order_crew()
 		KEY_M:
@@ -164,12 +178,17 @@ func tick(delta: float) -> void:
 		_play_puppet(delta)
 	else:
 		_walk(delta)
-		if controls.fire and stun <= 0:
+		_get_out(delta)
+		click_kept -= delta
+		if (controls.fire or click_kept > 0) and stun <= 0:
 			var before := gun().streak
+			var rounds := gun().ammo
 			kick += gun().pull(run, self, eyes(), aim_way(), run.build, clampf(moved / 9, 0, 1) * (1 - 0.5 * low), aiming) * (1 - 0.25 * low)
 			if gun().streak != before:
 				run.fx.muzzle(self)
-		elif not controls.fire:
+			if gun().ammo < rounds or rounds == 0:
+				click_kept = 0
+		else:
 			gun().let_go = true
 	controls.jump = false
 	controls.dash = false
@@ -215,9 +234,13 @@ func _walk(delta: float) -> void:
 	push *= maxf(0, 1 - 6 * delta)
 	if hook != Vector3.INF:
 		by = _reel_in(delta) * delta
-	if not _clear(place.x, place.z, place.y, tall) or run.city.fenced(place.x, place.z, place.y, radius):
+	if low < 1 and not _clear(place.x, place.z, place.y, tall) and _clear(place.x, place.z, place.y, CROUCHED):
+		# You came down where a round wall leans over you. Duck, until there is room again.
+		low = maxf(low, 0.1)
+	elif not _clear(place.x, place.z, place.y, tall) or run.city.fenced(place.x, place.z, place.y, radius):
 		# Should not happen, but nobody should ever be stuck in a wall.
-		place = place.move_toward(run.city.node_position(run.city.node_at(place)), 3 * delta)
+		var beside := _free_beside()
+		place = place.move_toward(beside if beside != Vector3.INF else run.city.node_position(run.city.node_at(place)), 3 * delta)
 	var pieces := ceili(by.length() / 0.3)
 	for i in pieces:
 		_slide(by / pieces)
@@ -226,7 +249,9 @@ func _walk(delta: float) -> void:
 	var swimming := depth > 1.2
 	if on_floor or swimming:
 		jumps_left = int(build.of("jumps"))
-	if controls.jump and jumps_left > 0:
+	jump_kept = EARLY if controls.jump else jump_kept - delta
+	if jump_kept > 0 and jumps_left > 0:
+		jump_kept = 0
 		jumps_left -= 1
 		fall_speed = JUMP if on_floor or depth < 1.6 else STROKE
 		Sfx.play("swim" if swimming else "jump")
@@ -294,6 +319,61 @@ func _clear(x: float, z: float, feet: float, high: float) -> bool:
 		if run.city.blocks(x + corner.x, z + corner.y, feet, high):
 			return false
 	return not run.city.squeezed(x, z, feet, radius, high)
+
+## Where you last stood on a way that leads home, where you have been pushing since, and for how long.
+var last_good := Vector3.INF
+var pushed_at := Vector3.ZERO
+var pushing := 0.0
+var hopped := false
+var look_again := 0.0
+
+## You can fall into a gap between boxes that nobody can walk or jump out of.
+## Whoever pushes and jumps there for four seconds without getting a step further is back where the way was.
+func _get_out(delta: float) -> void:
+	if not on_floor:
+		hopped = true
+		return
+	if place.distance_to(pushed_at) > 1.2:
+		pushed_at = place
+		pushing = 0.0
+		hopped = false
+	if controls.move.length() > 0.5:
+		pushing += delta
+	look_again -= delta
+	if look_again > 0:
+		return
+	look_again = 0.25
+	if run.city.leads_home(place):
+		last_good = place
+		pushing = 0.0
+		hopped = false
+	elif pushing > 4 and hopped and last_good != Vector3.INF:
+		pushing = 0.0
+		if _open_to(last_good):
+			return
+		place = last_good
+		fall_speed = 0.0
+		slide = Vector3.ZERO
+		position = place
+		Sfx.play("land")
+
+## Whether nothing stands between here and there.
+func _open_to(there: Vector3) -> bool:
+	var many := maxi(1, ceili(place.distance_to(there) / 0.2))
+	for i in range(1, many + 1):
+		var at := place.lerp(there, i / float(many))
+		if not _clear(at.x, at.z, at.y, tall) or run.city.fenced(at.x, at.z, at.y, radius):
+			return false
+	return true
+
+## The nearest place at the same height where you fit at least crouched, or INF.
+func _free_beside() -> Vector3:
+	for far: float in [0.2, 0.4, 0.6, 0.9, 1.2]:
+		for i in 8:
+			var there := place + Vector3.RIGHT.rotated(Vector3.UP, i * PI / 4) * far
+			if _clear(there.x, there.z, there.y, CROUCHED) and not run.city.fenced(there.x, there.z, there.y, radius):
+				return there
+	return Vector3.INF
 
 ## A round wall leans over you as you jump, and under you as you fall: it pushes you aside.
 func _give_way(up: float) -> bool:
