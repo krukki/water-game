@@ -103,6 +103,7 @@ func _fight(delta: float) -> void:
 				Sfx.play("zap", position, 0.6)
 			Sfx.play("eel_bite", position)
 		return
+	wait = maxf(wait, READY)
 	step_along(way.normalized(), delta)
 
 func pace() -> float:

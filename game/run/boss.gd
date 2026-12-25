@@ -136,7 +136,7 @@ func _let_go() -> void:
 				if run.hostile(self, other) and other.position.distance_to(position) < 16 and (other.wet() or other.position.distance_to(position) < 6):
 					run.shock(other, damage * 1.3, self, 0)
 		"summon":
-			for i in 7 if second else 5:
+			for i in mini(7 if second else 5, Run.MOST_BODIES - run.bodies.size()):
 				var friend := run.spawn("skimmer", place)
 				friend.team = team
 				friend.hunting = true

@@ -35,7 +35,7 @@ func tick(delta: float) -> void:
 			run.fx.burst(each.at, HOT, 3)
 			Sfx.play("mine", each.at)
 		if each.left <= 0:
-			_burst(each.at, 3.6, each.damage, each.who, false)
+			_burst(each.at, 3.6, each.damage, each.who if is_instance_valid(each.who) else null, false)
 	bombs = bombs.filter(func(each): return each.left > 0)
 	_rope()
 

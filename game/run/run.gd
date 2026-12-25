@@ -656,9 +656,12 @@ func _hidden_spot(middle: Vector3) -> Vector3:
 		var node := rng.randi() % city.count()
 		var place := city.node_position(node)
 		var gap := place.distance_to(middle)
-		if gap > 14 and gap < 40 and city.home[node] > 6 and place.y > -0.1 and not city.sees(place + Vector3.UP * 1.5, player.eyes()):
+		if gap > 14 and gap < 40 and city.home[node] > 6 and place.y > -0.1 and place.distance_to(player.place) > 14 and not _in_sight(place):
 			return place
 	return Vector3.ZERO
+
+func _in_sight(place: Vector3) -> bool:
+	return city.sees(place + Vector3.UP * 1.5, player.eyes()) or city.sees(place + Vector3.UP * 0.6, player.eyes())
 
 func call_group_in(size: int, hunting: bool, around := Vector3.ZERO) -> void:
 	var alive := bodies.filter(func(b): return b is Enemy).size()
@@ -667,6 +670,8 @@ func call_group_in(size: int, hunting: bool, around := Vector3.ZERO) -> void:
 		return
 	for i in mini(_crowd(size), MOST_BODIES - alive):
 		var place := _near(spot, 5)
+		if place.distance_to(player.place) < 12 or _in_sight(place):
+			place = _near(spot, 1)
 		var enemy := spawn("eel" if water - place.y > 1.2 and rng.randf() < 0.3 else _pick_kind(), place)
 		enemy.hunting = hunting
 		enemy.awake = hunting
@@ -867,7 +872,9 @@ func _tick_bolts(delta: float) -> void:
 		var from: Body = shot.who if is_instance_valid(shot.who) else null
 		var struck := false
 		for body in bodies:
-			if absf(body.position.x - to.x) > body.radius + 0.6 or absf(body.position.z - to.z) > body.radius + 0.6:
+			# You can lean out of the way of a shot. The others are not that quick.
+			var near: float = body.radius + (0.22 if body == player else 0.6)
+			if not _brushes(shot.at, to, body.position, near):
 				continue
 			if not body.alive or body.down or body == from or body.side() == shot.side:
 				continue
@@ -884,8 +891,20 @@ func _tick_bolts(delta: float) -> void:
 			still.append(shot)
 	bolts = still
 
-## friends: how much more it hurts the people and machines of the city.
-func blast(place: Vector3, size: float, damage: float, who: Body, small := false, friends := 1.0) -> void:
+## Whether a short flight comes this near to someone, seen from above.
+static func _brushes(from: Vector3, to: Vector3, body: Vector3, near: float) -> bool:
+	var middle := Vector2(body.x, body.z)
+	return Geometry2D.get_closest_point_to_segment(middle, Vector2(from.x, from.z), Vector2(to.x, to.z)).distance_squared_to(middle) < near * near
+
+## Whether a blast reaches you, or a wall holds it back. Something low is no cover.
+func _reaches(place: Vector3) -> bool:
+	for up: float in [0.6, 1.7]:
+		if city.sees(place + Vector3.UP * up, player.eyes()) or city.sees(place + Vector3.UP * up, player.chest()):
+			return true
+	return false
+
+## friends: how much more it hurts the people and machines of the city. through: also behind walls.
+func blast(place: Vector3, size: float, damage: float, who: Body, small := false, friends := 1.0, through := false) -> void:
 	fx.ring(arena.dry(place) if arena else place, size, Color(1, 0.6, 0.25), 0.35)
 	fx.burst(place + Vector3.UP, Color(1, 0.6, 0.25), 12 if small else 26)
 	Sfx.play("boom", place, 0.4 if small else 1.0)
@@ -894,7 +913,7 @@ func blast(place: Vector3, size: float, damage: float, who: Body, small := false
 		if not body.alive or body == who or (who and (body.side() == who.side() or not hostile(who, body))):
 			continue
 		var gap: float = body.place.distance_to(place)
-		if gap < size + body.radius and absf(body.place.y - place.y) < 4:
+		if gap < size + body.radius and absf(body.place.y - place.y) < 4 and (body != player or through or gap < 1.5 or _reaches(place)):
 			body.push = ((body.place - place) * Vector3(1, 0, 1)).normalized() * 11
 			body.blow = "blast"
 			body.hurt(damage * (friends if body is Enemy else 1.0) * (1 - 0.5 * gap / (size + body.radius)), who)
@@ -2232,7 +2251,7 @@ func _tick_event(delta: float) -> void:
 		strike.left -= delta
 		if strike.left <= 0:
 			bolts_from_above.erase(strike)
-			blast(strike.at, 8, 55, null)
+			blast(strike.at, 8, 55, null, false, 1.0, true)
 			if over:
 				return
 
