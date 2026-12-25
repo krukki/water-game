@@ -50,7 +50,7 @@ func play(delta: float) -> void:
 		if foe == null and me.health < me.max_health * 0.48 and not run.clock.broken():
 			doing = "resting"
 			return
-	var goal := run.errand_for(me)
+	var goal := _errand()
 	if goal == null:
 		doing = "waiting"
 		if run.boss and run.boss.alive:
@@ -62,6 +62,15 @@ func play(delta: float) -> void:
 	doing = goal.label
 	if _go(goal.position, delta, 1.7):
 		me.controls.use = goal.kind not in Item.QUICK or not run.used_last
+
+## It finishes what it set out for. Otherwise it walks to and fro between two chests that are equally far.
+var chosen: Item
+func _errand() -> Item:
+	var next := run.errand_for(run.player)
+	if next and next.kind == "chest" and is_instance_valid(chosen) and chosen in run.items and chosen.kind == "chest" and not chosen.done and chosen.position.distance_to(run.player.place) < 60:
+		return chosen
+	chosen = next
+	return next
 
 func _nearest_foe() -> Body:
 	var best: Body = null

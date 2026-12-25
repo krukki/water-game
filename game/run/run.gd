@@ -99,6 +99,8 @@ var secret := false
 var depth := 1
 ## How much more everything is worth down here.
 var pay := 1.0
+## How much of the healing from kills and chests is left down here.
+var mends := 1.0
 var most_levels := MOST_LEVELS
 ## Kills, seconds and score from the markets above this one.
 var kills_above := 0
@@ -160,6 +162,7 @@ func setup(from: Save, what: Dictionary) -> void:
 	depth = what.get("depth", 1)
 	clock.deep = Dive.danger(depth)
 	pay = Dive.pay(depth)
+	mends = Dive.mends(depth)
 	most_levels = Dive.most_levels(depth)
 	var carry: Dictionary = what.get("carry", {})
 	if carry:
@@ -596,7 +599,7 @@ func _crowd(size: int) -> int:
 func _pick_kind() -> String:
 	var roll := rng.randf()
 	var danger := clock.danger()
-	if danger > 1.7 and roll < 0.03 + 0.025 * danger:
+	if danger > 1.6 and roll < minf(0.03 + 0.025 * danger, 0.2):
 		return "enforcer"
 	if roll < 0.5:
 		return "scrapper"
@@ -613,7 +616,7 @@ const CRABS := 0.09
 ## In every canal lives at least one, and more the deeper you are.
 func _place_eels() -> void:
 	for pool in city.pools:
-		for i in rng.randi_range(1, 1 + int(clock.danger())):
+		for i in rng.randi_range(1, 1 + mini(int(clock.danger()), 4)):
 			var spot := _in_the_water(Vector3(pool[0].x, 0, pool[0].y), pool[1])
 			if spot != Vector3.ZERO:
 				spawn("eel", spot)
@@ -627,13 +630,17 @@ func _in_the_water(middle: Vector3, size: float) -> Vector3:
 			return spot
 	return Vector3.ZERO
 
+## No group is larger than this, however dangerous it gets.
+const MOST_CALLED := 11
+
 func _tick_spawns(delta: float) -> void:
 	quiet_left -= delta
 	spawn_wait -= delta * (0.35 if quiet_left > 0 else 1.0)
 	if spawn_wait <= 0:
 		var danger := clock.danger() * build.of("danger")
-		spawn_wait = rng.randf_range(20, 28) / (0.6 + 0.4 * danger) * (0.55 if clock.broken() or done else 1.0)
-		call_group_in(int(3 + 1.8 * danger), clock.stage() >= 2 or done)
+		spawn_wait = rng.randf_range(18, 25) / (0.6 + 0.4 * minf(danger, 6)) * (0.55 if clock.broken() or done else 1.0)
+		# From halfway on they know where you are. Further down they know it from the start.
+		call_group_in(mini(int(3 + 1.8 * danger), MOST_CALLED), clock.stage() >= 2 or done or depth > 1)
 	rival_wait -= delta
 	if rival_wait <= 0:
 		rival_wait = INF
@@ -1117,7 +1124,7 @@ func _enemy_fell(enemy: Enemy, ours: bool) -> void:
 		loot.spill(enemy.chest(), pot - before, 1 + int(enemy.salvage > 3))
 		player.rush = 3
 		# Staying close is dangerous, so it pays.
-		player.heal(((9 if enemy.position.distance_to(player.position) < 9 else 3) + build.of("leech")) / Data.CROWD)
+		player.heal(((7 if enemy.position.distance_to(player.position) < 9 else 2) + build.of("leech")) / Data.CROWD * mends)
 		black.count_kill()
 		for turret in turrets:
 			turret.heal(build.of("scrap_feed"))
@@ -2057,6 +2064,9 @@ func talk(rival: Diver, roll := -1.0) -> void:
 func errand_for(who: Body) -> Item:
 	var best: Item = null
 	var nearest := INF
+	if guard_left > 0 and who == player:
+		# Nobody walks off to a chest while the charge arms.
+		return null
 	for item in items:
 		if item.done or item.kind in ["cradle", "core", "hatch"] and who != player:
 			continue
@@ -2069,7 +2079,7 @@ func errand_for(who: Body) -> Item:
 			gap += 25
 		elif not item.goal or not usable(item):
 			continue
-		if done or guard_left > 0:
+		if done:
 			if item.kind != "chest" or gap > 50:
 				continue
 		if gap < nearest:

@@ -152,7 +152,7 @@ func _go() -> void:
 				# Every menu, as the player meets them.
 				Game.save = Save.new("user://story.json")
 				Game.save.data = Save.DEFAULTS.duplicate(true)
-				Game.save.data.merge({salvage = 700, looked = 1, rooms = ["range", "crew"], crew = ["breacher"], team = ["breacher"], daily = {Game.today(): {score = 1200, depth = 2}},
+				Game.save.data.merge({salvage = 700, looked = 1, taught = 1, rooms = ["range", "crew"], crew = ["breacher"], team = ["breacher"], daily = {Game.today(): {score = 1200, depth = 2}},
 					bench = {ak47 = {owned = ["heavy", "scope", "coral"], barrel = "heavy", sight = "scope", paint = "coral"}, glock = {owned = ["long", "gold"], barrel = "long", sight = "", paint = "gold"}}}, true)
 				var main: Node = load("res://main.tscn").instantiate()
 				add_child(main)

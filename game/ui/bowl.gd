@@ -85,6 +85,8 @@ var fish_way := 1.0
 var front: Control
 var rng := RandomNumberGenerator.new()
 var owing := 0.0
+## How much larger than usual it is shown, with larger dots.
+var zoom := 1.0
 
 ## Where the water stands with so much health: from -0.56 near the mouth to 0.68 just over the gravel.
 static func level(part: float) -> float:
@@ -221,7 +223,7 @@ func _dots() -> float:
 
 ## How large one point of the drawing is on the screen.
 func _dot() -> float:
-	return maxf(2, roundf(get_viewport_rect().size.y / 480.0)) if is_inside_tree() else 2.0
+	return maxf(1, roundf((maxf(2, roundf(get_viewport_rect().size.y / 480.0)) if is_inside_tree() else 2.0) * zoom))
 
 func _at(spot: Vector2) -> Vector2:
 	var dot := _dot()

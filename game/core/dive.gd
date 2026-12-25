@@ -10,9 +10,14 @@ const DEEPER := 150
 static func pay(depth: int) -> float:
 	return 1.0 + 0.5 * (depth - 1)
 
-## How much higher the danger is from the first second.
+## How much higher the danger is from the first second. You arrive with everything you found above,
+## so it has to grow faster than you do.
 static func danger(depth: int) -> float:
-	return 0.0 if depth < 2 else 0.6 + 0.8 * (depth - 2)
+	return 0.0 if depth < 2 else 2.0 + 1.5 * (depth - 2)
+
+## How much less healing does down there.
+static func mends(depth: int) -> float:
+	return 1.0 / (1 + 0.25 * (depth - 1))
 
 ## How many levels of Surge there is room for.
 static func most_levels(depth: int) -> int:

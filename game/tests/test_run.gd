@@ -139,8 +139,8 @@ func test_there_are_many_enemies_and_each_is_weak() -> void:
 		var enemy := run.spawn(kind, run.player.place)
 		var danger := run.clock.danger()
 		var from: Dictionary = Data.ENEMIES[kind]
-		check(absf(enemy.max_health * Data.CROWD - from.health * (0.7 + 0.3 * danger)) < 0.1, "%s has %.1f health" % [kind, enemy.max_health])
-		check(absf(enemy.damage * Data.CROWD - from.damage * (0.18 + 0.38 * danger)) < 0.1, "%s does %.1f damage" % [kind, enemy.damage])
+		check(absf(enemy.max_health * Data.CROWD - from.health * Enemy.toughness(danger)) < 0.1, "%s has %.1f health" % [kind, enemy.max_health])
+		check(absf(enemy.damage * Data.CROWD - from.damage * Enemy.strength(danger)) < 0.1, "%s does %.1f damage" % [kind, enemy.damage])
 		check(absf(enemy.worth * Data.CROWD - from.surge) < 0.1, "%s is worth %.1f" % [kind, enemy.worth])
 	run.free()
 

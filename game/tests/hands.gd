@@ -53,6 +53,7 @@ func _button(which: MouseButton, down: bool) -> void:
 func _go() -> void:
 	Game.save = Save.new("user://hands.json")
 	Game.save.data = Save.DEFAULTS.duplicate(true)
+	Game.save.data.taught = 1
 	Game.save.data.merge({salvage = 1000, rooms = ["trophies"], powers = ["quake"], power = "quake", crew = ["breacher"], team = ["breacher"]}, true)
 	main.title()
 	await _wait(0.4)

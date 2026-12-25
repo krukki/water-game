@@ -4,6 +4,8 @@ extends Body
 
 var kind := ""
 var damage := 8.0
+## How far ahead of you it aims while you run, from 0 to 1. The more dangerous the city, the better they are at it.
+var lead := 0.0
 var reach := 2.0
 var every := 1.0
 var wait := 0.5
@@ -24,6 +26,8 @@ var slept := 0.0
 ## What a Welder has put on it. It takes the hits first.
 var plate := 0.0
 
+## A Mine Crab never does more than this, so that one alone cannot kill whoever is whole.
+const WORST_BLAST := 72.0
 const PLATED := Color(0.75, 0.95, 1)
 
 static func make(what: String) -> Enemy:
@@ -33,13 +37,23 @@ static func make(what: String) -> Enemy:
 		"eel": return Eel.new()
 	return Enemy.new()
 
+## How much more it takes, and how much harder it hits, as the danger grows.
+static func toughness(danger: float) -> float:
+	return 0.7 + 0.35 * danger
+
+static func strength(danger: float) -> float:
+	return 0.28 + 0.44 * danger
+
 func become(what: String, danger: float) -> void:
 	var from: Dictionary = Data.ENEMIES[what]
 	kind = what
 	title = from.name
-	max_health = from.health * (0.7 + 0.3 * danger) / Data.CROWD
+	max_health = from.health * toughness(danger) / Data.CROWD
 	health = max_health
-	damage = from.damage * (0.18 + 0.38 * danger) / Data.CROWD
+	damage = from.damage * strength(danger) / Data.CROWD
+	if kind == "mine_crab":
+		damage = minf(damage, WORST_BLAST)
+	lead = clampf((danger - 1.2) * 0.2, 0, 0.8)
 	speed = from.speed * run.rng.randf_range(0.92, 1.08)
 	reach = from.reach
 	every = from.every
@@ -155,8 +169,11 @@ func _strike() -> void:
 	look.recoil()
 	run.fx.burst(look.muzzle(), glow, 2)
 	var shots := 3 if kind == "enforcer" else 1
+	var fast := 24.0 if kind != "skimmer" else 19.0
+	# To where you will be, not to where you are. Whoever changes direction still gets away.
+	var ahead := run.player.drift * chest().distance_to(target.chest()) / fast * lead if target == run.player else Vector3.ZERO
 	for i in shots:
-		run.bolt(self, chest(), target.chest() + run.scatter(0.35 + (3.0 if blind > 0 else 0.0) + i * 0.5), damage / shots, 24.0 if kind != "skimmer" else 19.0)
+		run.bolt(self, chest(), target.chest() + ahead + run.scatter(0.35 + (3.0 if blind > 0 else 0.0) + i * 0.5), damage / shots, fast)
 	Sfx.play("bolt", position, 0.5)
 
 func settle(delta: float) -> void:

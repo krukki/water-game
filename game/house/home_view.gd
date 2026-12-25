@@ -29,6 +29,8 @@ const ROOMS := {
 	"trophies": [],
 }
 
+## The water outside.
+const WATER := Color(0.03, 0.13, 0.26)
 const PANE := "
 shader_type spatial;
 render_mode depth_draw_never, shadows_disabled;
@@ -242,7 +244,7 @@ func _round_window(name: String, at: Vector3, size: Vector2, radius: float, flat
 
 func _pane(at: Vector3, size: Vector3, disc := false) -> void:
 	if not Paint.kept.has("pane"):
-		Paint.kept.pane = Sea.pane(PANE, Color(0.03, 0.13, 0.26), Sea.THIN)
+		Paint.kept.pane = Sea.pane(PANE, WATER, Sea.THIN)
 	var glass := MeshInstance3D.new()
 	if disc:
 		glass.mesh = CylinderMesh.new()

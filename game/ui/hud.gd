@@ -30,6 +30,8 @@ var last_yaw := 0.0
 ## Your health, and nothing else says how much you have.
 var bowl: Bowl
 var goals := Goals.new()
+## The first time, the bowl shows what it is. Nothing else happens until then.
+var lesson: Lesson
 var card: Card
 var chart: Chart
 ## Numbers and lists lie on a sheet of their own, which is only drawn again when they change.
@@ -116,10 +118,32 @@ func _animate(delta: float) -> void:
 	visor.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * hurt * 5 * float(run.save.data.settings.shake)
 	goals.step(delta, run.goals(), run.clock.broken() and not run.done)
 	chart.step(delta)
-	var wide := big(BOWL_SIZE) * 2 * Bowl.ROOM
+	var place := [BOWL, BOWL_SIZE]
+	var left := player.health / player.max_health
+	if lesson:
+		place = lesson.place()
+		left = lesson.part()
+	var wide := big(place[1]) * 2 * Bowl.ROOM
+	bowl.zoom = place[1] / float(BOWL_SIZE)
 	bowl.size = Vector2(wide, wide)
-	bowl.position = spot(BOWL.x, BOWL.y) - bowl.size / 2
-	bowl.live(delta, player.health / player.max_health, turned)
+	bowl.position = spot(place[0].x, place[0].y) - bowl.size / 2
+	bowl.live(delta, left, turned)
+
+## Shows what the bowl is. Whoever starts it lets the world wait and calls lesson.live().
+func teach() -> void:
+	lesson = Lesson.new()
+	add_child(lesson)
+	# Behind the bowl, and in front of everything else.
+	for each in [card, chart]:
+		move_child(each, still.get_index())
+	move_child(lesson, bowl.get_index())
+
+func taught() -> void:
+	if lesson:
+		lesson.queue_free()
+		lesson = null
+		for each in [card, chart]:
+			move_child(each, -1)
 
 func _text(at: Vector2, words: String, size := 16, colour := Color.WHITE, align := 0) -> float:
 	return write(pen, at, words, size, colour, align)
@@ -442,7 +466,10 @@ func _draw_top() -> void:
 		for line in break_lines(each.text, _wide()):
 			_text(spot(78, y), line, big(16), Color(each.colour, minf(1, each.left)))
 			y += 22
-	_text(spot(1200, 66), Lang.t("Salvage %d") % maxi(0, run.pot - run.loot.in_the_air()), big(20), Color(1, 0.8, 0.35), 2)
+	# The same cog as at home. It turns while salvage flies to you.
+	var flying: int = run.loot.in_the_air()
+	var wide := _text(spot(1200, 67), "%d" % maxi(0, run.pot - flying), big(24), Purse.GOLD, 2)
+	Purse.cog(pen, spot(1200, 58) - Vector2(wide + big(20), 0), big(12), clock.elapsed() * (5.0 if flying else 0.0))
 	if run.allies:
 		_text(spot(1200, 88), "shared with an ally" if run.allies.size() == 1 else Lang.t("shared with %d allies") % run.allies.size(), big(14), SOFT, 2)
 	if run.event != "calm":

@@ -97,7 +97,8 @@ func _fight(delta: float) -> void:
 			wait = every * run.rng.randf_range(0.9, 1.2)
 			look.strike()
 			target.hurt(damage, self)
-			if target.alive and target.wet() and run.rng.randf() < 0.35:
+			# Nobody is left when that was the end of them.
+			if target and target.alive and target.wet() and run.rng.randf() < 0.35:
 				target.stun = maxf(target.stun, 0.35)
 				run.fx.burst(target.chest(), glow, 8)
 				Sfx.play("zap", position, 0.6)
