@@ -846,6 +846,7 @@ const WORDS := {
 	"If you die, half of the salvage you carry is lost.": "Se você morrer, metade da sucata que carrega se perde.",
 	"Crosshair: %s": "Mira: %s",
 	"It keeps your money and hums": "Ela fica com o seu dinheiro e zumbe",
+	"You are not hurt. Keep your money": "Você não está ferido. Guarde seu dinheiro",
 	"A can of brine: %d salvage": "Uma lata de salmoura: %d de sucata",
 	"Green": "Verde",
 	"BREAK IT UP FOR SALVAGE": "DESMONTAR PARA SUCATA",

@@ -35,7 +35,10 @@ func _init(from: RandomNumberGenerator, wanted: Array) -> void:
 			halls = best_halls
 			links = best_links
 			return
-	assert(false, "no market fits")
+	# Fewer than wanted still are a market.
+	assert(found > 0, "no market fits")
+	halls = best_halls
+	links = best_links
 
 func _pick(list: Array) -> Variant:
 	return list[rng.randi() % list.size()]

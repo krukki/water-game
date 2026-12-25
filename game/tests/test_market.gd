@@ -144,3 +144,34 @@ func test_the_map_remembers_where_you_have_been() -> void:
 		check(Chart.SIGNS.has(each[0]), "%s has a sign" % each[0])
 	chart.free()
 	run.free()
+
+func test_the_map_never_hides_the_name_of_a_hall() -> void:
+	var worst := 0.0
+	var many := 0
+	for number in [7, 31, 58]:
+		var run := _run(number)
+		for i in run.city.halls.size():
+			run.seen_halls[i] = true
+		run.secret = true
+		var root := Control.new()
+		root.size = Vector2(1280, 720)
+		tree.root.add_child(root)
+		var hud := Hud.new()
+		root.add_child(hud)
+		hud.watch(run)
+		run.show_map = true
+		hud.chart.open = 1.0
+		for hall in run.city.halls.size():
+			# You may stand in any of them, and your own arrow is large.
+			run.player.place = run.city.node_position(run.city.node_at(Vector3(run.city.halls[hall].cells.get_center().x + 0.5, 0, run.city.halls[hall].cells.get_center().y + 0.5) * Layout.CELL))
+			hud.chart.queue_redraw()
+			await tree.process_frame
+			await tree.process_frame
+			for each in hud.chart.names.values():
+				many += 1
+				worst = maxf(worst, each[1] / each[0].get_area())
+		root.free()
+		run.free()
+	check(many > 50, "%d names were looked at" % many)
+	check(worst < 0.12, "at most a corner is covered: %.2f" % worst)
+	print("   names on the map: %d, the worst one is covered by %d%%" % [many, worst * 100])

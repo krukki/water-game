@@ -1796,6 +1796,10 @@ func _buy_can(item: Item, who: Body) -> bool:
 	if pot < CAN or who != player:
 		Sfx.play("dry")
 		return false
+	if player.health >= player.max_health:
+		Sfx.play("dry")
+		say("You are not hurt. Keep your money", Color(0.6, 1, 0.9))
+		return false
 	pot -= CAN
 	Sfx.play("buy", item.position)
 	if randf() < KEEPS:
