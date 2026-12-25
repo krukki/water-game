@@ -31,6 +31,8 @@ var clock := Clock.new()
 var rng := RandomNumberGenerator.new()
 var build: Build
 var fx: Fx
+## What is drawn, and what is behind a wall.
+var sight: Sight
 var loot := Loot.new()
 var cameras: Cameras
 var market: Market
@@ -152,6 +154,7 @@ func setup(from: Save, what: Dictionary) -> void:
 	add_child(fx)
 	add_child(loot)
 	cameras = Cameras.new(self)
+	sight = Sight.new(self)
 	black = Black.new(self)
 	joined_at = what.get("elapsed", 0.0)
 	clock.left -= joined_at
@@ -280,6 +283,7 @@ func step(delta: float) -> void:
 	_tick_fallen(delta)
 	_move_things(delta)
 	_move_eye(delta)
+	sight.tick(delta)
 	fx.step(delta, bolts)
 
 ## The map only shows the halls you have been in.
@@ -385,6 +389,8 @@ func rest_of(body: Body) -> float:
 	var far := gap.length()
 	if far < 7 or body == player:
 		return 0.0
+	if not body.visible:
+		return 0.4
 	if gap.dot(eye_way) < far * eye_edge:
 		return 0.25
 	return 0.0 if far < 28 else (0.03 if far < 45 else 0.06)
