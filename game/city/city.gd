@@ -721,7 +721,7 @@ func node_at(place: Vector3) -> int:
 		if home[node] >= 0 and nodes[node].y <= place.y + 0.7:
 			best = node
 	if best >= 0:
-		return best
+		return best if place.y - nodes[best].y < 1.5 else _beside(place, best)
 	var nearest := INF
 	for size in [1, 2, 4, 9, 80]:
 		for z in range(maxi(0, tz - size), mini(DEEP, tz + size + 1)):
@@ -737,6 +737,23 @@ func node_at(place: Vector3) -> int:
 		if best >= 0:
 			return best
 	return 0
+
+## Someone on the rim of a high floor belongs to that floor, not to the one far below. Someone in the air belongs below.
+func _beside(place: Vector3, below: int) -> int:
+	var height := ground(place.x, place.z, place.y)
+	if height == NOWHERE or absf(height - place.y) > 0.3:
+		return below
+	var best := below
+	var nearest := INF
+	for z in range(maxi(0, int(place.z) - 1), mini(DEEP, int(place.z) + 2)):
+		for x in range(maxi(0, int(place.x) - 1), mini(WIDE, int(place.x) + 2)):
+			var tile := z * WIDE + x
+			for node in range(first[tile], first[tile] + many[tile]):
+				var gap := nodes[node].distance_squared_to(place)
+				if home[node] >= 0 and absf(nodes[node].y - place.y) < 1.0 and gap < nearest and walk(place, (nodes[node] - place).limit_length(0.1)) != place:
+					nearest = gap
+					best = node
+	return best
 
 ## Whether you can walk home from exactly here. Lifts bring you somewhere by themselves.
 func leads_home(place: Vector3) -> bool:
