@@ -35,11 +35,21 @@ static func item(kind: String, id: String) -> Node3D:
 		"chip", "health":
 			_loose(root, Models.make(kind, glow, glow, true), glow, 1.0)
 		"gun":
-			var gun := Models.make(id if Models.has(id) else "glock", glow, glow, true)
-			for part in ["handR", "handL"]:
-				gun.find_child(part, true, false).visible = false
+			# Two guns in one lie there as they are in your hand: the second one is strapped to the first.
+			var both := Array(id.split("+"))
+			if both.size() > 1 and both[1] != "glock":
+				both.reverse()
+			var gun := Models.make(both[0] if Models.has(both[0]) else "glock", glow, glow, true)
+			if both.size() > 1:
+				var second := Models.make(both[1], glow, glow, true)
+				second.scale = Vector3.ONE * 0.8
+				second.position = Vector3(-0.075, 0.05, -0.10)
+				second.rotation.z = 0.5
+				gun.add_child(second)
+			for hand in gun.find_children("hand[RL]", "", true, false):
+				hand.visible = false
 			gun.position = Vector3(0, -0.04, 0.12)
-			_loose(root, gun, glow, 1.9 if id in ["glock", "deagle"] else 1.25)
+			_loose(root, gun, glow, 1.9 if both[0] in ["glock", "deagle"] else 1.25)
 		"lift":
 			if id != "":
 				root.add_child(Models.make("lift_button", glow))

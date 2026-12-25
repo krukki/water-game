@@ -330,7 +330,7 @@ func _go() -> void:
 			"kinds":
 				# Each new enemy, close by and at work.
 				_start("data", {halls = ["BAZAAR"]})
-				run.hack_wait = 9999
+				run.hack_wait = 60
 				run.player.bot = Bot.new(run)
 				run.player.bot.idle = true
 				run.save.data.met = Data.ENEMIES.keys()
@@ -709,6 +709,42 @@ func _go() -> void:
 				_stand(_first("snack"), 1.6, 1.2)
 				await _play(0.5)
 				await _picture("snack")
+			"readme":
+				# The fights that the README shows: hall, boss, where you stand, where you look, and who is with them.
+				for scene: Array in [
+					["warden", "FOOD COURT", "warden", Vector3(14, 0, 21), Vector3(13.4, 0, 13), [["scrapper", 11.2, 15.6], ["gunner", 17.2, 14.5], ["scrapper", 9.0, 12.5]], "deagle", false],
+					["anchor", "BAZAAR", "anchor", Vector3(16, 0, 12.5), Vector3(23, 0, 12.5), [["gunner", 24.5, 10.8], ["mine_crab", 20.5, 13.9]], "shotgun", false],
+					["shooting", "FOOD COURT", "static", Vector3(14, 0, 21), Vector3(13, 0, 13.5), [["scrapper", 13.0, 16.8], ["gunner", 9.5, 14.5], ["scrapper", 16.5, 14.0], ["gunner", 19.0, 15.0]], "ak47", true],
+				]:
+					_start("data", {halls = [scene[1]], boss = scene[2]})
+					var hall: String = scene[1]
+					run.save.data.met = Data.ENEMIES.keys()
+					run.pot = 118
+					run.level = 6
+					run.player.guns = [Gun.new(Data.gun(scene[6])), Gun.new(Data.gun("glock"))] as Array[Gun]
+					run.player.held = 0
+					run.player.place = run.city.node_position(run.city.node_at(run.city.spot_in(hall, scene[3])))
+					run.player.position = run.player.place
+					for each: Array in scene[5]:
+						var one := run.spawn(each[0], run.city.node_position(run.city.node_at(run.city.spot_in(hall, Vector3(each[1], 0, each[2])))))
+						one.speed = 0.0
+						one.turn_to(run.player.place)
+					var aim_at: Vector3 = run.city.spot_in(hall, scene[4]) + Vector3.UP * 1.6
+					if scene[0] != "shooting":
+						run.wake_boss()
+						run.boss.place = run.city.node_position(run.city.node_at(run.city.spot_in(hall, scene[4])))
+						run.boss.position = run.boss.place
+						run.boss.speed = 0.0
+						run.boss.health *= 0.8
+					run.player.look_at_point(aim_at)
+					_skip(4.2 if run.boss else 0.5)
+					await _play(0.2)
+					run.player.health = run.player.max_health * 0.74
+					run.player.look_at_point(aim_at)
+					run.player.controls.fire = scene[7]
+					await _play(DT * 2)
+					await _picture("readme_" + scene[0])
+					run.player.controls.fire = false
 			"flash":
 				# How much of the target each gun hides as it fires, from the hip and aimed.
 				_start()

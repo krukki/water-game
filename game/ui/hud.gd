@@ -494,6 +494,8 @@ func diamond(on: CanvasItem, middle: Vector2, half: float, colour: Color, full :
 
 ## The sign of a goal that has arrived. A hollow one has to wait for the others.
 func _goal_mark(each: Dictionary) -> void:
+	if _fought(each):
+		return
 	var at := _apart(_on_screen(each.at))
 	var since: float = each.age - Goals.leaves(each) - Goals.FLIGHT
 	if since < 0.5:
@@ -505,6 +507,13 @@ func _goal_mark(each: Dictionary) -> void:
 	if each.ready:
 		_text(at + Vector2(0, big(25)), each.short, big(13), ink, 1)
 	_text(at + Vector2(0, big(39 if each.ready else 24)), "%dm" % far, big(12), ink, 1)
+
+## A boss who is awake and in front of you needs no sign: it would hide the head that you aim at, and the name is on the bar.
+func _fought(goal: Dictionary) -> bool:
+	for boss in run.bosses:
+		if goal.key == "boss " + boss.id and boss.awake:
+			return not run.eye.is_position_behind(boss.chest()) and get_viewport_rect().has_point(run.eye.unproject_position(boss.chest())) and run.city.sees(run.player.eyes(), boss.chest())
+	return false
 
 func _boss_shows() -> bool:
 	return _awake_bosses().size() > 0
@@ -691,7 +700,7 @@ func _draw_alarm() -> void:
 	var short := _boss_shows() and next > 0
 	_text(spot(640, 97), "ALARM" if not short else Lang.t("ALARM  %d s") % ceili(next), big(20), Color.WHITE if on else Color(1, 0.6, 0.55), 1)
 	if next > 0 and not short:
-		_text(spot(640, 119), Lang.t("More enemies in %d s") % ceili(next), big(14), Color(1, 0.6, 0.5), 1)
+		_text(spot(640, 119), Lang.t("More enemies in %d s") % ceili(next), big(15), Color(1, 0.85, 0.75), 1)
 
 const ROW := 9
 ## Every chip you own and every deal you made, as coins at the right side. Equal ones share a coin.
@@ -786,7 +795,7 @@ func _draw_bottom() -> void:
 	if part > 0.01:
 		pen.draw_arc(bowl_at, big(77), FROM + (TO - FROM) * part, FROM, 32, PINK, big(4))
 		pen.draw_circle(bowl_at + Vector2.from_angle(FROM + (TO - FROM) * part) * big(77), big(3.5), PINK.lightened(0.5))
-	_text(spot(BOWL.x + 58, 676), Lang.t("SURGE %d") % run.level, big(15), PINK)
+	_text(spot(BOWL.x + 58, 676), Lang.t("SURGE %d") % run.level, big(16), PINK.lightened(0.45))
 	var gun := player.gun()
 	var few: bool = gun.ammo * 4 <= gun.most
 	var ink := Color(1, 0.25, 0.42) if few else Color(0.85, 0.97, 1)

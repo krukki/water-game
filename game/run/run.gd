@@ -2099,7 +2099,7 @@ func ring_alarm(at: Vector3, why: String, sizes: Array, counts := true) -> void:
 	if alarm_cut:
 		return
 	if alarm_left <= 0:
-		say(Lang.t("ALARM! %s. More of them are coming") % Lang.t(why), ALARM_RED)
+		say(Lang.t("ALARM! %s. More of them are coming") % Lang.t(why), ALARM_RED.lightened(0.3))
 		Sfx.play("alarm_start")
 		shake = maxf(shake, 0.5)
 		for item in items:

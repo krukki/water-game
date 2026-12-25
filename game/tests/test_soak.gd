@@ -183,3 +183,12 @@ func test_slow_time_slows_enemies_and_not_your_machines() -> void:
 	turret.free()
 	enemy.free()
 	run.free()
+
+## It used to lie there as a plain Glock.
+func test_two_guns_in_one_look_like_both_on_the_floor() -> void:
+	for id: String in Data.FUSIONS.keys() + Data.GUNS.keys():
+		var look := Looks.item("gun", id)
+		same(look.find_children("muzzle", "", true, false).size(), id.split("+").size(), id)
+		for hand in look.find_children("hand[RL]", "", true, false):
+			check(not hand.visible, "no hands on it: " + id)
+		look.free()

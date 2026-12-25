@@ -355,6 +355,30 @@ func test_the_crosshair_knows_whom_you_aim_at() -> void:
 			break
 	run.queue_free()
 
+## The sign of a boss would hide the head that you aim at.
+func test_a_boss_in_front_of_you_has_no_sign() -> void:
+	var run := _breach()
+	var hud := Hud.new()
+	run.add_child(hud)
+	hud.watch(run)
+	run.wake_boss()
+	run.boss.awake = true
+	var goal := {key = "boss " + run.boss.id}
+	for node in run.city.count():
+		var at := run.city.node_position(node)
+		if at.distance_to(run.player.place) < 12 and at.distance_to(run.player.place) > 5 and absf(at.y - run.player.place.y) < 0.2:
+			run.boss.place = at
+			run.boss.position = at
+			if run.city.sees(run.player.eyes(), run.boss.chest()):
+				break
+	run.player.look_at_point(run.boss.chest())
+	run.eye.global_transform = Transform3D(Basis(), run.player.eyes()).looking_at(run.boss.chest())
+	check(hud._fought(goal), "none while you see the boss")
+	check(not hud._fought({key = "boss nobody"}), "others keep theirs")
+	run.eye.rotate_y(PI)
+	check(not hud._fought(goal), "it is back when you turn away")
+	run.queue_free()
+
 ## A menu at the side stays inside its half, with some air around it, in both languages.
 func test_menus_at_the_side_stay_in_their_half() -> void:
 	var before := Lang.now
