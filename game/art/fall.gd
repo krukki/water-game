@@ -107,7 +107,7 @@ func clear() -> void:
 ## One moment. Returns false when it is time to take the body away.
 func step(delta: float, city: City, water: float) -> bool:
 	since += delta
-	_light()
+	_light(delta)
 	_move(delta, city, water)
 	var quick := minf(1, 9 * delta)
 	if since < TIP[how]:
@@ -123,9 +123,9 @@ func step(delta: float, city: City, water: float) -> bool:
 	return since < LIE + 1.6
 
 ## The lights on the body flicker, and go out.
-func _light() -> void:
+func _light(delta: float) -> void:
 	if rig.flash > 0:
-		rig.flash -= 1
+		rig.flash -= delta
 		return
 	var dark := 3.2 if how == "boss" else 1.3
 	var on := since < dark * 0.4 or (since < dark and sin(since * 47) + sin(since * 31) > 0)
