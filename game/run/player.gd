@@ -178,6 +178,7 @@ func tick(delta: float) -> void:
 		_play_puppet(delta)
 	else:
 		_walk(delta)
+		_get_out(delta)
 		click_kept -= delta
 		if (controls.fire or click_kept > 0) and stun <= 0:
 			var before := gun().streak
@@ -318,6 +319,52 @@ func _clear(x: float, z: float, feet: float, high: float) -> bool:
 		if run.city.blocks(x + corner.x, z + corner.y, feet, high):
 			return false
 	return not run.city.squeezed(x, z, feet, radius, high)
+
+## Where you last stood on a way that leads home, where you have been pushing since, and for how long.
+var last_good := Vector3.INF
+var pushed_at := Vector3.ZERO
+var pushing := 0.0
+var hopped := false
+var look_again := 0.0
+
+## You can fall into a gap between boxes that nobody can walk or jump out of.
+## Whoever pushes and jumps there for four seconds without getting a step further is back where the way was.
+func _get_out(delta: float) -> void:
+	if not on_floor:
+		hopped = true
+		return
+	if place.distance_to(pushed_at) > 1.2:
+		pushed_at = place
+		pushing = 0.0
+		hopped = false
+	if controls.move.length() > 0.5:
+		pushing += delta
+	look_again -= delta
+	if look_again > 0:
+		return
+	look_again = 0.25
+	if run.city.leads_home(place):
+		last_good = place
+		pushing = 0.0
+		hopped = false
+	elif pushing > 4 and hopped and last_good != Vector3.INF:
+		pushing = 0.0
+		if _open_to(last_good):
+			return
+		place = last_good
+		fall_speed = 0.0
+		slide = Vector3.ZERO
+		position = place
+		Sfx.play("land")
+
+## Whether nothing stands between here and there.
+func _open_to(there: Vector3) -> bool:
+	var many := maxi(1, ceili(place.distance_to(there) / 0.2))
+	for i in range(1, many + 1):
+		var at := place.lerp(there, i / float(many))
+		if not _clear(at.x, at.z, at.y, tall) or run.city.fenced(at.x, at.z, at.y, radius):
+			return false
+	return true
 
 ## The nearest place at the same height where you fit at least crouched, or INF.
 func _free_beside() -> Vector3:

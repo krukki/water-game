@@ -161,3 +161,49 @@ func test_you_duck_where_a_wall_leans_over_you() -> void:
 	check(tried > 5, "there are such places")
 	same(bad.size(), 0, "head in a wall: %s" % [bad.slice(0, 5)])
 	run.free()
+
+## Between the boxes at a door of this market there is a gap that you can fall into, and not get out of.
+func test_nobody_is_trapped_for_good() -> void:
+	var save := Save.new("user://test_stairs.json")
+	save.data = Save.DEFAULTS.duplicate(true)
+	var run := Run.new()
+	run.manual = true
+	run.setup(save, {number = 1533, objective = "data", boss = "warden", event = "calm", rivals = []})
+	tree.root.add_child(run)
+	run.quiet = true
+	for body in run.bodies.duplicate():
+		if body != run.player:
+			run.remove(body)
+	var me := run.player
+	var good := run.city.spot_in("THE STACK", Vector3(27.5, 0, 20.5))
+	var gap := run.city.spot_in("THE STACK", Vector3(24.4, 0, 22.6))
+	check(run.city.leads_home(good) and not run.city.leads_home(gap), "one leads home, the other does not")
+	me.place = good
+	me.controls.move = Vector2.ZERO
+	for i in 20:
+		me.tick(1 / 30.0)
+	me.place = gap
+	me.controls.move = Vector2(0, 1)
+	for i in 150:
+		me.tick(1 / 30.0)
+	check(not run.city.leads_home(me.place), "only for those who also try to jump")
+	me.place = gap
+	me.pushing = 0.0
+	for i in 90:
+		me.controls.jump = i == 30
+		me.tick(1 / 30.0)
+	check(not run.city.leads_home(me.place), "not at once")
+	for i in 60:
+		me.tick(1 / 30.0)
+	check(run.city.leads_home(me.place), "out again: %s" % me.place)
+	# Pushing against a wall on a way takes you nowhere.
+	var node := run.city.node_position(run.city.node_at(run.city.dock))
+	me.place = node
+	for i in 300:
+		me.tick(1 / 30.0)
+	var here := me.place
+	for i in 300:
+		me.tick(1 / 30.0)
+	near(me.place.distance_to(here), 0, "you stay at the wall", 0.3)
+	run.free()
+

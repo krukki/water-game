@@ -700,6 +700,14 @@ func node_at(place: Vector3) -> int:
 			return best
 	return 0
 
+## Whether you can walk home from exactly here. Lifts bring you somewhere by themselves.
+func leads_home(place: Vector3) -> bool:
+	if lifts and _lifted(_tile(place.x, place.z)):
+		return true
+	var there := nodes[node_at(place)]
+	var gap := Vector2(there.x - place.x, there.z - place.z).length()
+	return absf(there.y - place.y) < 0.6 and (gap < 0.6 or (gap < 1.7 and _straight(place, there)))
+
 func node_position(node: int) -> Vector3:
 	return nodes[node]
 
