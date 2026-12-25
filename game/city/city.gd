@@ -126,6 +126,15 @@ func depth(place: Vector3) -> float:
 		best = maxf(best, within(shells[i], place))
 	return best
 
+## Whether a place is inside a hull. Quicker than its depth, as one hull is enough.
+func holds(place: Vector3) -> bool:
+	if place.x < 0 or place.z < 0 or place.x >= WIDE or place.z >= DEEP:
+		return false
+	for i in near[int(place.z) * WIDE + int(place.x)]:
+		if within(shells[i], place) > 0:
+			return true
+	return false
+
 ## Whether there is only air at a place: inside the hull by so much, and in no wall.
 func airy(place: Vector3, inside_by := 0.0) -> bool:
 	if depth(place) < inside_by:
@@ -141,6 +150,8 @@ func airy(place: Vector3, inside_by := 0.0) -> bool:
 ## The parts of a line that lie inside the hulls by so much: [[from, to], ...]. With open, no wall may be there either.
 func parts(from: Vector3, to: Vector3, inside_by := 0.0, open := false) -> Array:
 	var many := maxi(1, ceili(from.distance_to(to) / 0.08))
+	if not open and _in_one(from, to, inside_by):
+		return [[from, from.lerp(to, 1)]]
 	var found := []
 	var start := -1
 	for i in many + 2:
@@ -153,6 +164,16 @@ func parts(from: Vector3, to: Vector3, inside_by := 0.0, open := false) -> Array
 				found.append([from.lerp(to, float(start) / many), from.lerp(to, float(i - 1) / many)])
 			start = -1
 	return found
+
+## Whether one hull holds both ends of a line. No hull bends inwards, so then it holds all of it.
+func _in_one(from: Vector3, to: Vector3, inside_by: float) -> bool:
+	for end: Vector3 in [from, to]:
+		if end.x < 0 or end.z < 0 or end.x >= WIDE or end.z >= DEEP:
+			return false
+	for i in near[int(from.z) * WIDE + int(from.x)]:
+		if within(shells[i], from) >= inside_by and within(shells[i], to) >= inside_by:
+			return true
+	return false
 
 ## How far away the nearest hull is, seen from above. Below zero you are over or under one.
 func gap(x: float, z: float) -> float:

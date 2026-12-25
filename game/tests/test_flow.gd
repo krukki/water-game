@@ -67,9 +67,16 @@ func _go_out() -> void:
 	main.world.leave.emit(Game.offers[0])
 	await _frames(3)
 	same(main.stage, "ride", "on the way")
+	same(main.curtain.modulate.a, 0.0, "you see the ride")
 	main.ride_left = 0.0
-	check(await _until(func(): return main.stage == "breach"), "in the market")
-	await _frames(5)
+	# Building the market takes a moment, and nobody should look at a picture that stands still.
+	var dark := [0.0]
+	check(await _until(func():
+		if main.stage == "ride":
+			dark[0] = main.curtain.modulate.a
+		return main.stage == "breach"), "in the market")
+	same(dark[0], 1.0, "it is dark while the market is built")
+	check(await _until(func(): return main.curtain.modulate.a == 0), "and then it is light again")
 
 func test_from_the_title_to_death_and_home_again() -> void:
 	await _start()

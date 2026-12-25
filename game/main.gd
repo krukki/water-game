@@ -13,6 +13,9 @@ var sea_wait := 6.0
 var ride_left := 0.0
 var ride_offer := {}
 var ride_sub: Node3D
+## Dark while a market is built, which takes a second or two in which nothing moves.
+var curtain: ColorRect
+const DOCKING := 0.35
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
@@ -243,6 +246,21 @@ func ride(offer: Dictionary) -> void:
 	words.offset_right = -60
 	words.offset_top = -210
 	root.add_child(words)
+	curtain = _curtain(0.0)
+	var docking := Menu._label(Lang.t("Docking..."), 22, Color(0.45, 0.9, 1))
+	docking.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	docking.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	docking.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	curtain.add_child(docking)
+
+func _curtain(shut: float) -> ColorRect:
+	var made := ColorRect.new()
+	made.color = Color(0.005, 0.01, 0.03)
+	made.modulate.a = shut
+	made.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(made)
+	return made
 
 func breach(offer: Dictionary) -> void:
 	_clear()
@@ -266,6 +284,8 @@ func breach(offer: Dictionary) -> void:
 	run.docked.connect(_docked)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Game.offers = []
+	curtain = _curtain(1.0)
+	curtain.create_tween().tween_property(curtain, "modulate:a", 0.0, 0.5)
 
 ## The counter of the black market. The world waits while you look around.
 func _trade() -> void:
@@ -346,8 +366,11 @@ func _process(delta: float) -> void:
 			ride_sub.rotation.x = move_toward(ride_sub.rotation.x, -0.16, delta * 0.12)
 		var eye: Camera3D = world.get_node("eye")
 		eye.position.z = ride_sub.position.z + 9
-		if ride_left <= 0:
+		# Only after it was dark for one picture.
+		if curtain.modulate.a >= 1:
 			breach(ride_offer)
+		else:
+			curtain.modulate.a = clampf(1 - ride_left / DOCKING, 0, 1)
 	elif stage == "breach" and run:
 		var player := run.player
 		Sfx.in_market(run.under_water(), run.clock.danger(), player.health / player.max_health, float(run.fighting()), run.near_water())
@@ -365,7 +388,7 @@ func _hear_the_sea(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if stage == "ride" and event is InputEventMouseButton and event.pressed and ride_left < 4.3:
-		ride_left = 0
+		ride_left = minf(ride_left, DOCKING)
 	if event.is_action_pressed("ui_cancel") and stage in ["breach", "house"] and (menu == null or not is_instance_valid(menu)):
 		get_viewport().set_input_as_handled()
 		if stage == "house" and (world.menu or world.scene):

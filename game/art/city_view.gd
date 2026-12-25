@@ -296,7 +296,7 @@ func _flat(skin: String, from: Vector2, to: Vector2, y: float, normal: Vector3, 
 	var corners := _corners(from, y, shade) if normal.y > 0 and to - from == Vector2.ONE else []
 	var whole := true
 	for corner in [from, to, Vector2(from.x, to.y), Vector2(to.x, from.y)]:
-		whole = whole and city.depth(Vector3(clampf(corner.x, 0, City.WIDE - 0.01), y, clampf(corner.y, 0, City.DEEP - 0.01))) > 0
+		whole = whole and city.holds(Vector3(clampf(corner.x, 0, City.WIDE - 0.01), y, clampf(corner.y, 0, City.DEEP - 0.01)))
 	if whole and corners:
 		_sheet(skin).blend(Vector3(from.x, y, from.y), Vector3(to.x, y, from.y), Vector3(to.x, y, to.y), Vector3(from.x, y, to.y), normal, corners, 2.0, corners[0].v + corners[2].v < corners[1].v + corners[3].v)
 		return
@@ -355,7 +355,7 @@ func _upright(skin: String, a: Vector2, b: Vector2, low: float, high: float, out
 	low = maxf(low, -9.0)
 	var whole := true
 	for spot in [Vector3(a.x, high, a.y), Vector3(b.x, high, b.y), Vector3(a.x, low, a.y), Vector3(b.x, low, b.y)]:
-		whole = whole and city.depth(spot - out * 0.02) > 0
+		whole = whole and city.holds(spot - out * 0.02)
 	var many := 1 if whole else 4
 	for i in many:
 		var from := a.lerp(b, float(i) / many)
@@ -418,8 +418,9 @@ func _rail(metal: Sheet, from: Vector3, to: Vector3) -> void:
 func _add_beams() -> void:
 	var steel := Sheet.new()
 	var pipes := Sheet.new()
+	var things := _things()
 	for whole in city.beams:
-		if absf(whole[0].y - whole[1].y) > 1 and not whole[3] and _in_a_thing(whole[0], whole[1]):
+		if absf(whole[0].y - whole[1].y) > 1 and not whole[3] and _in_a_thing(whole[0], whole[1], things):
 			continue
 		for part in city.parts(whole[0], whole[1], -0.03):
 			if absf(part[0].y - part[1].y) < 0.1 and _in_the_way(part[0], part[1]):
@@ -428,15 +429,22 @@ func _add_beams() -> void:
 	steel.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Beams")
 	pipes.show(self, Paint.surface("metal", Color.WHITE, Color.WHITE), false, "Pipes")
 
-## Whether furniture or something to use stands where this line goes.
-func _in_a_thing(from: Vector3, to: Vector3) -> bool:
+## The room that furniture and things to use take up: [floor space, bottom, top].
+func _things() -> Array:
 	var things := city.props.duplicate()
 	for item in run.items:
 		things.append([Looks.MODELS.get(item.kind, item.kind), item.position, roundi(item.rotation.y / PI * 2)])
+	var found := []
 	for thing in things:
-		if Things.SIZE.has(thing[0]) and Things.area(Things.SIZE[thing[0]], thing[1], thing[2]).has_point(Vector2(from.x, from.z)):
-			if minf(from.y, to.y) < thing[1].y + Things.SIZE[thing[0]][4] and maxf(from.y, to.y) > thing[1].y + 0.1:
-				return true
+		if Things.SIZE.has(thing[0]):
+			found.append([Things.area(Things.SIZE[thing[0]], thing[1], thing[2]), thing[1].y + 0.1, thing[1].y + Things.SIZE[thing[0]][4]])
+	return found
+
+## Whether one of those stands where this line goes.
+func _in_a_thing(from: Vector3, to: Vector3, things: Array) -> bool:
+	for thing in things:
+		if thing[0].has_point(Vector2(from.x, from.z)) and minf(from.y, to.y) < thing[2] and maxf(from.y, to.y) > thing[1]:
+			return true
 	return false
 
 ## Whether you would walk into it with your head.
