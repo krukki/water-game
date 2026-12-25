@@ -638,6 +638,7 @@ func _link() -> void:
 	first.resize(WIDE * DEEP)
 	many.resize(WIDE * DEEP)
 	var lean := PackedVector2Array()
+	var above := PackedFloat32Array()
 	for tile in WIDE * DEEP:
 		first[tile] = nodes.size()
 		if near[tile].is_empty() or _lifted(tile):
@@ -648,6 +649,7 @@ func _link() -> void:
 			if free >= HEAD and pieces[i + 1] < ROOF and _roomy(tile % WIDE + 0.5, tile / WIDE + 0.5, pieces[i + 1], 1.8, 0.42) and _upright(tile % WIDE + 0.5, tile / WIDE + 0.5, pieces[i + 1]):
 				nodes.append(Vector3(tile % WIDE + 0.5, pieces[i + 1], tile / WIDE + 0.5))
 				lean.append(Vector2(pieces[i + 2], pieces[i + 3]))
+				above.append(pieces[i + 1] + free)
 		many[tile] = nodes.size() - first[tile]
 	links.resize(nodes.size() * 4)
 	links.fill(-1)
@@ -663,7 +665,12 @@ func _link() -> void:
 			if _railed(tile, z * WIDE + x, here):
 				continue
 			for other in range(first[z * WIDE + x], first[z * WIDE + x] + many[z * WIDE + x]):
-				if absf(nodes[other].y - lean[other].dot(way) / 2 - here) <= 0.35:
+				if absf(nodes[other].y - lean[other].dot(way) / 2 - here) > 0.35:
+					continue
+				# Off the side of a stair, someone may still stand on the next step with their other foot, and a low deck beside it hits their head.
+				var across := way.orthogonal()
+				var feet := maxf(nodes[node].y + absf(lean[node].dot(across)) * 0.39, nodes[other].y + absf(lean[other].dot(across)) * 0.39)
+				if minf(above[node], above[other]) - feet > 1.8:
 					links[node * 4 + w] = other
 	home.resize(nodes.size())
 	home.fill(0)
