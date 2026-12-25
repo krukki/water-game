@@ -784,7 +784,9 @@ func _draw_slots() -> void:
 		elif each.state == "locked":
 			_dots(LOCK, box.get_center(), maxf(1, roundf(size.y / 360.0)), Color(SOFT, 0.4))
 		else:
-			_text(box.get_center() + spot(0, 6), "EMPTY", big(12), Color(SOFT, 0.6), 1)
+			# On a narrow screen the word is smaller, so that it stays inside.
+			var wide := font.get_string_size(Lang.t("EMPTY"), HORIZONTAL_ALIGNMENT_LEFT, -1, big(12)).x
+			_text(box.get_center() + spot(0, 6), "EMPTY", mini(big(12), int(big(12) * (box.size.x - big(6)) / wide)), Color(SOFT, 0.6), 1)
 		if each.state != "locked":
 			_text(spot(x + 3, 551), str(i + 1), big(12), ink)
 		x += 52
