@@ -201,13 +201,15 @@ func _plate(box: Rect2, ink: Color, much := 1.0, fill := Color(0.02, 0.025, 0.08
 
 ## A bar that leans to the right, filled up to a part of it.
 func _lean(box: Rect2, part: float, colour: Color, under := Color(0.1, 0.12, 0.2, 0.85)) -> void:
+	if not Rect2(Vector2.ZERO, size).intersects(box):
+		return
 	var over := box.size.y * 0.7
 	var shape := func(from: float, to: float) -> PackedVector2Array:
 		return PackedVector2Array([Vector2(from + over, box.position.y), Vector2(to + over, box.position.y), Vector2(to, box.end.y), Vector2(from, box.end.y)])
 	var wide := box.size.x - over
 	if under.a > 0:
 		pen.draw_colored_polygon(shape.call(box.position.x, box.position.x + wide), under)
-	if part * wide > 0.5:
+	if part * wide > 1:
 		pen.draw_colored_polygon(shape.call(box.position.x, box.position.x + wide * minf(1, part)), colour)
 
 func _text(at: Vector2, words: String, size := 16, colour := Color.WHITE, align := 0) -> float:
