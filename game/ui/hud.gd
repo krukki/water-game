@@ -529,7 +529,7 @@ func _awake_bosses() -> Array:
 func _draw_goals() -> void:
 	# The list in the middle, one line after the other.
 	# Lower while the name of a boss stands there.
-	var head := 52 if _boss_shows() else 0
+	var head := 52 + _lower() if _boss_shows() else 0
 	head += 42 * maxi(0, _awake_bosses().size() - 1)
 	for each in goals.entries:
 		if goals.flown(each) >= 1 or each.done:
@@ -628,6 +628,10 @@ func _draw_damage() -> void:
 			var far := big(9) * (7 - i)
 			pen.draw_rect(Rect2(Vector2.ZERO, size).grow(-far / 2.0), Color(1, 0.08, 0.05, 0.055 * much), false, far)
 
+## Bars of bosses move down when the alarm and a place to hold need two lines above them.
+func _lower() -> int:
+	return 16 if run.guard_left > 0 and run.alarm_left > 0 else 0
+
 ## How long a line of what people say may be. The bar of a boss begins right next to it.
 func _wide() -> int:
 	return 34 if _boss_shows() else 40
@@ -645,7 +649,8 @@ func _draw_top() -> void:
 		var full := clampf(danger - i, 0, 1)
 		_lean(Rect2(spot(640 + (i - 2.5) * 28, 62), spot(27, 7)), full, EDGE.lerp(Color(1, 0.1, 0.4), i / 4.0))
 	if run.guard_left > 0:
-		_text(spot(640, 92), Lang.t("Hold this place: %d s") % ceili(run.guard_left), big(20), GOLD, 1)
+		# Under the sign of the alarm, if there is one.
+		_text(spot(640, 122 if run.alarm_left > 0 else 92), Lang.t("Hold this place: %d s") % ceili(run.guard_left), big(20), GOLD, 1)
 	if not run.over:
 		_draw_goals()
 	_draw_chips()
@@ -654,9 +659,10 @@ func _draw_top() -> void:
 	elif clock.water_warning():
 		_text(spot(640, 109), "WATER RISING", big(16), Color(0.4, 0.85, 1), 1)
 	var awake := _awake_bosses()
+	var low := _lower()
 	for i in awake.size():
 		var boss: Body = awake[i]
-		var box := Rect2(spot(400, 120 + 42 * i), spot(480, 14))
+		var box := Rect2(spot(400, 120 + low + 42 * i), spot(480, 14))
 		var full := clampf(boss.health / boss.max_health, 0, 1)
 		_lean(box.grow(big(3)), 1, Color(boss.glow, 0.85), Color.TRANSPARENT)
 		_lean(box.grow(big(1.5)), 1, Color(0.05, 0.02, 0.06), Color.TRANSPARENT)
@@ -666,8 +672,8 @@ func _draw_top() -> void:
 		_lean(Rect2(box.position + Vector2(box.size.y * 0.45, 0), Vector2(box.size.x - box.size.y * 0.45, box.size.y * 0.35)), full, Color(1, 1, 1, 0.3), Color.TRANSPARENT)
 		if boss is Boss and not boss.second:
 			# Here it changes.
-			pen.draw_line(spot(645, 116 + 42 * i), spot(635, 138 + 42 * i), Color.WHITE, big(2))
-		_text(spot(640, 154 + 42 * i), boss.title, big(18), boss.glow, 1)
+			pen.draw_line(spot(645, 116 + low + 42 * i), spot(635, 138 + low + 42 * i), Color.WHITE, big(2))
+		_text(spot(640, 154 + low + 42 * i), boss.title, big(18), boss.glow, 1)
 	var y := 70.0
 	for each in messages:
 		var see := minf(1, each.left)
@@ -696,8 +702,8 @@ func _draw_alarm() -> void:
 	var next := 0.0
 	if run.alarm_waves:
 		next = run.alarm_waves.map(func(wave): return wave.left).min()
-	# The bar of a boss needs the place under the sign.
-	var short := _boss_shows() and next > 0
+	# The bar of a boss, or how long you still have to hold a place, needs the place under the sign.
+	var short := (_boss_shows() or run.guard_left > 0) and next > 0
 	_text(spot(640, 97), "ALARM" if not short else Lang.t("ALARM  %d s") % ceili(next), big(20), Color.WHITE if on else Color(1, 0.6, 0.55), 1)
 	if next > 0 and not short:
 		_text(spot(640, 119), Lang.t("More enemies in %d s") % ceili(next), big(15), Color(1, 0.85, 0.75), 1)

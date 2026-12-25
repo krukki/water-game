@@ -553,6 +553,17 @@ func _go() -> void:
 				run.ring_alarm(run.player.place, "A camera saw you", [5, 4])
 				await _play(1.1)
 				await _picture("alarm_0")
+				# Everything at once at the top: the alarm, a place to hold, and a boss.
+				run.guard_spot = run.player.place
+				run.guard_left = 28
+				await _play(0.1)
+				await _picture("alarm_hold")
+				run.wake_boss()
+				run.boss.awake = true
+				await _play(0.1)
+				await _picture("alarm_boss")
+				run.guard_left = 0
+				run.boss.awake = false
 				_stand(_first("relay"), 2.2, 1.2)
 				run.player.controls.use = true
 				await _play(2.1)
