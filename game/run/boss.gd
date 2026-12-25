@@ -88,7 +88,8 @@ func _fight(delta: float) -> void:
 		Sfx.play("charge", position)
 		return
 	if target.position.distance_to(position) > 8 or not sees_target:
-		go_to(target.place, delta, 6)
+		# With a wall in between, near is not near enough.
+		go_to(target.place, delta, 6.0 if sees_target else 1.5)
 	else:
 		turn_to(target.position)
 

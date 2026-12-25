@@ -12,7 +12,7 @@ func _run(more := {}) -> Run:
 	tree.root.add_child(run)
 	run.quiet = true
 	for body in run.bodies.duplicate():
-		if body is Enemy:
+		if body is Enemy and body is not Boss:
 			run.remove(body)
 	return run
 
@@ -66,6 +66,68 @@ func test_an_eel_that_loses_its_prey_as_it_bites() -> void:
 	eel.look.free()
 	eel.free()
 	prey.free()
+	run.free()
+
+## Two things side by side: you get the one that you look at, not the one that happens to be a hand closer.
+func test_you_use_what_you_look_at() -> void:
+	var run := _run()
+	var here := run.city.spot_in("BAZAAR", Vector3(24.5, 0, 12.5))
+	for item in run.items.duplicate():
+		if item.position.distance_to(here) < 6:
+			run.remove_item(item)
+	run.player.place = here
+	run.player.position = here
+	var way := run.player.facing()
+	var side := way.cross(Vector3.UP)
+	var chest := run.add_item("chest", "", "Open", here + way * 1.6 + side * 0.9, 1)
+	var cage := run.add_item("creature", Data.PETS.keys()[0], "Open", here + way * 1.2 - side * 0.9, 2)
+	for each in [chest, cage, chest]:
+		run.player.look_at_point(each.position + Vector3.UP * 0.6)
+		run._tick_items(0.05)
+		check(run.focus == each, "you look at the %s and get %s" % [each.kind, run.focus.kind if run.focus else "nothing"])
+	# With your back to both, the nearer one will do.
+	run.player.yaw += PI
+	run._tick_items(0.05)
+	check(run.focus != null, "you still reach them")
+	run.free()
+
+## A boss with a wall between you and itself goes around it, however near you are.
+func test_a_boss_walks_around_the_wall() -> void:
+	var run := _run()
+	run.wake_boss()
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 5
+	var tried := 0
+	for i in 4000:
+		if tried >= 8:
+			break
+		var a := run.city.node_position(luck.randi() % run.city.count())
+		var b := a + Vector3.RIGHT.rotated(Vector3.UP, luck.randf() * TAU) * 4.5
+		b = run.city.node_position(run.city.node_at(b))
+		if absf(a.y - b.y) > 1 or a.distance_to(b) < 3.5 or a.distance_to(b) > 5.8 or run.city.sees(a + Vector3.UP * 1.2, b + Vector3.UP * 1.2) or run.city.sees(a + Vector3.UP * 2, b + Vector3.UP * 1.2):
+			continue
+		var steps := run.city.reach_from(run.city.node_at(a))
+		if steps[run.city.node_at(b)] < 0 or steps[run.city.node_at(b)] > 40:
+			continue
+		tried += 1
+		var boss: Boss = run.boss
+		boss.place = b
+		boss.position = b
+		boss.awake = true
+		boss.target = run.player
+		run.player.place = a
+		run.player.position = a
+		boss.sees_target = false
+		var before := b
+		for k in 40:
+			boss.wait = 9
+			boss.target = run.player
+			boss.sees_target = false
+			run.path_budget = 9
+			boss._fight(0.05)
+			boss.position = boss.place
+		check(boss.place.distance_to(before) > 0.5, "the boss stays at %s, and you are at %s behind a wall" % [b, a])
+	check(tried >= 5, "only %d walls" % tried)
 	run.free()
 
 class Prey extends Body:

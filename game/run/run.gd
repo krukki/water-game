@@ -1587,6 +1587,8 @@ func usable(item: Item) -> bool:
 func _tick_items(delta: float) -> void:
 	focus = null
 	var nearest := 2.9
+	var first := INF
+	var way := player.aim_way()
 	for item in items.duplicate():
 		item.marked = maxf(0, item.marked - delta)
 		var gap: float = item.position.distance_to(player.place)
@@ -1608,9 +1610,13 @@ func _tick_items(delta: float) -> void:
 		if item.kind in ["dock", "hatch"]:
 			# You reach these from further away, but what lies at your feet comes first.
 			gap = maxf(gap - (1.6 if item.kind == "dock" else 1.7), 1.0 if item.kind == "dock" else 0.9)
-		if item.kind != "health" and gap < nearest and usable(item):
-			nearest = gap
-			focus = item
+		if item.kind != "health" and gap < 2.9 and usable(item):
+			# What you look at comes before what is a little nearer.
+			var turned := 1.0 if item.kind in ["dock", "hatch"] else 1 - way.dot((item.position + Vector3.UP * 0.6 - player.eyes()).normalized())
+			if gap + turned * 5 < first:
+				first = gap + turned * 5
+				nearest = gap
+				focus = item
 	for body in bodies:
 		if body is Diver and body.position.distance_to(player.position) < minf(nearest, 2.9) + 0.6:
 			if body.down or (body.team == "rival"):

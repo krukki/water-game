@@ -95,7 +95,7 @@ func _move(delta: float, fighting: bool) -> void:
 		return
 	if team == "hunter" or ghost:
 		if position.distance_to(run.player.position) > gun.data.range * 0.4 or target == null:
-			go_to(run.player.place, delta, 6)
+			go_to(run.player.place, delta, 6.0 if target else 1.5)
 		return
 	if fighting:
 		return

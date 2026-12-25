@@ -55,12 +55,13 @@ func play(delta: float) -> void:
 		doing = "waiting"
 		if run.boss and run.boss.alive:
 			doing = "fighting the boss"
-			_go(run.boss.place, delta, 13)
+			_go(run.boss.place, delta, 13.0 if run.city.sees(me.eyes(), run.boss.chest()) else 1.5)
 		elif run.guard_spot != Vector3.ZERO:
 			_go(run.guard_spot, delta, 4)
 		return
 	doing = goal.label
 	if _go(goal.position, delta, 1.7):
+		me.look_at_point(goal.position + Vector3.UP * 0.6)
 		me.controls.use = goal.kind not in Item.QUICK or not run.used_last
 
 func _nearest_foe() -> Body:
